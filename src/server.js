@@ -658,8 +658,23 @@ async function sendItemPayload(target, item, member, extra = {}) {
     });
   }
 
+  const embed = buildEmbedFromItem(item, member, extra);
+  const files = [];
+  if (item.visualMode !== 'none') {
+    const rawMedia = String(item.mediaUrl || item.embed?.imageUrl || '').trim();
+    if (rawMedia.startsWith('/uploads/')) {
+      const localPath = path.join(uploadFolder, path.basename(rawMedia));
+      if (fs.existsSync(localPath)) {
+        const fname = path.basename(rawMedia);
+        files.push({ attachment: localPath, name: fname });
+        embed.setImage(`attachment://${fname}`);
+      }
+    }
+  }
+
   return target.send({
-    embeds: [buildEmbedFromItem(item, member, extra)],
+    embeds: [embed],
+    ...(files.length ? { files } : {}),
     allowedMentions: { users: member?.id ? [member.id] : [] }
   });
 }

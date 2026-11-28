@@ -1080,12 +1080,22 @@
     }
 
     @media (max-width: 760px) {
-      .topbar { padding-inline: 16px; }
-      .layout { grid-template-columns: 1fr; }
+      .topbar { padding: 10px 12px; flex-wrap: wrap; gap: 8px; height: auto; }
+      .layout { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
       .two-col { grid-template-columns: 1fr; }
-      .sidebar { position: static; display: flex; flex-wrap: wrap; gap: 4px; }
-      .sidebar-title { width: 100%; }
-      .nav-channel { flex: 1; min-width: max-content; }
+      .sidebar {
+        position: static;
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        gap: 6px;
+        padding-bottom: 6px;
+      }
+      .sidebar-title { display: none; }
+      .nav-channel { flex: 0 0 auto; min-width: max-content; }
+      .card, .panel, .builder-preview-pane { padding: 14px; }
+      input, select, textarea { max-width: 100%; }
     }
   </style>
 </head>
