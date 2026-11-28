@@ -543,6 +543,43 @@ async function fetchSettings(guildId) {
     boost: sanitizeEventConfig(stored?.welcomeEvents?.boost, false),
     role: sanitizeEventConfig(stored?.welcomeEvents?.role, false)
   };
+  if (
+    merged.welcomeEvents.join.messages.length === 0 &&
+    (merged.welcomeEnabled || merged.welcomeChannelId)
+  ) {
+    merged.welcomeEvents.join.enabled = Boolean(merged.welcomeEnabled);
+    merged.welcomeEvents.join.messages = [
+      {
+        id: 'legacy-join-1',
+        enabled: true,
+        destination: 'server',
+        channelId: String(merged.welcomeChannelId || ''),
+        channelName: '',
+        messageMode: merged.welcomeMessageMode === 'text' ? 'text' : 'embed',
+        visualMode: ['banner', 'media', 'none'].includes(merged.welcomeVisualMode)
+          ? merged.welcomeVisualMode
+          : 'banner',
+        color: String(merged.welcomeColor || '#00e5ff'),
+        theme: String(merged.welcomeTheme || 'default'),
+        textContent: String(merged.welcomeMessage || 'Welcome {mention} to {server}!'),
+        bannerText: String(merged.welcomeBannerText || ''),
+        mediaUrl: String(merged.welcomeMediaUrl || ''),
+        roleAction: 'both',
+        roleFilterId: '',
+        embed: {
+          title: String(merged.welcomeEmbed?.title || 'Welcome To Our Server'),
+          description: String(merged.welcomeEmbed?.description || merged.welcomeMessage || 'Welcome to {server}, {user}!'),
+          thumbnailUrl: String(merged.welcomeEmbed?.thumbnailUrl || ''),
+          imageUrl: String(merged.welcomeEmbed?.imageUrl || ''),
+          authorName: String(merged.welcomeEmbed?.authorName || ''),
+          authorIconUrl: String(merged.welcomeEmbed?.authorIconUrl || ''),
+          footerText: String(merged.welcomeEmbed?.footerText || ''),
+          footerIconUrl: String(merged.welcomeEmbed?.footerIconUrl || ''),
+          fields: Array.isArray(merged.welcomeEmbed?.fields) ? merged.welcomeEmbed.fields : []
+        }
+      }
+    ];
+  }
   merged.logging = sanitizeLoggingConfig(stored?.logging);
   merged.loggingHistory = Array.isArray(stored?.loggingHistory) ? stored.loggingHistory : [];
   merged.autoRole = sanitizeAutoRoleConfig(stored?.autoRole, stored?.autoRole);
