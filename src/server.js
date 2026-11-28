@@ -533,10 +533,37 @@ function buildEmbedFromItem(item, member, extra = {}) {
   return embed;
 }
 
+const pythonBotDir = process.env.PYTHON_BOT_DIR || 'c:\\Users\\Nirmal\\OneDrive\\Desktop\\python series\\Bot named Jenny';
+
+function loadPythonBotGuildData(guildId) {
+  try {
+    const dataPath = path.join(pythonBotDir, 'data.json');
+    if (!fs.existsSync(dataPath)) return null;
+    const all = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+    return all && typeof all === 'object' ? all[String(guildId)] || null : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchSettings(guildId) {
   const stored = await GuildSettings.findOne({ guildId }).lean();
   const defaults = defaultSettings();
   const merged = { ...defaults, ...(stored || {}) };
+  const pyData = loadPythonBotGuildData(guildId);
+  if (pyData && !stored?.welcomeChannelId && !(stored?.welcomeEvents?.join?.messages?.length)) {
+    merged.welcomeEnabled = pyData.enabled !== false;
+    merged.welcomeChannelId = String(pyData.welcome_channel || '');
+    merged.welcomeMessageMode = pyData.mode === 'text' ? 'text' : 'embed';
+    merged.welcomeVisualMode = pyData.banner_enabled === false ? 'none' : 'banner';
+    merged.welcomeMessage = String(pyData.text_plain || pyData.text || merged.welcomeMessage);
+    merged.welcomeBannerText = String(pyData.card_line1 || pyData.banner_line1 || '');
+    merged.welcomeEmbed = {
+      ...(merged.welcomeEmbed || {}),
+      title: String(pyData.title || merged.welcomeEmbed?.title || 'Welcome To Our Server'),
+      description: String(pyData.text || merged.welcomeEmbed?.description || 'Welcome to {server}, {user}!')
+    };
+  }
   merged.welcomeEvents = {
     join: sanitizeEventConfig(stored?.welcomeEvents?.join, true),
     leave: sanitizeEventConfig(stored?.welcomeEvents?.leave, false),
