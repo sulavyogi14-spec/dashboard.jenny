@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jenny Dashboard</title>
+
+  <style>
+    :root {
+      --bg: #0b0a0d;
+      --panel: #151319;
+      --border: #2b2731;
+      --text: #f5f2f7;
+      --muted: #aaa4b2;
+      --purple: #c6b0fa;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(88, 101, 242, 0.14), transparent 60%),
+        radial-gradient(700px 420px at 85% 0%, rgba(198, 176, 250, 0.09), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .topbar {
+      min-height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 12px max(24px, calc((100% - 1180px) / 2));
+      border-bottom: 1px solid var(--border);
+      background: #111015;
+    }
+
+    .brand,
+    .topbar-actions,
+    .profile,
+    .user-actions,
+    .server-heading {
+      display: flex;
+      align-items: center;
+    }
+
+    .brand {
+      gap: 11px;
+      font-size: 21px;
+      font-weight: 700;
+    }
+
+    .brand img {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      object-fit: cover;
+    }
+
+    .topbar-actions,
+    .user-actions {
+      gap: 12px;
+    }
+
+    .button {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #1b1920;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .button-invite {
+      border-color: #7282ff;
+      background: #5865f2;
+      color: white;
+    }
+
+    .welcome,
+    .content {
+      width: min(1180px, calc(100% - 40px));
+      margin-inline: auto;
+    }
+
+    .welcome {
+      margin-top: 42px;
+      margin-bottom: 28px;
+      padding: 34px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--panel);
+    }
+
+    .welcome h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 5vw, 42px);
+    }
+
+    .welcome p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .account-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-top: 26px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+    }
+
+    .profile {
+      gap: 12px;
+    }
+
+    .profile img,
+    .profile-fallback {
+      width: 48px;
+      height: 48px;
+      flex: 0 0 48px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #30293a;
+    }
+
+    .profile-fallback {
+      display: grid;
+      place-items: center;
+      color: var(--purple);
+      font-weight: 700;
+    }
+
+    .profile-name {
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .profile-caption {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .content {
+      margin-bottom: 50px;
+    }
+
+    .section-heading {
+      margin: 34px 0 16px;
+    }
+
+    .section-heading h2 {
+      margin: 0;
+    }
+
+    .section-heading p {
+      margin: 6px 0 0;
+      color: var(--muted);
+    }
+
+    .server-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+    }
+
+    .server-card {
+      padding: 19px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--panel);
+      cursor: pointer;
+    }
+
+    .server-heading {
+      gap: 12px;
+    }
+
+    .server-icon,
+    .server-icon-fallback {
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
+      border-radius: 13px;
+      object-fit: cover;
+      background: #30293a;
+    }
+
+    .server-icon-fallback {
+      display: grid;
+      place-items: center;
+      color: var(--purple);
+      font-weight: 700;
+    }
+
+    .server-name {
+      margin: 0;
+      overflow-wrap: anywhere;
+      font-size: 16px;
+    }
+
+    .server-status {
+      min-height: 38px;
+      margin: 14px 0 8px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .message {
+      grid-column: 1 / -1;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+    }
+
+    .error {
+      color: #ffaaaa;
+    }
+
+    @media (max-width: 650px) {
+      .topbar {
+        flex-wrap: wrap;
+        padding-inline: 16px;
+      }
+
+      .topbar-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .welcome,
+      .content {
+        width: calc(100% - 28px);
+      }
+
+      .account-row {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .user-actions,
+      .user-actions .button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <img src="/images/jenny-avatar.png" alt="">
+      <span>Jenny Dashboard</span>
+    </a>
+
+    <div class="topbar-actions">
+      <a class="button button-invite" href="/invite">Invite Bot</a>
+      <a class="button" href="/">Home</a>
+      <div id="dashUserWrap" style="position:relative;" hidden>
+        <button id="dashUserBtn" type="button" class="button" style="gap:8px;padding:0 14px 0 8px;cursor:pointer;color:var(--text);">
+          <img id="dashUserAvatar" src="/images/jenny-avatar.png" alt="" style="width:26px;height:26px;border-radius:50%;object-fit:cover;">
+          <span id="dashUserName">User</span>
+          <span>▾</span>
+        </button>
+        <div id="dashUserMenu" hidden style="position:absolute;right:0;top:calc(100% + 8px);width:185px;padding:6px;border-radius:12px;border:1px solid var(--border);background:#151319;box-shadow:0 16px 40px rgba(0,0,0,.6);z-index:50;display:grid;gap:4px;">
+          <a href="/auth/logout?switch=1" style="padding:9px 12px;border-radius:8px;font-size:13px;font-weight:700;">Switch account</a>
+          <a href="/auth/logout" style="padding:9px 12px;border-radius:8px;font-size:13px;font-weight:700;color:#ffaaaa;">Log out</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="welcome">
+      <h1 style="font-size:clamp(34px,5.5vw,50px);margin-bottom:12px;">Welcome to your Jenny Dashboard</h1>
+      <p style="font-size:16px;max-width:720px;">
+        Manage Jenny across all your Discord servers — customize welcome cards, build rich embeds, automate reaction &amp; boost roles, configure AI Jenny, and track server audit logs.
+      </p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;">
+        <span style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#1b1920;font-size:13px;font-weight:700;">Welcomer</span>
+        <span style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#1b1920;font-size:13px;font-weight:700;">Embed Builder</span>
+        <span style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#1b1920;font-size:13px;font-weight:700;">Auto-React Roles</span>
+        <span style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#1b1920;font-size:13px;font-weight:700;">AutoRole</span>
+        <span style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#1b1920;font-size:13px;font-weight:700;">AI Jenny</span>
+        <span style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#1b1920;font-size:13px;font-weight:700;">Server Logging</span>
+      </div>
+    </section>
+
+    <section class="content">
+      <div class="section-heading">
+        <h2>Your Discord servers</h2>
+        <p>Servers you own or can manage as an administrator.</p>
+      </div>
+
+      <div class="server-list" id="serverList">
+        <div class="message">Loading your servers…</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const serverList = document.getElementById('serverList');
+
+    function showMessage(text, isError = false) {
+      serverList.replaceChildren();
+
+      const message = document.createElement('div');
+      message.className = isError ? 'message error' : 'message';
+      message.textContent = text;
+      serverList.appendChild(message);
+    }
+
+    function stopCardAction(event) {
+      event.stopPropagation();
+    }
+
+    async function openServer(server) {
+      let inviteTab = null;
+
+      try {
+        const response = await fetch(
+          `/api/dashboard/server/${encodeURIComponent(server.id)}`,
+          {
+            headers: {
+              'Cache-Control': 'no-store'
+            }
+          }
+        );
+
+        if (response.ok) {
+  window.location.assign(
+    `/html/server.html?guild_id=${encodeURIComponent(server.id)}#home`
+  );
+  return;
+}
+
+        if (response.status === 409) {
+          const data = await response.json();
+
+          inviteTab = window.open(
+            data.inviteUrl,
+            '_blank',
+            'noopener,noreferrer'
+          );
+
+          if (!inviteTab) {
+            window.location.assign(data.inviteUrl);
+          }
+
+          return;
+        }
+
+        if (response.status === 401) {
+          window.location.assign('/auth/discord?next=dashboard');
+          return;
+        }
+
+        const details = await response.text();
+        throw new Error(
+          `Server check failed (${response.status})${details ? `: ${details}` : ''}`
+        );
+      } catch (error) {
+        console.error('Could not open server:', error);
+        alert(error.message);
+      }
+    }
+
+    function addServerCard(server) {
+      const card = document.createElement('article');
+      card.className = 'server-card';
+      card.addEventListener('click', () => openServer(server));
+
+      const heading = document.createElement('div');
+      heading.className = 'server-heading';
+
+      if (server.icon) {
+        const icon = document.createElement('img');
+        icon.className = 'server-icon';
+        icon.alt = '';
+        icon.src =
+          `https://cdn.discordapp.com/icons/${encodeURIComponent(server.id)}/${encodeURIComponent(server.icon)}.png`;
+        heading.appendChild(icon);
+      } else {
+        const fallback = document.createElement('div');
+        fallback.className = 'server-icon-fallback';
+        fallback.textContent =
+          (server.name || '?').slice(0, 1).toUpperCase();
+        heading.appendChild(fallback);
+      }
+
+      const name = document.createElement('h3');
+      name.className = 'server-name';
+      name.textContent = server.name;
+      heading.appendChild(name);
+
+      const botPresent =
+        typeof server.botInGuild === 'boolean'
+          ? server.botInGuild
+          : server.botPresent;
+
+      const status = document.createElement('p');
+      status.className = 'server-status';
+
+      if (botPresent === true) {
+        status.textContent = typeof server.memberCount === 'number'
+          ? `Jenny is active · ${server.memberCount.toLocaleString()} members`
+          : 'Jenny is already in this server.';
+      } else if (botPresent === false) {
+        status.textContent =
+          'Invite Jenny to add the bot to this server.';
+      } else {
+        status.textContent =
+          'Jenny’s membership status is unavailable.';
+      }
+
+      const action = document.createElement('a');
+      action.className =
+        'button ' +
+        (botPresent === true ? '' : 'button-invite');
+      action.textContent =
+        botPresent === true
+          ? 'Open dashboard'
+          : 'Invite Bot';
+
+      if (botPresent === true) {
+        action.href =
+          `/html/server.html?guild_id=${encodeURIComponent(server.id)}#home`;
+      } else {
+        action.href = server.inviteUrl || '/invite';
+        action.target = '_blank';
+        action.rel = 'noopener noreferrer';
+      }
+      action.addEventListener('click', stopCardAction);
+
+      card.append(heading, status, action);
+      serverList.appendChild(card);
+    }
+
+    async function loadDashboard() {
+      try {
+        const response = await fetch('/api/dashboard', {
+          headers: {
+            'Cache-Control': 'no-store'
+          }
+        });
+
+        if (response.status === 401) {
+          window.location.assign('/auth/discord?next=dashboard');
+          return;
+        }
+
+        if (!response.ok) {
+          const details = await response.text();
+          throw new Error(
+            `Dashboard API failed (${response.status})${details ? `: ${details}` : ''}`
+          );
+        }
+
+        const data = await response.json();
+
+        if (!data || typeof data !== 'object') {
+          throw new Error('The dashboard API returned invalid data.');
+        }
+
+        if (data.user) {
+          document.getElementById('dashUserWrap').hidden = false;
+          document.getElementById('dashUserName').textContent = data.user.globalName || data.user.username || 'User';
+          if (data.user.avatar) document.getElementById('dashUserAvatar').src = data.user.avatar;
+        }
+
+        serverList.replaceChildren();
+
+        const servers = Array.isArray(data.servers)
+          ? data.servers
+          : [];
+
+        if (servers.length === 0) {
+          showMessage(
+            'No manageable Discord servers were found.'
+          );
+          return;
+        }
+
+        servers.forEach(addServerCard);
+      } catch (error) {
+        console.error('Could not load dashboard:', error);
+        showMessage(error.message, true);
+      }
+    }
+
+    document.getElementById('dashUserBtn').addEventListener('click', e => {
+      e.stopPropagation();
+      const m = document.getElementById('dashUserMenu');
+      m.hidden = !m.hidden;
+    });
+    document.addEventListener('click', () => { document.getElementById('dashUserMenu').hidden = true; });
+
+    loadDashboard();
+  </script>
+</body>
+</html>

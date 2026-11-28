@@ -1,0 +1,1713 @@
+require('dotenv').config({
+  path: require('node:path').resolve(__dirname, '..', '.env')
+});
+
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const crypto = require('node:crypto');
+const express = require('express');
+const session = require('express-session');
+const MongoStore = require('connect-mongo');
+const mongoose = require('mongoose');
+const multer = require('multer');
+const {
+  Client,
+  GatewayIntentBits,
+  EmbedBuilder,
+  PermissionsBitField,
+  ChannelType,
+  Events
+} = require('discord.js');
+const {
+  ID_PATTERN,
+  HEX_COLOR_PATTERN,
+  WELCOME_PLACEHOLDERS,
+  LOG_PLACEHOLDERS,
+  normalizeUrl,
+  findUnknownPlaceholders
+} = require('./utils');
+const {
+  defaultLoggingConfig,
+  sanitizeLoggingConfig,
+  registerLoggingHandlers
+} = require('./logging');
+const {
+  defaultAutoRoleConfig,
+  sanitizeAutoRoleConfig,
+  checkMemberEligibility,
+  safeAssignRole,
+  registerAutoRoleHandlers
+} = require('./autorole');
+const {
+  isSafeAssignableRole,
+  sanitizeAutoReactPanel,
+  buildPanelMessagePayload,
+  registerAutoReactHandlers
+} = require('./autoreact');
+const {
+  defaultAiJennyConfig,
+  sanitizeAiJennyConfig,
+  resetGuildMemory,
+  registerAiJennyHandlers
+} = require('./ai_jenny');
+
+const requiredEnv = [
+  'DISCORD_BOT_TOKEN',
+  'DISCORD_CLIENT_ID',
+  'DISCORD_CLIENT_SECRET',
+  'DISCORD_REDIRECT_URI',
+  'MONGODB_URL',
+  'SESSION_SECRET'
+];
+
+for (const name of requiredEnv) {
+  if (!process.env[name]) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+}
+
+const port = Number(process.env.PORT || 3000);
+const app = express();
+const publicFolder = path.resolve(__dirname, '..', 'Public');
+const dashboardFolder = path.join(publicFolder, 'dashboard');
+const uploadFolder = path.join(publicFolder, 'uploads');
+
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '500kb' }));
+app.use(express.urlencoded({ extended: true }));
+
+const sessionOptions = {
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  store: MongoStore.create({
+    mongoUrl: process.env.MONGODB_URL,
+    collectionName: 'web_sessions'
+  }),
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 24 * 60 * 60 * 1000
+  }
+};
+
+app.use(session(sessionOptions));
+
+const welcomeMessageItemSchema = new mongoose.Schema({
+  id: { type: String, required: true },
+  enabled: { type: Boolean, default: true },
+  destination: { type: String, enum: ['server', 'dm'], default: 'server' },
+  channelId: { type: String, default: '' },
+  channelName: { type: String, default: '' },
+  messageMode: { type: String, enum: ['embed', 'text'], default: 'embed' },
+  visualMode: { type: String, enum: ['banner', 'media', 'none'], default: 'banner' },
+  color: { type: String, default: '#00e5ff' },
+  theme: { type: String, default: 'default' },
+  textContent: { type: String, default: 'Welcome {mention} to {server}!' },
+  bannerText: { type: String, default: '' },
+  mediaUrl: { type: String, default: '' },
+  roleAction: { type: String, enum: ['both', 'added', 'removed'], default: 'both' },
+  roleFilterId: { type: String, default: '' },
+  embed: {
+    title: { type: String, default: 'Welcome To Our Server' },
+    description: { type: String, default: 'Welcome to {server}, {user}!' },
+    thumbnailUrl: { type: String, default: '' },
+    imageUrl: { type: String, default: '' },
+    authorName: { type: String, default: '' },
+    authorIconUrl: { type: String, default: '' },
+    footerText: { type: String, default: '' },
+    footerIconUrl: { type: String, default: '' },
+    fields: { type: [mongoose.Schema.Types.Mixed], default: [] }
+  }
+}, { _id: false });
+
+const welcomeGroupSchema = new mongoose.Schema({
+  id: { type: String, required: true },
+  name: { type: String, default: 'Random Group' },
+  messages: { type: [welcomeMessageItemSchema], default: [] }
+}, { _id: false });
+
+const welcomeEventConfigSchema = new mongoose.Schema({
+  enabled: { type: Boolean, default: true },
+  messages: { type: [welcomeMessageItemSchema], default: [] },
+  groups: { type: [welcomeGroupSchema], default: [] }
+}, { _id: false });
+
+const settingsSchema = new mongoose.Schema({
+  guildId: { type: String, unique: true, required: true, index: true },
+
+  welcomeEnabled: { type: Boolean, default: false },
+  welcomeChannelId: { type: String, default: '' },
+  welcomeMessage: {
+    type: String,
+    default: 'Welcome {mention} to {server}!'
+  },
+  welcomeMessageMode: { type: String, default: 'embed' },
+  welcomeVisualMode: { type: String, default: 'banner' },
+  welcomeColor: { type: String, default: '#c6b0fa' },
+  welcomeTheme: { type: String, default: 'default' },
+  welcomeBannerText: { type: String, default: '' },
+  welcomeMediaUrl: { type: String, default: '' },
+
+  welcomeEmbed: {
+    title: { type: String, default: '' },
+    description: { type: String, default: '' },
+    thumbnailUrl: { type: String, default: '' },
+    imageUrl: { type: String, default: '' },
+    authorName: { type: String, default: '' },
+    authorIconUrl: { type: String, default: '' },
+    footerText: { type: String, default: '' },
+    footerIconUrl: { type: String, default: '' },
+    fields: { type: [mongoose.Schema.Types.Mixed], default: [] }
+  },
+
+  welcomeEvents: {
+    join: { type: welcomeEventConfigSchema, default: () => ({ enabled: true, messages: [], groups: [] }) },
+    leave: { type: welcomeEventConfigSchema, default: () => ({ enabled: false, messages: [], groups: [] }) },
+    boost: { type: welcomeEventConfigSchema, default: () => ({ enabled: false, messages: [], groups: [] }) },
+    role: { type: welcomeEventConfigSchema, default: () => ({ enabled: false, messages: [], groups: [] }) }
+  },
+
+  moderationEnabled: { type: Boolean, default: false },
+  automodLinksEnabled: { type: Boolean, default: false },
+  logChannelId: { type: String, default: '' },
+  logging: { type: mongoose.Schema.Types.Mixed, default: () => defaultLoggingConfig() },
+  loggingHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  autoRole: { type: mongoose.Schema.Types.Mixed, default: () => defaultAutoRoleConfig() },
+  autoReactPanels: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  botBio: { type: String, default: '' },
+  aiJenny: { type: mongoose.Schema.Types.Mixed, default: () => defaultAiJennyConfig() },
+  messagesConfig: { type: mongoose.Schema.Types.Mixed, default: () => ({ sticky: [], triggers: [], templates: [] }) },
+  communityBoost: { type: mongoose.Schema.Types.Mixed, default: () => ({ lastBoostAt: 0, expiresAt: 0, reminderSent: false, remindChannelId: '', remindPingId: '' }) },
+
+  updatedAt: { type: Date, default: Date.now }
+}, {
+  minimize: false
+});
+
+const GuildSettings = mongoose.model('GuildSettings', settingsSchema);
+
+const GlobalConfig = mongoose.model('GlobalConfig', new mongoose.Schema({
+  key: { type: String, unique: true, required: true },
+  thoughts: { type: [mongoose.Schema.Types.Mixed], default: [{ text: 'Watching over your server', type: 3 }] }
+}));
+
+const intents = [
+  GatewayIntentBits.Guilds,
+  GatewayIntentBits.GuildMembers,
+  GatewayIntentBits.GuildMessages,
+  GatewayIntentBits.MessageContent,
+  GatewayIntentBits.GuildModeration,
+  GatewayIntentBits.GuildInvites
+];
+if (process.env.ENABLE_PRESENCE_INTENT === 'true') {
+  intents.push(GatewayIntentBits.GuildPresences);
+}
+
+const client = new Client({ intents });
+
+function defaultEventConfig(enabled = false) {
+  return { enabled, messages: [], groups: [] };
+}
+
+function defaultSettings() {
+  return {
+    welcomeEnabled: false,
+    welcomeChannelId: '',
+    welcomeMessage: 'Welcome {mention} to {server}!',
+    welcomeMessageMode: 'embed',
+    welcomeVisualMode: 'banner',
+    welcomeColor: '#00e5ff',
+    welcomeTheme: 'default',
+    welcomeBannerText: '',
+    welcomeMediaUrl: '',
+    welcomeEmbed: {
+      title: 'Welcome To Our Server',
+      description: 'Welcome to {server}, {user}!',
+      thumbnailUrl: '',
+      imageUrl: '',
+      authorName: '',
+      authorIconUrl: '',
+      footerText: '',
+      footerIconUrl: '',
+      fields: []
+    },
+    welcomeEvents: {
+      join: defaultEventConfig(true),
+      leave: defaultEventConfig(false),
+      boost: defaultEventConfig(false),
+      role: defaultEventConfig(false)
+    },
+    moderationEnabled: false,
+    automodLinksEnabled: false,
+    logChannelId: '',
+    logging: defaultLoggingConfig(),
+    loggingHistory: [],
+    autoRole: defaultAutoRoleConfig(),
+    autoReactPanels: [],
+    botBio: '',
+    aiJenny: defaultAiJennyConfig()
+  };
+}
+
+function requireLogin(req, res, next) {
+  if (!req.session.user) {
+    return res.status(401).json({ error: 'Please sign in with Discord.' });
+  }
+  next();
+}
+
+function findManagedServer(req, guildId) {
+  return (req.session.servers || []).find(server => server.id === guildId);
+}
+
+function getBotInviteUrl(guildId) {
+  const invite = new URL('https://discord.com/oauth2/authorize');
+  invite.searchParams.set('client_id', process.env.DISCORD_CLIENT_ID);
+  invite.searchParams.set(
+    'permissions',
+    process.env.BOT_PERMISSIONS || '268443712'
+  );
+  invite.searchParams.set('scope', 'bot applications.commands');
+  if (guildId) {
+    invite.searchParams.set('guild_id', guildId);
+    invite.searchParams.set('disable_guild_select', 'true');
+  }
+  return invite.toString();
+}
+
+function isManageableGuild(guild) {
+  const permissions = BigInt(guild.permissions || '0');
+  const administrator = 8n;
+  const manageGuild = 32n;
+  return guild.owner === true ||
+    (permissions & (administrator | manageGuild)) !== 0n;
+}
+
+async function requireGuildAccess(req, res, next) {
+  const guildId = req.params.guildId;
+
+  if (!ID_PATTERN.test(guildId)) {
+    return res.status(400).json({ error: 'Invalid server ID.' });
+  }
+
+  const server = findManagedServer(req, guildId);
+  if (!server) {
+    return res.status(403).json({
+      error: 'You cannot manage this Discord server.'
+    });
+  }
+
+  if (!client.isReady()) {
+    return res.status(503).json({ error: 'The Discord bot is not ready yet.' });
+  }
+
+  const guild = client.guilds.cache.get(guildId);
+  if (!guild) {
+    return res.status(409).json({
+      error: 'Jenny is not in this server yet.',
+      inviteUrl: getBotInviteUrl(guildId)
+    });
+  }
+
+  req.managedServer = server;
+  req.guild = guild;
+  next();
+}
+
+// normalizeUrl imported from ./utils
+
+function sanitizeMessageItem(raw) {
+  const item = raw && typeof raw === 'object' ? raw : {};
+  const rawEmbed = item.embed && typeof item.embed === 'object' ? item.embed : {};
+  const channelId = String(item.channelId || '').trim();
+  const roleFilterId = String(item.roleFilterId || '').trim();
+
+  const fields = Array.isArray(rawEmbed.fields)
+    ? rawEmbed.fields.slice(0, 25).map(field => ({
+        name: String(field?.name || '').slice(0, 256),
+        value: String(field?.value || '').slice(0, 1024),
+        inline: field?.inline === true
+      })).filter(field => field.name && field.value)
+    : [];
+
+  return {
+    id: String(item.id || crypto.randomUUID()).slice(0, 64),
+    enabled: item.enabled !== false,
+    destination: item.destination === 'dm' ? 'dm' : 'server',
+    channelId: ID_PATTERN.test(channelId) ? channelId : '',
+    channelName: String(item.channelName || '').slice(0, 100),
+    messageMode: item.messageMode === 'text' ? 'text' : 'embed',
+    visualMode: ['banner', 'media', 'none'].includes(item.visualMode) ? item.visualMode : 'banner',
+    color: HEX_COLOR_PATTERN.test(String(item.color || '')) ? String(item.color) : '#00e5ff',
+    theme: String(item.theme || 'default').slice(0, 32),
+    textContent: String(item.textContent ?? 'Welcome {mention} to {server}!').slice(0, 2000),
+    bannerText: String(item.bannerText || '').slice(0, 120),
+    mediaUrl: normalizeUrl(item.mediaUrl),
+    roleAction: ['both', 'added', 'removed'].includes(item.roleAction) ? item.roleAction : 'both',
+    roleFilterId: ID_PATTERN.test(roleFilterId) ? roleFilterId : '',
+    embed: {
+      title: String(rawEmbed.title || '').slice(0, 256),
+      description: String(rawEmbed.description || '').slice(0, 4000),
+      thumbnailUrl: normalizeUrl(rawEmbed.thumbnailUrl),
+      imageUrl: normalizeUrl(rawEmbed.imageUrl),
+      authorName: String(rawEmbed.authorName || '').slice(0, 256),
+      authorIconUrl: normalizeUrl(rawEmbed.authorIconUrl),
+      footerText: String(rawEmbed.footerText || '').slice(0, 2048),
+      footerIconUrl: normalizeUrl(rawEmbed.footerIconUrl),
+      fields
+    }
+  };
+}
+
+function sanitizeEventConfig(raw, defaultEnabled = false) {
+  const ev = raw && typeof raw === 'object' ? raw : {};
+  const messages = Array.isArray(ev.messages)
+    ? ev.messages.slice(0, 10).map(sanitizeMessageItem)
+    : [];
+  const groups = Array.isArray(ev.groups)
+    ? ev.groups.slice(0, 10).map(group => ({
+        id: String(group?.id || crypto.randomUUID()).slice(0, 64),
+        name: String(group?.name || 'Random Group').slice(0, 80),
+        messages: Array.isArray(group?.messages)
+          ? group.messages.slice(0, 10).map(sanitizeMessageItem)
+          : []
+      }))
+    : [];
+
+  return {
+    enabled: typeof ev.enabled === 'boolean' ? ev.enabled : defaultEnabled,
+    messages,
+    groups
+  };
+}
+
+function validateSettings(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { error: 'Settings must be a JSON object.' };
+  }
+
+  const welcomeChannelId = String(input.welcomeChannelId || '').trim();
+  const logChannelId = String(input.logChannelId || '').trim();
+
+  for (const [label, value] of [
+    ['Welcome channel', welcomeChannelId],
+    ['Log channel', logChannelId]
+  ]) {
+    if (value && !ID_PATTERN.test(value)) {
+      return { error: `${label} ID is invalid.` };
+    }
+  }
+
+  const messageMode = input.welcomeMessageMode === 'text' ? 'text' : 'embed';
+  const visualMode = ['banner', 'media', 'none'].includes(input.welcomeVisualMode)
+    ? input.welcomeVisualMode
+    : 'banner';
+  const color = HEX_COLOR_PATTERN.test(String(input.welcomeColor || ''))
+    ? String(input.welcomeColor)
+    : '#00e5ff';
+
+  const rawEmbed = input.welcomeEmbed || {};
+  const fields = Array.isArray(rawEmbed.fields)
+    ? rawEmbed.fields.slice(0, 25).map(field => ({
+        name: String(field?.name || '').slice(0, 256),
+        value: String(field?.value || '').slice(0, 1024),
+        inline: field?.inline === true
+      })).filter(field => field.name && field.value)
+    : [];
+
+  const rawEvents = input.welcomeEvents || {};
+  const welcomeEvents = {
+    join: sanitizeEventConfig(rawEvents.join, true),
+    leave: sanitizeEventConfig(rawEvents.leave, false),
+    boost: sanitizeEventConfig(rawEvents.boost, false),
+    role: sanitizeEventConfig(rawEvents.role, false)
+  };
+
+  return {
+    value: {
+      welcomeEnabled: input.welcomeEnabled === true,
+      welcomeChannelId,
+      welcomeMessage: String(
+        input.welcomeMessage || 'Welcome {mention} to {server}!'
+      ).slice(0, 1000),
+      welcomeMessageMode: messageMode,
+      welcomeVisualMode: visualMode,
+      welcomeColor: color,
+      welcomeTheme: String(input.welcomeTheme || 'default').slice(0, 32),
+      welcomeBannerText: String(input.welcomeBannerText || '').slice(0, 120),
+      welcomeMediaUrl: normalizeUrl(input.welcomeMediaUrl),
+      welcomeEmbed: {
+        title: String(rawEmbed.title || '').slice(0, 256),
+        description: String(rawEmbed.description || '').slice(0, 4000),
+        thumbnailUrl: normalizeUrl(rawEmbed.thumbnailUrl),
+        imageUrl: normalizeUrl(rawEmbed.imageUrl),
+        authorName: String(rawEmbed.authorName || '').slice(0, 256),
+        authorIconUrl: normalizeUrl(rawEmbed.authorIconUrl),
+        footerText: String(rawEmbed.footerText || '').slice(0, 2048),
+        footerIconUrl: normalizeUrl(rawEmbed.footerIconUrl),
+        fields
+      },
+      welcomeEvents,
+      moderationEnabled: input.moderationEnabled === true,
+      automodLinksEnabled: input.automodLinksEnabled === true,
+      logChannelId,
+      logging: input.logging ? sanitizeLoggingConfig(input.logging) : undefined,
+      autoRole: input.autoRole ? sanitizeAutoRoleConfig(input.autoRole) : undefined,
+      aiJenny: input.aiJenny ? sanitizeAiJennyConfig(input.aiJenny) : undefined,
+      messagesConfig: input.messagesConfig && typeof input.messagesConfig === 'object' ? {
+        sticky: Array.isArray(input.messagesConfig.sticky) ? input.messagesConfig.sticky.slice(0, 20) : [],
+        triggers: Array.isArray(input.messagesConfig.triggers) ? input.messagesConfig.triggers.slice(0, 50) : [],
+        templates: Array.isArray(input.messagesConfig.templates) ? input.messagesConfig.templates.slice(0, 50) : []
+      } : undefined
+    }
+  };
+}
+
+function interpolate(text, member, extra = {}) {
+  const username = member?.user?.username || member?.username || 'Member';
+  const userId = member?.id || member?.user?.id || '0';
+  const guildName = member?.guild?.name || extra.guildName || 'Server';
+  const memberCount = member?.guild?.memberCount ?? extra.memberCount ?? 1;
+
+  return String(text || '')
+    .replaceAll('{mention}', `<@${userId}>`)
+    .replaceAll('{user}', username)
+    .replaceAll('{server}', guildName)
+    .replaceAll('{count}', String(memberCount))
+    .replaceAll('{role}', extra.roleName || '@Role')
+    .replaceAll('{action}', extra.action || 'updated');
+}
+
+function buildEmbedFromItem(item, member, extra = {}) {
+  const config = item.embed || {};
+  const description = interpolate(
+    config.description || item.textContent || 'Welcome {mention} to {server}!',
+    member,
+    extra
+  );
+
+  const embed = new EmbedBuilder()
+    .setColor(HEX_COLOR_PATTERN.test(item.color || '') ? item.color : '#00e5ff')
+    .setDescription(description.slice(0, 4000));
+
+  const title = interpolate(config.title || item.bannerText || '', member, extra);
+  if (title) embed.setTitle(title.slice(0, 256));
+
+  if (config.authorName) {
+    embed.setAuthor({
+      name: interpolate(config.authorName, member, extra).slice(0, 256),
+      ...(config.authorIconUrl ? { iconURL: config.authorIconUrl } : {})
+    });
+  }
+
+  if (config.thumbnailUrl) embed.setThumbnail(config.thumbnailUrl);
+  if (config.imageUrl) embed.setImage(config.imageUrl);
+
+  if (item.visualMode === 'media' && item.mediaUrl) {
+    embed.setImage(item.mediaUrl);
+  }
+
+  if (config.footerText) {
+    embed.setFooter({
+      text: interpolate(config.footerText, member, extra).slice(0, 2048),
+      ...(config.footerIconUrl ? { iconURL: config.footerIconUrl } : {})
+    });
+  }
+
+  if (Array.isArray(config.fields) && config.fields.length) {
+    embed.addFields(config.fields.slice(0, 25).map(field => ({
+      name: interpolate(field.name, member, extra).slice(0, 256),
+      value: interpolate(field.value, member, extra).slice(0, 1024),
+      inline: field.inline === true
+    })));
+  }
+
+  if (item.theme === 'minimal') {
+    embed.setTimestamp(null);
+  } else if (item.theme === 'neon') {
+    embed.setTimestamp();
+  }
+
+  return embed;
+}
+
+async function fetchSettings(guildId) {
+  const stored = await GuildSettings.findOne({ guildId }).lean();
+  const defaults = defaultSettings();
+  const merged = { ...defaults, ...(stored || {}) };
+  merged.welcomeEvents = {
+    join: sanitizeEventConfig(stored?.welcomeEvents?.join, true),
+    leave: sanitizeEventConfig(stored?.welcomeEvents?.leave, false),
+    boost: sanitizeEventConfig(stored?.welcomeEvents?.boost, false),
+    role: sanitizeEventConfig(stored?.welcomeEvents?.role, false)
+  };
+  merged.logging = sanitizeLoggingConfig(stored?.logging);
+  merged.loggingHistory = Array.isArray(stored?.loggingHistory) ? stored.loggingHistory : [];
+  merged.autoRole = sanitizeAutoRoleConfig(stored?.autoRole, stored?.autoRole);
+  merged.autoReactPanels = Array.isArray(stored?.autoReactPanels)
+    ? stored.autoReactPanels.map(sanitizeAutoReactPanel)
+    : [];
+  merged.botBio = String(stored?.botBio || '');
+  merged.aiJenny = sanitizeAiJennyConfig(stored?.aiJenny);
+  merged.messagesConfig = stored?.messagesConfig && typeof stored.messagesConfig === 'object'
+    ? {
+        sticky: Array.isArray(stored.messagesConfig.sticky) ? stored.messagesConfig.sticky : [],
+        triggers: Array.isArray(stored.messagesConfig.triggers) ? stored.messagesConfig.triggers : [],
+        templates: Array.isArray(stored.messagesConfig.templates) ? stored.messagesConfig.templates : []
+      }
+    : { sticky: [], triggers: [], templates: [] };
+  return merged;
+}
+
+async function saveAutoRoleState(guildId, autoRole) {
+  await GuildSettings.findOneAndUpdate(
+    { guildId },
+    { $set: { autoRole, updatedAt: new Date() } },
+    { upsert: true }
+  );
+}
+
+async function sendItemPayload(target, item, member, extra = {}) {
+  const plainText = interpolate(item.textContent || item.embed?.description || '', member, extra);
+
+  if (item.messageMode === 'text') {
+    const files = item.visualMode === 'media' && item.mediaUrl ? [item.mediaUrl] : [];
+    return target.send({
+      content: plainText || `Welcome ${member.user?.username || 'member'}!`,
+      ...(files.length ? { files } : {}),
+      allowedMentions: { users: member?.id ? [member.id] : [] }
+    });
+  }
+
+  const isGuildChannel = typeof target.permissionsFor === 'function';
+  const canEmbed = !isGuildChannel ||
+    target.permissionsFor(client.user)?.has(PermissionsBitField.Flags.EmbedLinks);
+
+  if (!canEmbed) {
+    return target.send({
+      content: plainText,
+      allowedMentions: { users: member?.id ? [member.id] : [] }
+    });
+  }
+
+  return target.send({
+    embeds: [buildEmbedFromItem(item, member, extra)],
+    allowedMentions: { users: member?.id ? [member.id] : [] }
+  });
+}
+
+async function dispatchEventMessages(guild, member, eventKey, settings, extra = {}) {
+  if (!settings.welcomeEnabled) return;
+
+  const eventConfig = settings.welcomeEvents?.[eventKey];
+  const itemsToSend = [];
+
+  if (eventConfig && eventConfig.enabled) {
+    for (const msg of eventConfig.messages || []) {
+      if (msg.enabled !== false) itemsToSend.push(msg);
+    }
+    for (const group of eventConfig.groups || []) {
+      const enabledInGroup = (group.messages || []).filter(m => m.enabled !== false);
+      if (enabledInGroup.length > 0) {
+        const pick = enabledInGroup[Math.floor(Math.random() * enabledInGroup.length)];
+        itemsToSend.push(pick);
+      }
+    }
+  }
+
+  // Fallback to legacy join fields if no join messages are configured in welcomeEvents.join
+  if (eventKey === 'join' && itemsToSend.length === 0 && settings.welcomeChannelId) {
+    itemsToSend.push(sanitizeMessageItem({
+      id: 'legacy-join',
+      enabled: true,
+      destination: 'server',
+      channelId: settings.welcomeChannelId,
+      messageMode: settings.welcomeMessageMode,
+      visualMode: settings.welcomeVisualMode,
+      color: settings.welcomeColor,
+      theme: settings.welcomeTheme,
+      textContent: settings.welcomeMessage,
+      bannerText: settings.welcomeBannerText,
+      mediaUrl: settings.welcomeMediaUrl,
+      embed: {
+        ...settings.welcomeEmbed,
+        description: settings.welcomeEmbed?.description || settings.welcomeMessage
+      }
+    }));
+  }
+
+  for (const item of itemsToSend) {
+    if (eventKey === 'role') {
+      if (item.roleAction !== 'both' && extra.action && item.roleAction !== extra.action) {
+        continue;
+      }
+      if (item.roleFilterId && extra.roleId && item.roleFilterId !== extra.roleId) {
+        continue;
+      }
+    }
+
+    try {
+      if (item.destination === 'dm') {
+        if (!member?.user || member.user.bot) continue;
+        const dm = await member.user.createDM().catch(() => null);
+        if (dm) await sendItemPayload(dm, item, member, extra);
+        continue;
+      }
+
+      const targetChannelId = item.channelId || settings.welcomeChannelId;
+      if (!targetChannelId) continue;
+
+      const channel = await guild.channels.fetch(targetChannelId).catch(() => null);
+      if (!channel?.isTextBased() || !channel.isSendable()) continue;
+
+      const permissions = channel.permissionsFor(client.user);
+      if (!permissions?.has(PermissionsBitField.Flags.SendMessages)) continue;
+
+      await sendItemPayload(channel, item, member, extra);
+    } catch (err) {
+      console.error(`Failed sending ${eventKey} message in guild ${guild.id}:`, err);
+    }
+  }
+}
+
+async function sendLog(guild, settings, title, description, color = '#c6b0fa') {
+  if (!settings?.logChannelId) return;
+  try {
+    const channel = await guild.channels.fetch(settings.logChannelId).catch(() => null);
+    if (!channel?.isTextBased() || !channel.isSendable()) return;
+    const perms = channel.permissionsFor(client.user);
+    if (!perms?.has(PermissionsBitField.Flags.SendMessages)) return;
+
+    if (perms.has(PermissionsBitField.Flags.EmbedLinks)) {
+      await channel.send({
+        embeds: [new EmbedBuilder().setColor(color).setTitle(title).setDescription(description).setTimestamp()]
+      });
+    } else {
+      await channel.send(`**${title}**\n${description}`);
+    }
+  } catch (err) {
+    console.error('Log send failed:', err);
+  }
+}
+
+client.once(Events.ClientReady, readyClient => {
+  console.log(`Jenny logged in as ${readyClient.user.tag}`);
+});
+
+client.on(Events.GuildMemberAdd, async member => {
+  try {
+    const settings = await fetchSettings(member.guild.id);
+    await dispatchEventMessages(member.guild, member, 'join', settings);
+    await sendLog(member.guild, settings, 'Member Joined', `<@${member.id}> (${member.user.tag}) joined the server.`, '#91dbac');
+  } catch (error) {
+    console.error('Welcome join failed:', error);
+  }
+});
+
+client.on(Events.GuildMemberRemove, async member => {
+  try {
+    const settings = await fetchSettings(member.guild.id);
+    await dispatchEventMessages(member.guild, member, 'leave', settings);
+    await sendLog(member.guild, settings, 'Member Left', `${member.user?.tag || member.id} left the server.`, '#ffaaaa');
+  } catch (error) {
+    console.error('Welcome leave failed:', error);
+  }
+});
+
+client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
+  try {
+    const settings = await fetchSettings(newMember.guild.id);
+
+    // Server Boost detection
+    if (!oldMember.premiumSince && newMember.premiumSince) {
+      await dispatchEventMessages(newMember.guild, newMember, 'boost', settings);
+      await sendLog(newMember.guild, settings, 'Server Boosted', `<@${newMember.id}> just boosted the server!`, '#f47fff');
+    }
+
+    // Role assignment / removal detection
+    const oldRoles = oldMember.roles?.cache;
+    const newRoles = newMember.roles?.cache;
+    if (oldRoles && newRoles) {
+      const added = newRoles.filter(role => !oldRoles.has(role.id) && role.id !== newMember.guild.id);
+      const removed = oldRoles.filter(role => !newRoles.has(role.id) && role.id !== newMember.guild.id);
+
+      for (const role of added.values()) {
+        await dispatchEventMessages(newMember.guild, newMember, 'role', settings, {
+          roleId: role.id,
+          roleName: role.name,
+          action: 'added'
+        });
+      }
+      for (const role of removed.values()) {
+        await dispatchEventMessages(newMember.guild, newMember, 'role', settings, {
+          roleId: role.id,
+          roleName: role.name,
+          action: 'removed'
+        });
+      }
+    }
+  } catch (error) {
+    console.error('GuildMemberUpdate handler failed:', error);
+  }
+});
+
+const LINK_REGEX = /(https?:\/\/[^\s]+|discord\.gg\/[a-zA-Z0-9-]+)/i;
+
+client.on(Events.MessageCreate, async message => {
+  try {
+    if (!message.guild || message.author.bot) return;
+    const settings = await fetchSettings(message.guild.id);
+    if (!settings.moderationEnabled || !settings.automodLinksEnabled) return;
+
+    const member = message.member;
+    if (member?.permissions.has(PermissionsBitField.Flags.ManageMessages)) return;
+
+    if (LINK_REGEX.test(message.content || '')) {
+      const canDelete = message.channel
+        .permissionsFor(client.user)
+        ?.has(PermissionsBitField.Flags.ManageMessages);
+      if (canDelete) {
+        await message.delete().catch(() => null);
+        await sendLog(
+          message.guild,
+          settings,
+          'AutoMod: Link Blocked',
+          `Deleted a link message from <@${message.author.id}> in <#${message.channel.id}>.`,
+          '#ffaaaa'
+        );
+      }
+    }
+  } catch (error) {
+    console.error('Automod failed:', error);
+  }
+});
+
+const storage = multer.diskStorage({
+  destination: async (_req, _file, callback) => {
+    try {
+      await fs.mkdir(uploadFolder, { recursive: true });
+      callback(null, uploadFolder);
+    } catch (error) {
+      callback(error);
+    }
+  },
+  filename: (_req, file, callback) => {
+    const extension = path.extname(file.originalname).toLowerCase();
+    callback(null, `${crypto.randomUUID()}${extension}`);
+  }
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    const allowed = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+    if (!allowed.has(file.mimetype)) {
+      return callback(new Error('Upload PNG, JPEG, WEBP, or GIF files only.'));
+    }
+    callback(null, true);
+  }
+});
+
+// Static assets (supports both /... and /dashboard/... paths)
+app.use('/uploads', express.static(uploadFolder, { fallthrough: false, maxAge: '1d' }));
+app.use('/images', express.static(path.join(dashboardFolder, 'images')));
+app.use('/js', express.static(path.join(dashboardFolder, 'js')));
+app.use('/html', express.static(path.join(dashboardFolder, 'html')));
+app.use('/dashboard', express.static(dashboardFolder));
+
+// Page routes
+app.get('/', (_req, res) => {
+  res.sendFile(path.join(dashboardFolder, 'html', 'index.html'));
+});
+
+for (const route of ['/dashboard', '/dashboard.html', '/html/dashboard.html', '/dashboard/html/dashboard.html']) {
+  app.get(route, (_req, res) => {
+    const file = path.join(dashboardFolder, 'html', 'dashboard.html');
+    res.sendFile(file, err => {
+      if (err) res.sendFile(path.join(dashboardFolder, 'html', 'guild-dashboard.html'));
+    });
+  });
+}
+
+for (const route of ['/server.html', '/html/server.html', '/dashboard/html/server.html']) {
+  app.get(route, (_req, res) => {
+    res.sendFile(path.join(dashboardFolder, 'html', 'server.html'));
+  });
+}
+
+// Public bot stats used by index.html & dashboard
+app.get('/api/stats', (_req, res) => {
+  if (!client.isReady()) {
+    return res.json({ online: false, servers: null, members: null, approximate: true });
+  }
+  let members = 0;
+  for (const guild of client.guilds.cache.values()) {
+    members += guild.memberCount || 0;
+  }
+  res.json({
+    online: true,
+    servers: client.guilds.cache.size,
+    members,
+    approximate: true
+  });
+});
+
+app.get('/api/me', (req, res) => {
+  res.json({ user: req.session?.user || null });
+});
+
+app.get('/api/public-servers', async (_req, res) => {
+  if (!client.isReady()) return res.json({ servers: [] });
+  const sixHoursAgo = Date.now() - 6 * 60 * 60 * 1000;
+  const docs = await GuildSettings.find({ 'communityBoost.lastBoostAt': { $gte: sixHoursAgo } }).lean().catch(() => []);
+  const boostedMap = new Map(docs.map(d => [d.guildId, d.communityBoost]));
+
+  const servers = [...client.guilds.cache.values()]
+    .filter(g => (g.memberCount || 0) >= 100 && boostedMap.has(g.id))
+    .sort((a, b) => {
+      const aExp = boostedMap.get(a.id)?.expiresAt || 0;
+      const bExp = boostedMap.get(b.id)?.expiresAt || 0;
+      const aActive = aExp > Date.now() ? 1 : 0;
+      const bActive = bExp > Date.now() ? 1 : 0;
+      if (aActive !== bActive) return bActive - aActive;
+      return (b.memberCount || 0) - (a.memberCount || 0);
+    })
+    .map(g => ({
+      id: g.id,
+      name: g.name,
+      description: g.description || '',
+      memberCount: g.memberCount || 0,
+      icon: g.icon ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=128` : null,
+      banner: g.banner ? `https://cdn.discordapp.com/banners/${g.id}/${g.banner}.png?size=512` : null,
+      inviteUrl: g.vanityURLCode ? `https://discord.gg/${g.vanityURLCode}` : `/api/public-servers/${g.id}/join`
+    }));
+  res.json({ servers });
+});
+
+app.get('/api/public-servers/:guildId/join', async (req, res) => {
+  const guild = client.isReady() ? client.guilds.cache.get(req.params.guildId) : null;
+  if (!guild) return res.status(404).send('Server not found.');
+  if (guild.vanityURLCode) return res.redirect(`https://discord.gg/${guild.vanityURLCode}`);
+  try {
+    const me = guild.members.me || await guild.members.fetchMe().catch(() => null);
+    const ch = guild.systemChannel || guild.channels.cache.find(c =>
+      c.isTextBased() && c.type !== ChannelType.GuildCategory &&
+      c.permissionsFor(me || client.user)?.has(PermissionsBitField.Flags.CreateInstantInvite)
+    );
+    if (!ch) return res.status(403).send('No invite available for this server.');
+    const inv = await ch.createInvite({ maxAge: 86400, unique: false });
+    return res.redirect(inv.url);
+  } catch {
+    return res.status(500).send('Could not create invite for this server.');
+  }
+});
+
+// Begin OAuth login.
+app.get('/auth/discord', (req, res) => {
+  const state = crypto.randomBytes(24).toString('hex');
+  req.session.oauthState = state;
+  req.session.oauthNext = req.query.next === 'dashboard' ? '/html/dashboard.html' : '/html/dashboard.html';
+
+  const url = new URL('https://discord.com/oauth2/authorize');
+  url.searchParams.set('client_id', process.env.DISCORD_CLIENT_ID);
+  url.searchParams.set('redirect_uri', process.env.DISCORD_REDIRECT_URI);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('scope', 'identify guilds');
+  url.searchParams.set('state', state);
+
+  req.session.save(() => res.redirect(url.toString()));
+});
+
+// OAuth callback.
+app.get('/auth/callback', async (req, res) => {
+  const { code, state, error } = req.query;
+
+  if (error || !code) {
+    return res.status(400).send('Discord login was cancelled or failed.');
+  }
+
+  if (!state || state !== req.session.oauthState) {
+    return res.status(403).send('Login verification failed. Try again.');
+  }
+
+  const nextUrl = req.session.oauthNext || '/html/dashboard.html';
+  delete req.session.oauthState;
+  delete req.session.oauthNext;
+
+  try {
+    const tokenResponse = await fetch('https://discord.com/api/v10/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: process.env.DISCORD_CLIENT_ID,
+        client_secret: process.env.DISCORD_CLIENT_SECRET,
+        grant_type: 'authorization_code',
+        code: String(code),
+        redirect_uri: process.env.DISCORD_REDIRECT_URI
+      })
+    });
+
+    const tokenData = await tokenResponse.json();
+    if (!tokenResponse.ok) {
+      console.error('Discord token exchange failed:', tokenData);
+      return res.status(401).send('Discord sign-in failed.');
+    }
+
+    const userResponse = await fetch('https://discord.com/api/v10/users/@me', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` }
+    });
+    const guildResponse = await fetch('https://discord.com/api/v10/users/@me/guilds', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` }
+    });
+
+    if (!userResponse.ok || !guildResponse.ok) {
+      return res.status(401).send('Could not load your Discord account.');
+    }
+
+    const user = await userResponse.json();
+    const guilds = await guildResponse.json();
+    const servers = guilds.filter(isManageableGuild).map(guild => ({
+      id: guild.id,
+      name: guild.name,
+      icon: guild.icon,
+      botInGuild: client.isReady() ? client.guilds.cache.has(guild.id) : false
+    }));
+
+    req.session.user = {
+      id: user.id,
+      username: user.username,
+      globalName: user.global_name || user.username,
+      avatar: user.avatar
+        ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`
+        : null
+    };
+    req.session.servers = servers;
+
+    req.session.save(saveError => {
+      if (saveError) {
+        console.error('Session save failed:', saveError);
+        return res.status(500).send('Could not save your login session.');
+      }
+      res.redirect(nextUrl);
+    });
+  } catch (error) {
+    console.error('Discord OAuth callback failed:', error);
+    res.status(500).send('Sign-in failed.');
+  }
+});
+
+app.get('/auth/logout', (req, res, next) => {
+  const isSwitch = req.query.switch === '1';
+  req.session.destroy(error => {
+    if (error) return next(error);
+    res.clearCookie('connect.sid');
+    res.redirect(isSwitch ? '/auth/discord?next=dashboard' : '/');
+  });
+});
+
+app.get('/api/dashboard', requireLogin, (req, res) => {
+  const servers = (req.session.servers || []).map(server => {
+    const guild = client.isReady() ? client.guilds.cache.get(server.id) : null;
+    return {
+      ...server,
+      botInGuild: Boolean(guild),
+      memberCount: guild?.memberCount ?? null,
+      inviteUrl: getBotInviteUrl(server.id)
+    };
+  }).sort((a, b) => {
+    if (a.botInGuild !== b.botInGuild) return a.botInGuild ? -1 : 1;
+    const diff = (b.memberCount || 0) - (a.memberCount || 0);
+    if (diff !== 0) return diff;
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
+  res.set('Cache-Control', 'no-store');
+  res.json({ user: req.session.user, servers });
+});
+
+app.get('/api/dashboard/server/:guildId', requireLogin, requireGuildAccess, (req, res) => {
+  res.json({
+    server: {
+      id: req.guild.id,
+      name: req.guild.name,
+      icon: req.guild.icon
+    }
+  });
+});
+
+// List channels grouped by Discord categories.
+app.get('/api/guilds/:guildId/channels', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const [channels, me] = await Promise.all([
+      req.guild.channels.fetch(),
+      req.guild.members.me ? Promise.resolve(req.guild.members.me) : req.guild.members.fetchMe().catch(() => null)
+    ]);
+    const botPrincipal = me || client.user;
+    const categories = new Map();
+
+    for (const ch of channels.values()) {
+      if (ch && ch.type === ChannelType.GuildCategory) {
+        categories.set(ch.id, { id: ch.id, name: ch.name, position: ch.rawPosition ?? 0 });
+      }
+    }
+
+    const usable = [];
+    for (const channel of channels.values()) {
+      const perms = channel?.isTextBased() && channel.isSendable() && channel.type !== ChannelType.GuildCategory
+        ? channel.permissionsFor(botPrincipal)
+        : null;
+      if (
+        perms?.has(PermissionsBitField.Flags.ViewChannel) &&
+        perms?.has(PermissionsBitField.Flags.SendMessages)
+      ) {
+        const parent = channel.parentId ? categories.get(channel.parentId) : null;
+        usable.push({
+          id: channel.id,
+          name: channel.name,
+          parentId: channel.parentId || null,
+          parentName: parent?.name || 'Uncategorized',
+          parentPosition: parent?.position ?? -1,
+          position: channel.rawPosition ?? 0
+        });
+      }
+    }
+
+    usable.sort((a, b) =>
+      a.parentPosition - b.parentPosition || a.position - b.position || a.name.localeCompare(b.name)
+    );
+
+    res.set('Cache-Control', 'no-store');
+    res.json({ channels: usable });
+  } catch (error) {
+    console.error('Channel list failed:', error);
+    res.status(500).json({ error: 'Could not load server channels.' });
+  }
+});
+
+// List roles for Role Assignment messages.
+app.get('/api/guilds/:guildId/roles', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const roles = await req.guild.roles.fetch();
+    const list = roles
+      .filter(role => role.id !== req.guild.id && !role.managed)
+      .map(role => ({ id: role.id, name: role.name, color: role.hexColor }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    res.set('Cache-Control', 'no-store');
+    res.json({ roles: list });
+  } catch (error) {
+    console.error('Role list failed:', error);
+    res.status(500).json({ error: 'Could not load server roles.' });
+  }
+});
+
+app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const settings = await fetchSettings(req.params.guildId);
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      user: req.session.user,
+      guild: {
+        id: req.guild.id,
+        name: req.guild.name,
+        icon: req.guild.icon
+          ? `https://cdn.discordapp.com/icons/${req.guild.id}/${req.guild.icon}.png?size=256`
+          : null,
+        banner: req.guild.banner
+          ? `https://cdn.discordapp.com/banners/${req.guild.id}/${req.guild.banner}.png?size=1024`
+          : null,
+        memberCount: req.guild.memberCount ?? null,
+        onlineCount: req.guild.members.cache.filter(m => m.presence?.status && m.presence.status !== 'offline').size || null,
+        createdAt: req.guild.createdAt ? req.guild.createdAt.toISOString() : null
+      },
+      settings
+    });
+  } catch (error) {
+    console.error('Settings read failed:', error);
+    res.status(500).json({ error: 'Could not read server settings.' });
+  }
+});
+
+app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async (req, res) => {
+  const validation = validateSettings(req.body);
+  if (validation.error) {
+    return res.status(400).json({ error: validation.error });
+  }
+
+  const channelsToCheck = new Set();
+  if (validation.value.welcomeChannelId) channelsToCheck.add(validation.value.welcomeChannelId);
+  if (validation.value.logChannelId) channelsToCheck.add(validation.value.logChannelId);
+
+  for (const eventKey of ['join', 'leave', 'boost', 'role']) {
+    const ev = validation.value.welcomeEvents[eventKey];
+    for (const msg of ev.messages) {
+      if (msg.destination === 'server' && msg.channelId) channelsToCheck.add(msg.channelId);
+    }
+    for (const grp of ev.groups) {
+      for (const msg of grp.messages) {
+        if (msg.destination === 'server' && msg.channelId) channelsToCheck.add(msg.channelId);
+      }
+    }
+  }
+
+  for (const channelId of channelsToCheck) {
+    const channel = await req.guild.channels.fetch(channelId).catch(() => null);
+    if (!channel || !channel.isTextBased() || !channel.isSendable()) {
+      return res.status(400).json({
+        error: `Channel ${channelId} is not a usable text channel in this server.`
+      });
+    }
+  }
+
+  try {
+    const existing = await GuildSettings.findOne({ guildId: req.guild.id }).lean();
+    const setPayload = {
+      ...validation.value,
+      guildId: req.guild.id,
+      updatedAt: new Date()
+    };
+
+    if (validation.value.autoRole) {
+      setPayload.autoRole = sanitizeAutoRoleConfig(validation.value.autoRole, existing?.autoRole || {});
+    } else {
+      delete setPayload.autoRole;
+    }
+
+    if (validation.value.logging) {
+      const history = Array.isArray(existing?.loggingHistory) ? [...existing.loggingHistory] : [];
+      history.unshift({
+        at: new Date().toISOString(),
+        user: req.session.user?.username || 'Admin',
+        summary: `Updated logging (${validation.value.logging.enabled ? 'ON' : 'OFF'})`
+      });
+      setPayload.loggingHistory = history.slice(0, 50);
+    } else {
+      delete setPayload.logging;
+    }
+
+    const saved = await GuildSettings.findOneAndUpdate(
+      { guildId: req.guild.id },
+      { $set: setPayload },
+      { upsert: true, new: true, runValidators: true }
+    ).lean();
+
+    res.json({ success: true, settings: saved });
+  } catch (error) {
+    console.error('Settings save failed:', error);
+    res.status(500).json({ error: 'Could not save server settings.' });
+  }
+});
+
+app.post('/api/guilds/:guildId/autorole/verify', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const settings = await fetchSettings(req.guild.id);
+    const vf = settings.autoRole?.verification;
+    if (!vf?.enabled || !vf?.roleId) {
+      return res.status(400).json({ error: 'Verification role is not enabled or configured.' });
+    }
+    const member = await req.guild.members.fetch(req.session.user.id).catch(() => null);
+    if (!member) {
+      return res.status(404).json({ error: 'You are not a member of this server.' });
+    }
+    const result = checkMemberEligibility(member, vf);
+    if (result.eligible === true) {
+      await safeAssignRole(req.guild, member, vf.roleId);
+    }
+    res.json(result);
+  } catch (error) {
+    console.error('AutoRole verify failed:', error);
+    res.status(500).json({ error: 'Could not check eligibility.' });
+  }
+});
+
+app.post(
+  '/api/guilds/:guildId/welcome-media',
+  requireLogin,
+  requireGuildAccess,
+  (req, res, next) => upload.single('media')(req, res, error => {
+    if (error) return res.status(400).json({ error: error.message });
+    next();
+  }),
+  (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({ error: 'Choose a media file first.' });
+    }
+    const baseUrl = process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
+    res.json({
+      mediaUrl: `${baseUrl}/uploads/${encodeURIComponent(req.file.filename)}`
+    });
+  }
+);
+
+// Preview/test either a passed message item (live before saving) or saved settings.
+app.post('/api/guilds/:guildId/welcome/test', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const settings = await fetchSettings(req.guild.id);
+    const fakeMember = {
+      id: req.session.user.id,
+      user: { username: req.session.user.username },
+      guild: req.guild
+    };
+
+    if (req.body.item) {
+      const item = sanitizeMessageItem(req.body.item);
+      if (item.destination === 'dm') {
+        const user = await client.users.fetch(req.session.user.id).catch(() => null);
+        if (!user) return res.status(400).json({ error: 'Could not open your DM.' });
+        await sendItemPayload(user, item, fakeMember, { roleName: '@Member', action: 'added' });
+        return res.json({ success: true });
+      }
+      const targetId = item.channelId || settings.welcomeChannelId;
+      if (!ID_PATTERN.test(targetId)) {
+        return res.status(400).json({ error: 'Select a channel first.' });
+      }
+      const channel = await req.guild.channels.fetch(targetId).catch(() => null);
+      if (!channel?.isTextBased() || !channel.isSendable()) {
+        return res.status(400).json({ error: 'Selected channel is unavailable.' });
+      }
+      await sendItemPayload(channel, item, fakeMember, { roleName: '@Member', action: 'added' });
+      return res.json({ success: true });
+    }
+
+    const channelId = String(req.body.channelId || settings.welcomeChannelId);
+    if (!ID_PATTERN.test(channelId)) {
+      return res.status(400).json({ error: 'Select a welcome channel first.' });
+    }
+    const channel = await req.guild.channels.fetch(channelId).catch(() => null);
+    if (!channel?.isTextBased() || !channel.isSendable()) {
+      return res.status(400).json({ error: 'Welcome channel is unavailable.' });
+    }
+
+    await dispatchEventMessages(req.guild, fakeMember, 'join', { ...settings, welcomeEnabled: true });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Welcome test failed:', error);
+    res.status(500).json({ error: 'Could not send test welcome.' });
+  }
+});
+
+app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const raw = req.body.embed || {};
+    const embed = new EmbedBuilder()
+      .setColor(HEX_COLOR_PATTERN.test(String(raw.color || '')) ? raw.color : '#5865f2');
+
+    if (raw.title) embed.setTitle(String(raw.title).slice(0, 256));
+    if (raw.description) embed.setDescription(String(raw.description).slice(0, 4000));
+
+    const imageUrl = normalizeUrl(raw.imageUrl);
+    const thumbnailUrl = normalizeUrl(raw.thumbnailUrl);
+    if (imageUrl) embed.setImage(imageUrl);
+    if (thumbnailUrl) embed.setThumbnail(thumbnailUrl);
+
+    if (raw.authorName) {
+      const authorIconUrl = normalizeUrl(raw.authorIconUrl);
+      embed.setAuthor({
+        name: String(raw.authorName).slice(0, 256),
+        ...(authorIconUrl ? { iconURL: authorIconUrl } : {})
+      });
+    }
+
+    if (raw.footerText) {
+      const footerIconUrl = normalizeUrl(raw.footerIconUrl);
+      embed.setFooter({
+        text: String(raw.footerText).slice(0, 2048),
+        ...(footerIconUrl ? { iconURL: footerIconUrl } : {})
+      });
+    }
+
+    if (Array.isArray(raw.fields)) {
+      const fields = raw.fields.slice(0, 25)
+        .filter(field => field?.name && field?.value)
+        .map(field => ({
+          name: String(field.name).slice(0, 256),
+          value: String(field.value).slice(0, 1024),
+          inline: field.inline === true
+        }));
+      if (fields.length) embed.addFields(fields);
+    }
+
+    const webhookUrl = String(req.body.webhookUrl || '').trim();
+    if (webhookUrl) {
+      let parsed;
+      try {
+        parsed = new URL(webhookUrl);
+      } catch {
+        return res.status(400).json({ error: 'Enter a valid Discord Webhook URL.' });
+      }
+      const isDiscordWebhook =
+        parsed.protocol === 'https:' &&
+        ['discord.com', 'discordapp.com'].includes(parsed.hostname) &&
+        /^\/api\/webhooks\/\d{17,20}\/[A-Za-z0-9._-]+$/.test(parsed.pathname);
+      if (!isDiscordWebhook) {
+        return res.status(400).json({ error: 'Webhook URL must be an official Discord webhook URL.' });
+      }
+
+      const whRes = await fetch(parsed.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ embeds: [embed.toJSON()], allowed_mentions: { parse: [] } })
+      });
+      if (!whRes.ok) {
+        const errText = await whRes.text().catch(() => '');
+        return res.status(400).json({
+          error: `Discord webhook rejected the embed (${whRes.status})${errText ? `: ${errText.slice(0, 140)}` : ''}`
+        });
+      }
+      return res.json({ success: true });
+    }
+
+    const channelId = String(req.body.channelId || '');
+    if (!ID_PATTERN.test(channelId)) {
+      return res.status(400).json({ error: 'Select a valid channel or enter a Webhook URL.' });
+    }
+
+    const channel = await req.guild.channels.fetch(channelId).catch(() => null);
+    if (!channel?.isTextBased() || !channel.isSendable()) {
+      return res.status(400).json({ error: 'Channel is unavailable.' });
+    }
+
+    const permissions = channel.permissionsFor(client.user);
+    if (
+      !permissions?.has(PermissionsBitField.Flags.SendMessages) ||
+      !permissions?.has(PermissionsBitField.Flags.EmbedLinks)
+    ) {
+      return res.status(403).json({
+        error: 'Jenny needs Send Messages and Embed Links permissions.'
+      });
+    }
+
+    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Embed send failed:', error);
+    res.status(400).json({
+      error: 'Could not send embed. Check the embed fields and permissions.'
+    });
+  }
+});
+
+app.get('/api/user-info', requireLogin, (req, res) => {
+  res.json(req.session.user);
+});
+
+app.get('/invite', (_req, res) => {
+  res.redirect(getBotInviteUrl());
+});
+
+app.use((error, _req, res, _next) => {
+  console.error('Unhandled server error:', error);
+  if (res.headersSent) return;
+  res.status(500).json({ error: 'Internal server error.' });
+});
+
+registerLoggingHandlers(client, fetchSettings);
+registerAutoRoleHandlers(client, fetchSettings, saveAutoRoleState);
+registerAutoReactHandlers(client, fetchSettings);
+registerAiJennyHandlers(client, fetchSettings);
+
+const lastStickyMsgIds = new Map(); // channelId -> messageId
+client.on(Events.MessageCreate, async message => {
+  if (!message.guild || message.author.bot) return;
+  const settings = await fetchSettings(message.guild.id).catch(() => null);
+  const mc = settings?.messagesConfig;
+  if (!mc) return;
+
+  const lower = (message.content || '').toLowerCase();
+  for (const tr of mc.triggers || []) {
+    if (tr.trigger && tr.response && lower.includes(String(tr.trigger).toLowerCase())) {
+      const img = normalizeUrl(tr.imageUrl || '');
+      await message.reply({
+        content: String(tr.response).slice(0, 1900),
+        ...(img ? { files: [img] } : {}),
+        allowedMentions: { parse: [] }
+      }).catch(() => null);
+      break;
+    }
+  }
+
+  const sticky = (mc.sticky || []).find(s => s.channelId === message.channel.id && s.content);
+  if (sticky) {
+    const prevId = lastStickyMsgIds.get(message.channel.id);
+    if (prevId) {
+      const prev = await message.channel.messages.fetch(prevId).catch(() => null);
+      if (prev) await prev.delete().catch(() => null);
+    }
+    const sent = await message.channel.send({ content: `📌 **Sticky:** ${String(sticky.content).slice(0, 1900)}`, allowedMentions: { parse: [] } }).catch(() => null);
+    if (sent) lastStickyMsgIds.set(message.channel.id, sent.id);
+  }
+});
+
+app.get('/api/commands', async (_req, res) => {
+  if (client.isReady() && client.application?.commands) {
+    await client.application.commands.fetch().catch(() => null);
+  }
+  const cmds = client.isReady() && client.application?.commands?.cache?.size
+    ? [...client.application.commands.cache.values()].map(c => ({
+        name: `/${c.name}`,
+        description: c.description || 'Discord slash command',
+        global: true,
+        isNew: ['ai-responder-config', 'jenny-memory-reset', 'autoreact'].includes(c.name)
+      }))
+    : [
+        { name: '/help', description: 'Show Jenny commands and dashboard link', global: true, isNew: false },
+        { name: '/autoreact', description: 'View Auto-React role panels', global: true, isNew: true },
+        { name: '/about-bot', description: 'Show Jenny bio in this server', global: true, isNew: false },
+        { name: '/ai-responder-config', description: 'View AI Jenny status', global: true, isNew: true },
+        { name: '/jenny-memory-reset', description: 'Reset AI Jenny memory', global: true, isNew: true }
+      ];
+  res.json({ commands: cmds });
+});
+
+app.get('/api/guilds/:guildId/audit-logs', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const me = req.guild.members.me || await req.guild.members.fetchMe().catch(() => null);
+    if (!me?.permissions.has(PermissionsBitField.Flags.ViewAuditLog)) {
+      return res.json({ available: false, entries: [], reason: 'Jenny needs View Audit Log permission.' });
+    }
+    const logs = await req.guild.fetchAuditLogs({ limit: 8 });
+    const entries = [...logs.entries.values()].map(e => ({
+      action: String(e.action),
+      executor: e.executor?.tag || 'Unknown',
+      target: e.target?.tag || e.target?.name || e.target?.id || 'Server',
+      reason: e.reason || '',
+      at: e.createdAt.toISOString()
+    }));
+    res.json({ available: true, entries });
+  } catch {
+    res.json({ available: false, entries: [], reason: 'Could not load audit logs.' });
+  }
+});
+
+app.post('/api/guilds/:guildId/ai-jenny/reset-memory', requireLogin, requireGuildAccess, (req, res) => {
+  resetGuildMemory(req.guild.id);
+  res.json({ success: true });
+});
+
+// Bot Status 60-second rotating presence
+let statusIdx = 0;
+async function applyRotatingStatus() {
+  if (!client.isReady()) return;
+  try {
+    const doc = await GlobalConfig.findOne({ key: 'bot_status' }).lean();
+    const thoughts = Array.isArray(doc?.thoughts) && doc.thoughts.length
+      ? doc.thoughts
+      : [{ text: 'Watching over your server', type: 3 }];
+    const item = thoughts[statusIdx % thoughts.length];
+    statusIdx += 1;
+    client.user.setPresence({
+      activities: [{ name: String(item.text || 'Jenny').slice(0, 128), type: Number(item.type ?? 3) }],
+      status: 'online'
+    });
+  } catch {}
+}
+client.once(Events.ClientReady, () => {
+  applyRotatingStatus();
+  setInterval(applyRotatingStatus, 60 * 1000);
+});
+
+function isBotOwner(req) {
+  const ownerId = process.env.BOT_OWNER_ID;
+  return !ownerId || req.session?.user?.id === ownerId;
+}
+
+app.get('/api/bot-status', requireLogin, async (req, res) => {
+  const doc = await GlobalConfig.findOne({ key: 'bot_status' }).lean();
+  res.json({
+    canEdit: isBotOwner(req),
+    thoughts: doc?.thoughts?.length ? doc.thoughts : [{ text: 'Watching over your server', type: 3 }]
+  });
+});
+
+app.put('/api/bot-status', requireLogin, async (req, res) => {
+  if (!isBotOwner(req)) {
+    return res.status(403).json({ error: 'Only the bot owner can edit global bot status.' });
+  }
+  const raw = Array.isArray(req.body?.thoughts) ? req.body.thoughts.slice(0, 20) : [];
+  const allowedTypes = new Set([0, 2, 3, 5]); // Playing, Listening, Watching, Competing
+  const thoughts = raw
+    .map(t => ({
+      text: String(t?.text || '').trim().slice(0, 128),
+      type: allowedTypes.has(Number(t?.type)) ? Number(t.type) : 3
+    }))
+    .filter(t => t.text.length > 0);
+
+  if (!thoughts.length) {
+    return res.status(400).json({ error: 'Provide at least one non-empty status thought.' });
+  }
+  await GlobalConfig.findOneAndUpdate(
+    { key: 'bot_status' },
+    { $set: { key: 'bot_status', thoughts } },
+    { upsert: true }
+  );
+  await applyRotatingStatus();
+  res.json({ success: true, thoughts });
+});
+
+app.post('/api/guilds/:guildId/autoreact/publish', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const panel = sanitizeAutoReactPanel(req.body?.panel);
+    if (!panel.channelId) return res.status(400).json({ error: 'Select a destination channel.' });
+    if (!panel.choices.length) return res.status(400).json({ error: 'Add at least one emoji-to-role choice.' });
+
+    const botMember = req.guild.members.me || await req.guild.members.fetchMe().catch(() => null);
+    const adminMember = await req.guild.members.fetch(req.session.user.id).catch(() => null);
+
+    for (const ch of panel.choices) {
+      const role = await req.guild.roles.fetch(ch.roleId).catch(() => null);
+      if (!isSafeAssignableRole(role, botMember, adminMember)) {
+        return res.status(400).json({ error: `Role ${role?.name || ch.roleId} is ineligible or unsafe to assign.` });
+      }
+    }
+
+    const channel = await req.guild.channels.fetch(panel.channelId).catch(() => null);
+    if (!channel?.isTextBased() || !channel.isSendable()) {
+      return res.status(400).json({ error: 'Selected channel is unavailable.' });
+    }
+
+    const payload = buildPanelMessagePayload(panel, req.guild);
+    let sentMsg = null;
+    if (panel.messageId) {
+      const existingMsg = await channel.messages.fetch(panel.messageId).catch(() => null);
+      if (existingMsg) {
+        sentMsg = await existingMsg.edit(payload);
+      }
+    }
+    if (!sentMsg) {
+      sentMsg = await channel.send(payload);
+      panel.messageId = sentMsg.id;
+      if (panel.style === 'reactions') {
+        for (const ch of panel.choices) {
+          await sentMsg.react(ch.emoji).catch(() => null);
+        }
+      }
+    }
+
+    const settings = await fetchSettings(req.guild.id);
+    const panels = (settings.autoReactPanels || []).filter(p => p.id !== panel.id);
+    panels.push(panel);
+    await GuildSettings.findOneAndUpdate(
+      { guildId: req.guild.id },
+      { $set: { autoReactPanels: panels, updatedAt: new Date() } },
+      { upsert: true }
+    );
+    res.json({ success: true, panel, panels });
+  } catch (error) {
+    console.error('AutoReact publish failed:', error);
+    res.status(500).json({ error: 'Could not publish Auto-React panel.' });
+  }
+});
+
+app.delete('/api/guilds/:guildId/autoreact/:panelId', requireLogin, requireGuildAccess, async (req, res) => {
+  const settings = await fetchSettings(req.guild.id);
+  const panels = (settings.autoReactPanels || []).filter(p => p.id !== req.params.panelId);
+  await GuildSettings.findOneAndUpdate(
+    { guildId: req.guild.id },
+    { $set: { autoReactPanels: panels, updatedAt: new Date() } },
+    { upsert: true }
+  );
+  res.json({ success: true, panels });
+});
+
+app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const bio = String(req.body?.botBio || '').slice(0, 500);
+    const nickname = String(req.body?.nickname || '').trim().slice(0, 32);
+    const avatarUrl = normalizeUrl(req.body?.avatarUrl || '');
+
+    await GuildSettings.findOneAndUpdate(
+      { guildId: req.guild.id },
+      { $set: { botBio: bio, updatedAt: new Date() } },
+      { upsert: true }
+    );
+
+    let nicknameUpdated = false;
+    if (nickname !== undefined) {
+      const me = req.guild.members.me || await req.guild.members.fetchMe().catch(() => null);
+      if (me?.permissions.has(PermissionsBitField.Flags.ChangeNickname)) {
+        await me.setNickname(nickname || null).catch(() => null);
+        nicknameUpdated = true;
+      }
+    }
+
+    let avatarUpdated = false;
+    if (avatarUrl && isBotOwner(req)) {
+      await client.user.setAvatar(avatarUrl).catch(() => null);
+      avatarUpdated = true;
+    }
+
+    res.json({
+      success: true,
+      botBio: bio,
+      nicknameUpdated,
+      avatarUpdated,
+      note: 'Per-server bio & nickname saved. Global avatar (owner only) and rotating status are applied globally; Discord API does not support per-server bot avatars or global About Me bio.'
+    });
+  } catch (error) {
+    console.error('Bot profile update failed:', error);
+    res.status(500).json({ error: 'Could not update bot profile.' });
+  }
+});
+
+// /boost slash command & 2-hour expiry reminder
+client.on(Events.InteractionCreate, async interaction => {
+  if (!interaction.isChatInputCommand() || interaction.commandName !== 'boost' || !interaction.guild) return;
+  const isOwnerOrAdmin = interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator) || interaction.guild.ownerId === interaction.user.id;
+  if (!isOwnerOrAdmin) return interaction.reply({ content: 'Only server administrators or the owner can use `/boost`.', ephemeral: true });
+  if ((interaction.guild.memberCount || 0) < 100) {
+    return interaction.reply({ content: 'Your server needs at least 100 members to use `/boost`.', ephemeral: true });
+  }
+  const existing = await GuildSettings.findOne({ guildId: interaction.guild.id }).lean();
+  const cb = existing?.communityBoost || {};
+  if (cb.expiresAt && cb.expiresAt > Date.now()) {
+    const mins = Math.ceil((cb.expiresAt - Date.now()) / 60000);
+    return interaction.reply({ content: `Your server is already boosted! You can boost again in **${mins} minute(s)**.`, ephemeral: true });
+  }
+  const now = Date.now();
+  const nextBoost = {
+    lastBoostAt: now,
+    expiresAt: now + 2 * 60 * 60 * 1000,
+    reminderSent: false,
+    remindChannelId: cb.remindChannelId || interaction.channelId,
+    remindPingId: cb.remindPingId || interaction.user.id
+  };
+  await GuildSettings.findOneAndUpdate({ guildId: interaction.guild.id }, { $set: { communityBoost: nextBoost } }, { upsert: true });
+  return interaction.reply({ content: '🚀 Server boosted! Your community is now featured in **Find a Discord server** for 2 hours.' });
+});
+
+setInterval(async () => {
+  if (!client.isReady()) return;
+  const expired = await GuildSettings.find({
+    'communityBoost.expiresAt': { $gt: 0, $lte: Date.now() },
+    'communityBoost.reminderSent': { $ne: true }
+  }).lean().catch(() => []);
+  for (const doc of expired) {
+    const cb = doc.communityBoost;
+    const guild = client.guilds.cache.get(doc.guildId);
+    if (guild && cb.remindChannelId) {
+      const ch = await guild.channels.fetch(cb.remindChannelId).catch(() => null);
+      if (ch?.isTextBased() && ch.isSendable()) {
+        const ping = cb.remindPingId ? `<@${cb.remindPingId}> ` : '';
+        await ch.send({ content: `${ping}Your 2-hour **/boost** has ended — please use \`/boost\` again to stay featured!`, allowedMentions: cb.remindPingId ? { users: [cb.remindPingId] } : { parse: [] } }).catch(() => null);
+      }
+    }
+    await GuildSettings.updateOne({ guildId: doc.guildId }, { $set: { 'communityBoost.reminderSent': true } }).catch(() => null);
+  }
+}, 60 * 1000);
+
+async function start() {
+  await mongoose.connect(process.env.MONGODB_URL);
+  console.log('MongoDB connected.');
+  await fs.mkdir(uploadFolder, { recursive: true });
+  await client.login(process.env.DISCORD_BOT_TOKEN);
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`Jenny API listening on http://localhost:${port}`);
+  });
+}
+
+start().catch(error => {
+  console.error('Could not start Jenny:', error);
+  process.exit(1);
+});

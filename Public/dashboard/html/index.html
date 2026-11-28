@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jenny — AI Companion &amp; Moderator</title>
+
+  <style>
+    :root {
+      --bg: #0b0a0d;
+      --panel: #121116;
+      --border: #2a2730;
+      --text: #f5f2f7;
+      --muted: #aaa4b2;
+      --pink: #d997b5;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    @keyframes heroFade {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .hero-inner { animation: heroFade .55s cubic-bezier(.2,.8,.2,1); }
+    .dashboard, .pill, .stat {
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .dashboard:hover, .pill:hover, .stat:hover {
+      transform: translateY(-2px);
+      border-color: #c6b0fa66;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      min-height: 84px;
+      border-bottom: 1px solid #ffffff12;
+      background: rgba(11, 10, 13, .94);
+    }
+
+    .nav {
+      width: min(1500px, calc(100% - 64px));
+      min-height: 84px;
+      margin: auto;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .brand,
+    .actions {
+      display: flex;
+      align-items: center;
+    }
+
+    .brand {
+      gap: 11px;
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .brand img {
+      width: 48px;
+      height: 48px;
+      border: 1px solid #d997b580;
+      border-radius: 15px;
+      object-fit: cover;
+    }
+
+    .actions {
+      justify-content: center;
+      gap: clamp(24px, 5vw, 72px);
+    }
+
+    .actions a {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .invite { color: #c6b0fa; }
+    .support { color: #d5cfdb; }
+
+    .dashboard {
+      justify-self: end;
+      min-height: 54px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 25px;
+      border: 1px solid #a9698b;
+      border-radius: 999px;
+      background: #d997b51f;
+      color: #f0c6d9;
+      font-weight: 700;
+    }
+
+    .hero {
+      min-height: calc(100vh - 84px);
+      display: grid;
+      place-items: center;
+      text-align: center;
+    }
+
+    .hero-inner {
+      width: min(900px, 100%);
+      padding: 60px 20px;
+    }
+
+    .eyebrow {
+      color: var(--pink);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: .24em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 22px 0;
+      font-size: clamp(72px, 12vw, 142px);
+      line-height: .96;
+      letter-spacing: -.075em;
+    }
+
+    .description {
+      margin-bottom: 28px;
+      color: #b7b0bd;
+      font-family: Georgia, serif;
+      font-size: clamp(18px, 2.2vw, 25px);
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .pill {
+      padding: 11px 16px;
+      border: 1px solid #39333e;
+      border-radius: 999px;
+      background: #ffffff06;
+      font-family: Georgia, serif;
+    }
+
+    .commands {
+      color: #c6bde0;
+      font-weight: 700;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      padding: 38px 20px;
+      border-top: 1px solid #ffffff12;
+    }
+
+    .stat {
+      min-width: 280px;
+      padding: 22px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--panel);
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 36px;
+    }
+
+    .stat span {
+      color: var(--muted);
+    }
+
+    footer {
+      padding: 24px;
+      border-top: 1px solid #ffffff12;
+      color: #77717d;
+      text-align: center;
+    }
+
+    @media (max-width: 850px) {
+      .nav {
+        width: calc(100% - 32px);
+        grid-template-columns: auto 1fr;
+      }
+
+      .actions {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        padding-bottom: 12px;
+      }
+
+      .hero {
+        min-height: calc(100vh - 125px);
+      }
+    }
+
+    @media (max-width: 520px) {
+      .nav {
+        width: calc(100% - 24px);
+      }
+
+      .brand { font-size: 19px; }
+
+      .brand img {
+        width: 40px;
+        height: 40px;
+      }
+
+      .dashboard {
+        min-height: 43px;
+        padding: 0 13px;
+        font-size: 13px;
+      }
+
+      .actions {
+        justify-content: center;
+        gap: 28px;
+      }
+
+      .actions a { font-size: 15px; }
+
+      .stats {
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .stat {
+        width: min(100%, 360px);
+        min-width: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="nav" aria-label="Main navigation">
+      <a class="brand" href="/">
+        <img src="/images/jenny-avatar.png" alt="Jenny">
+        <span>Jenny</span>
+      </a>
+
+      <div class="actions">
+        <a class="invite" href="/invite">Invite Bot</a>
+        <a
+          class="support"
+          href="https://discord.gg/qvSzwXctX"
+          target="_blank"
+          rel="noopener noreferrer">
+          Support Server
+        </a>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;justify-self:end;position:relative;">
+        <a id="indexLoginBtn" class="dashboard" href="/auth/discord?next=dashboard" style="background:transparent;border-color:var(--border);color:var(--text);">
+          Login
+        </a>
+        <div id="indexUserWrap" style="position:relative;" hidden>
+          <button id="indexUserBtn" type="button" class="dashboard" style="gap:8px;padding:0 14px 0 8px;background:#151319;border-color:var(--border);color:var(--text);cursor:pointer;">
+            <img id="indexUserAvatar" src="/images/jenny-avatar.png" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">
+            <span id="indexUserName" style="white-space:nowrap;">User</span>
+            <span>▾</span>
+          </button>
+          <div id="indexUserMenu" hidden style="position:absolute;right:0;top:calc(100% + 8px);width:185px;padding:6px;border-radius:12px;border:1px solid var(--border);background:#151319;box-shadow:0 16px 40px rgba(0,0,0,.6);z-index:50;display:grid;gap:4px;">
+            <a href="/auth/logout?switch=1" style="padding:9px 12px;border-radius:8px;font-size:13px;font-weight:700;">Switch account</a>
+            <a href="/auth/logout" style="padding:9px 12px;border-radius:8px;font-size:13px;font-weight:700;color:#ffaaaa;">Log out</a>
+          </div>
+        </div>
+        <a class="dashboard" href="/auth/discord?next=dashboard">
+          Dashboard
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow">AI COMPANION &amp; MODERATOR</p>
+        <h1>Jenny</h1>
+
+        <p class="description">
+          Chats, moderates, and manages your server — all in one Jenny.
+        </p>
+
+        <div class="pills">
+          <span class="pill">👋 Welcomer</span>
+          <span class="pill">🛡️ Moderation</span>
+          <span class="pill">🤖 AI Chat</span>
+          <span class="pill">🎭 Auto Roles</span>
+        </div>
+
+        <a class="commands" href="#commands">
+          Use /help to view all commands →
+        </a>
+      </div>
+    </section>
+
+    <section class="stats" id="stats">
+      <div class="stat">
+        <strong id="serverCount">—</strong>
+        <span>Servers Jenny has joined</span>
+      </div>
+
+      <div class="stat">
+        <strong id="memberCount">—</strong>
+        <span>Members across those servers</span>
+      </div>
+    </section>
+
+    <section id="discover" style="width:min(1120px,calc(100% - 32px));margin:0 auto;padding:42px 0;border-top:1px solid #ffffff12;">
+      <h2 style="margin:0 0 8px;font-size:26px;">Find a Discord server worth staying in</h2>
+      <p style="margin:0 0 18px;color:#aaa4b2;">Top active communities where Jenny is currently active.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+        <input id="discoverSearch" type="text" placeholder="Search servers…" style="flex:1;min-width:220px;padding:11px 14px;border-radius:10px;border:1px solid var(--border);background:#121116;color:var(--text);font:inherit;">
+        <button id="discoverShowAllBtn" type="button" style="padding:0 18px;min-height:42px;border-radius:10px;border:1px solid var(--border);background:#1b1920;color:var(--text);font-weight:700;cursor:pointer;">See all servers</button>
+      </div>
+      <div id="discoverGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;"></div>
+    </section>
+
+    <section id="commands" style="padding:45px 20px;text-align:center">
+      Jenny’s command list is available in the
+      <a class="commands" href="/auth/discord?next=dashboard">dashboard</a>.
+    </section>
+  </main>
+
+  <footer>Jenny · AI Companion &amp; Moderator</footer>
+
+  <script>
+    fetch('/api/stats')
+      .then(response => response.ok ? response.json() : null)
+      .then(stats => {
+        if (!stats) return;
+
+        if (stats.servers !== null) {
+          document.getElementById('serverCount').textContent =
+            Number(stats.servers).toLocaleString();
+        }
+
+        if (stats.members !== null) {
+          document.getElementById('memberCount').textContent =
+            Number(stats.members).toLocaleString();
+        }
+      });
+
+    let allPublicServers = [];
+    let showAllPublic = false;
+    function renderPublicServers() {
+      const q = (document.getElementById('discoverSearch').value || '').trim().toLowerCase();
+      const grid = document.getElementById('discoverGrid');
+      grid.replaceChildren();
+      const filtered = allPublicServers.filter(s => !q || s.name.toLowerCase().includes(q));
+      const list = showAllPublic ? filtered : filtered.slice(0, 6);
+      if (!list.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;padding:28px;border:1px solid var(--border);border-radius:14px;background:var(--panel);text-align:center;color:#aaa4b2;font-weight:700;">Bot is Currently Updating List,<br>Please have patience.</div>';
+        return;
+      }
+      for (const s of list) {
+        const card = document.createElement('div');
+        card.style.cssText = 'border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column;';
+        const banner = document.createElement('div');
+        banner.style.cssText = `height:74px;background:${s.banner ? `url("${s.banner}") center/cover` : 'linear-gradient(135deg,#27272a,#141418)'};`;
+        const body = document.createElement('div');
+        body.style.cssText = 'padding:0 16px 16px;margin-top:-26px;flex:1;display:flex;flex-direction:column;';
+        const topRow = document.createElement('div');
+        topRow.style.cssText = 'display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:8px;';
+        const icon = document.createElement('img');
+        icon.src = s.icon || '/images/jenny-avatar.png';
+        icon.alt = '';
+        icon.style.cssText = 'width:50px;height:50px;border-radius:14px;border:3px solid var(--panel);object-fit:cover;background:#1b1920;';
+        const joinBtn = document.createElement('a');
+        joinBtn.href = s.inviteUrl;
+        joinBtn.target = '_blank';
+        joinBtn.rel = 'noopener noreferrer';
+        joinBtn.textContent = 'Join';
+        joinBtn.style.cssText = 'padding:6px 16px;border-radius:8px;background:#27272a;border:1px solid #3f3f46;color:#fff;font-weight:700;font-size:13px;';
+        topRow.append(icon, joinBtn);
+        const name = document.createElement('div');
+        name.style.cssText = 'font-weight:700;font-size:16px;margin-bottom:4px;';
+        name.textContent = s.name;
+        const desc = document.createElement('div');
+        desc.style.cssText = 'font-size:13px;color:#aaa4b2;margin-bottom:8px;line-height:1.4;';
+        desc.textContent = s.description || 'Active Discord community powered by Jenny.';
+        const meta = document.createElement('div');
+        meta.style.cssText = 'font-size:12px;color:#7f7a88;margin-top:auto;';
+        meta.textContent = `${Number(s.memberCount).toLocaleString()} members`;
+        body.append(topRow, name, desc, meta);
+        card.append(banner, body);
+        grid.appendChild(card);
+      }
+    }
+    document.getElementById('discoverSearch').addEventListener('input', renderPublicServers);
+    document.getElementById('discoverShowAllBtn').addEventListener('click', () => {
+      showAllPublic = !showAllPublic;
+      document.getElementById('discoverShowAllBtn').textContent = showAllPublic ? 'Show top servers' : 'See all servers';
+      renderPublicServers();
+    });
+    fetch('/api/me').then(r => r.ok ? r.json() : null).then(d => {
+      if (!d?.user) return;
+      document.getElementById('indexLoginBtn').hidden = true;
+      document.getElementById('indexUserWrap').hidden = false;
+      document.getElementById('indexUserName').textContent = d.user.globalName || d.user.username;
+      if (d.user.avatar) document.getElementById('indexUserAvatar').src = d.user.avatar;
+    }).catch(() => {});
+
+    document.getElementById('indexUserBtn').addEventListener('click', e => {
+      e.stopPropagation();
+      const m = document.getElementById('indexUserMenu');
+      m.hidden = !m.hidden;
+    });
+    document.addEventListener('click', () => { document.getElementById('indexUserMenu').hidden = true; });
+
+    fetch('/api/public-servers').then(r => r.ok ? r.json() : null).then(d => {
+      allPublicServers = d?.servers || [];
+      renderPublicServers();
+    }).catch(() => {});
+  </script>
+</body>
+</html>

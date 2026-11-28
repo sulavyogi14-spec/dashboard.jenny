@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0a0d">
+  <title>Jenny Server Dashboard</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0a0d;
+      --panel: #151319;
+      --panel-light: #1b1920;
+      --border: #2b2731;
+      --text: #f5f2f7;
+      --muted: #aaa4b2;
+      --purple: #c6b0fa;
+      --accent: #5865f2;
+      --success: #91dbac;
+      --danger: #ffaaaa;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
+
+    a {
+      color: var(--purple);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .topbar {
+      min-height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px max(24px, calc((100% - 1120px) / 2));
+      border-bottom: 1px solid var(--border);
+      background: #111015;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text);
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      object-fit: cover;
+    }
+
+    .back-link {
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--panel-light);
+    }
+
+    main {
+      width: min(1120px, calc(100% - 32px));
+      margin: 32px auto 60px;
+    }
+
+    .page-heading {
+      margin-bottom: 24px;
+    }
+
+    .page-heading h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 5vw, 40px);
+      overflow-wrap: anywhere;
+    }
+
+    .page-heading p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .sidebar,
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--panel);
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 18px;
+      padding: 12px;
+    }
+
+    .sidebar-title {
+      padding: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .sidebar a {
+      display: block;
+      padding: 11px 10px;
+      border-radius: 8px;
+      color: var(--text);
+    }
+
+    .sidebar a:hover,
+    .sidebar a.active {
+      background: #c6b0fa18;
+      color: var(--purple);
+      text-decoration: none;
+    }
+
+    .main-column {
+      display: grid;
+      gap: 18px;
+    }
+
+    .panel {
+      padding: 22px;
+      scroll-margin-top: 20px;
+    }
+
+    .panel h2 {
+      margin: 0 0 7px;
+      font-size: 21px;
+    }
+
+    .panel-description {
+      margin: 0 0 20px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .field {
+      display: grid;
+      gap: 8px;
+      margin-top: 17px;
+    }
+
+    .field label {
+      font-weight: 700;
+    }
+
+    .field small {
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    input[type="text"],
+    textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      outline: none;
+      background: #0f0e12;
+      color: var(--text);
+      font: inherit;
+    }
+
+    input[type="text"]:focus,
+    textarea:focus {
+      border-color: var(--purple);
+    }
+
+    textarea {
+      min-height: 100px;
+      resize: vertical;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-top: 18px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff04;
+    }
+
+    .toggle-row input {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+    }
+
+    .toggle-copy strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .toggle-copy span {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    button {
+      min-height: 42px;
+      padding: 0 17px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--accent);
+      color: white;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: wait;
+      opacity: .7;
+    }
+
+    .notice {
+      min-height: 20px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .notice.success {
+      color: var(--success);
+    }
+
+    .notice.error {
+      color: var(--danger);
+    }
+
+    .loading,
+    .fatal-error {
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel);
+      line-height: 1.6;
+    }
+
+    .fatal-error {
+      color: var(--danger);
+    }
+
+    .server-id {
+      color: var(--muted);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 760px) {
+      .topbar {
+        padding-inline: 16px;
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: static;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+
+      .sidebar-title {
+        width: 100%;
+      }
+
+      .sidebar a {
+        flex: 1;
+        min-width: max-content;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <img src="/images/jenny-avatar.png" alt="">
+      <span>Jenny Dashboard</span>
+    </a>
+
+    <a class="back-link" href="/html/dashboard.html">
+      ← Back to servers
+    </a>
+  </header>
+
+  <main>
+    <div id="loading" class="loading">Loading server settings…</div>
+
+    <div id="page" hidden>
+      <section class="page-heading">
+        <h1 id="guildName">Server dashboard</h1>
+        <p>Configure Jenny’s modules for this Discord server.</p>
+        <p class="server-id" id="guildIdLabel"></p>
+      </section>
+
+      <div class="layout">
+        <nav class="sidebar" aria-label="Dashboard sections">
+          <div class="sidebar-title">Modules</div>
+          <a class="active" href="#overview">Overview</a>
+          <a href="#welcome">Welcome</a>
+          <a href="#moderation">Moderation</a>
+          <a href="#logs">Logging</a>
+        </nav>
+
+        <div class="main-column">
+          <section class="panel" id="overview">
+            <h2>Server overview</h2>
+            <p class="panel-description">
+              Jenny is connected to this server. Use the sections to configure
+              the modules. Save your changes at the bottom of the page.
+            </p>
+            <div id="loadNotice" class="notice"></div>
+          </section>
+
+          <form id="settingsForm">
+            <section class="panel" id="welcome">
+              <h2>Welcome module</h2>
+              <p class="panel-description">
+                Configure a welcome message. Use <code>{user}</code> and
+                <code>{server}</code> as placeholders.
+              </p>
+
+              <label class="toggle-row">
+                <input id="welcomeEnabled" type="checkbox">
+                <span class="toggle-copy">
+                  <strong>Enable welcome messages</strong>
+                  <span>
+                    Saves whether this module should be enabled for this server.
+                  </span>
+                </span>
+              </label>
+
+              <div class="field">
+                <label for="welcomeChannelId">Welcome channel ID</label>
+                <input
+                  id="welcomeChannelId"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="For example: 123456789012345678">
+                <small>
+                  Copy the channel ID from Discord’s Developer Mode.
+                </small>
+              </div>
+
+              <div class="field">
+                <label for="welcomeMessage">Welcome message</label>
+                <textarea
+                  id="welcomeMessage"
+                  maxlength="1000"
+                  placeholder="Welcome {user} to {server}!"></textarea>
+              </div>
+            </section>
+
+            <section class="panel" id="moderation">
+              <h2>Moderation</h2>
+              <p class="panel-description">
+                Save moderation module preferences for this server.
+              </p>
+
+              <label class="toggle-row">
+                <input id="moderationEnabled" type="checkbox">
+                <span class="toggle-copy">
+                  <strong>Enable moderation module</strong>
+                  <span>
+                    Stores the module setting; your bot must implement the
+                    moderation event handling.
+                  </span>
+                </span>
+              </label>
+
+              <label class="toggle-row">
+                <input id="automodLinksEnabled" type="checkbox">
+                <span class="toggle-copy">
+                  <strong>Enable link filtering</strong>
+                  <span>
+                    Stores the link-filter setting; your bot must enforce it.
+                  </span>
+                </span>
+              </label>
+            </section>
+
+            <section class="panel" id="logs">
+              <h2>Logging</h2>
+              <p class="panel-description">
+                Choose a channel ID where your bot can later send moderation
+                or module logs.
+              </p>
+
+              <div class="field">
+                <label for="logChannelId">Log channel ID</label>
+                <input
+                  id="logChannelId"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="For example: 123456789012345678">
+              </div>
+
+              <div class="actions">
+                <button id="saveButton" type="submit">Save settings</button>
+                <div id="saveNotice" class="notice" role="status"></div>
+              </div>
+            </section>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div id="fatalError" class="fatal-error" hidden></div>
+  </main>
+
+  <script>
+    const guildId =
+      new URLSearchParams(window.location.search).get('guild_id');
+
+    const loading = document.getElementById('loading');
+    const page = document.getElementById('page');
+    const fatalError = document.getElementById('fatalError');
+    const form = document.getElementById('settingsForm');
+    const saveButton = document.getElementById('saveButton');
+    const saveNotice = document.getElementById('saveNotice');
+
+    function showFatalError(message, inviteUrl) {
+      loading.hidden = true;
+      page.hidden = true;
+      fatalError.hidden = false;
+      fatalError.replaceChildren();
+
+      const text = document.createElement('p');
+      text.textContent = message;
+      fatalError.appendChild(text);
+
+      if (inviteUrl) {
+        const invite = document.createElement('a');
+        invite.href = inviteUrl;
+        invite.textContent = 'Invite Jenny to this server';
+        invite.target = '_blank';
+        invite.rel = 'noopener noreferrer';
+        fatalError.appendChild(invite);
+      }
+    }
+
+    function showNotice(element, message, type = '') {
+      element.textContent = message;
+      element.className = `notice ${type}`.trim();
+    }
+
+    async function readError(response) {
+      try {
+        const data = await response.json();
+        return data.error || `Request failed (${response.status}).`;
+      } catch {
+        return `Request failed (${response.status}).`;
+      }
+    }
+
+    async function loadSettings() {
+      if (!guildId) {
+        showFatalError(
+          'No server was selected. Return to your server list and select a server.'
+        );
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `/api/guilds/${encodeURIComponent(guildId)}/settings`,
+          {
+            headers: {
+              'Cache-Control': 'no-store'
+            }
+          }
+        );
+
+        if (response.status === 401) {
+          window.location.assign('/auth/discord?next=dashboard');
+          return;
+        }
+
+        if (response.status === 409) {
+          const data = await response.json();
+          showFatalError(data.error, data.inviteUrl);
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error(await readError(response));
+        }
+
+        const data = await response.json();
+        const settings = data.settings || {};
+
+        document.getElementById('guildName').textContent =
+          data.guild?.name || 'Server dashboard';
+
+        document.getElementById('guildIdLabel').textContent =
+          `Server ID: ${guildId}`;
+
+        document.getElementById('welcomeEnabled').checked =
+          settings.welcomeEnabled === true;
+
+        document.getElementById('welcomeChannelId').value =
+          settings.welcomeChannelId || '';
+
+        document.getElementById('welcomeMessage').value =
+          settings.welcomeMessage || 'Welcome {user} to {server}!';
+
+        document.getElementById('moderationEnabled').checked =
+          settings.moderationEnabled === true;
+
+        document.getElementById('automodLinksEnabled').checked =
+          settings.automodLinksEnabled === true;
+
+        document.getElementById('logChannelId').value =
+          settings.logChannelId || '';
+
+        loading.hidden = true;
+        page.hidden = false;
+      } catch (error) {
+        console.error('Could not load guild settings:', error);
+        showFatalError(error.message || 'Could not load server settings.');
+      }
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+
+      if (!guildId) {
+        showNotice(saveNotice, 'No server was selected.', 'error');
+        return;
+      }
+
+      const settings = {
+        welcomeEnabled:
+          document.getElementById('welcomeEnabled').checked,
+        welcomeChannelId:
+          document.getElementById('welcomeChannelId').value.trim(),
+        welcomeMessage:
+          document.getElementById('welcomeMessage').value,
+        moderationEnabled:
+          document.getElementById('moderationEnabled').checked,
+        automodLinksEnabled:
+          document.getElementById('automodLinksEnabled').checked,
+        logChannelId:
+          document.getElementById('logChannelId').value.trim()
+      };
+
+      saveButton.disabled = true;
+      saveButton.textContent = 'Saving…';
+      showNotice(saveNotice, '');
+
+      try {
+        const response = await fetch(
+          `/api/guilds/${encodeURIComponent(guildId)}/settings`,
+          {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(settings)
+          }
+        );
+
+        if (response.status === 401) {
+          window.location.assign('/auth/discord?next=dashboard');
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error(await readError(response));
+        }
+
+        showNotice(saveNotice, 'Settings saved.', 'success');
+      } catch (error) {
+        console.error('Could not save guild settings:', error);
+        showNotice(
+          saveNotice,
+          error.message || 'Could not save settings.',
+          'error'
+        );
+      } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = 'Save settings';
+      }
+    });
+
+    loadSettings();
+  </script>
+</body>
+</html>
