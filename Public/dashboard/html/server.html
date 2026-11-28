@@ -1525,9 +1525,17 @@
                         </select>
                       </div>
                       <div class="field">
-                        <label for="msgBannerText">Banner Text</label>
-                        <input id="msgBannerText" type="text" maxlength="120" placeholder="Optional fallback title">
+                        <label for="msgBannerText">Banner Bottom Text</label>
+                        <input id="msgBannerText" type="text" maxlength="120" placeholder="TO OUR {server}">
                       </div>
+                    </div>
+                    <div class="two-col" style="margin-top:6px;">
+                      <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                        <input id="msgShowAvatar" type="checkbox" checked> Show User Avatar on Banner
+                      </label>
+                      <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                        <input id="msgShowRing" type="checkbox" checked> Show Avatar Circle Ring
+                      </label>
                     </div>
 
                     <div class="two-col">
@@ -2998,21 +3006,26 @@
 
       if (msg.visualMode === 'banner') {
         const bannerCard = document.createElement('div');
-        bannerCard.style.cssText = 'margin-top:10px;padding:20px 16px;border-radius:10px;background:#111216;border:1px solid #2b2d31;text-align:center;';
-        const av = document.createElement('img');
-        av.src = '/images/jenny-avatar.png';
-        av.alt = '';
-        av.style.cssText = 'width:68px;height:68px;border-radius:50%;border:3px solid #23c552;object-fit:cover;margin-bottom:10px;';
+        const bgUrl = safeImageUrl(msg.mediaUrl || msg.embed?.imageUrl);
+        bannerCard.style.cssText = `margin-top:10px;padding:20px 16px;border-radius:10px;background:${bgUrl ? `linear-gradient(rgba(0,0,0,0.45),rgba(0,0,0,0.45)),url('${bgUrl}') center/cover` : '#111216'};border:1px solid #2b2d31;text-align:center;`;
+        if (msg.showAvatar !== false) {
+          const av = document.createElement('img');
+          av.src = '/images/jenny-avatar.png';
+          av.alt = '';
+          const ringColor = /^#[0-9a-fA-F]{6}$/.test(msg.color || '') ? msg.color : '#00e5ff';
+          av.style.cssText = `width:68px;height:68px;border-radius:50%;${msg.showRing !== false ? `border:3px solid ${ringColor};` : ''}object-fit:cover;margin-bottom:10px;`;
+          bannerCard.appendChild(av);
+        }
         const h = document.createElement('div');
         h.style.cssText = 'font-size:24px;font-weight:800;letter-spacing:.08em;color:#fff;';
         h.textContent = 'WELCOME';
         const u = document.createElement('div');
-        u.style.cssText = 'font-size:18px;font-weight:600;color:#dbdee1;margin-top:2px;';
+        u.style.cssText = `font-size:18px;font-weight:600;color:${/^#[0-9a-fA-F]{6}$/.test(msg.color || '') ? msg.color : '#dbdee1'};margin-top:2px;`;
         u.textContent = 'Member';
         const sub = document.createElement('div');
         sub.style.cssText = 'font-size:13px;color:#b5bac1;margin-top:4px;';
         sub.textContent = sampleReplace(msg.bannerText || 'TO OUR {server}');
-        bannerCard.append(av, h, u, sub);
+        bannerCard.append(h, u, sub);
         previewContainer.appendChild(bannerCard);
       }
     }
@@ -3042,6 +3055,8 @@
       });
 
       document.getElementById('msgTheme').value = msg.theme || 'default';
+      document.getElementById('msgShowAvatar').checked = msg.showAvatar !== false;
+      document.getElementById('msgShowRing').checked = msg.showRing !== false;
 
       const sysBtn = document.getElementById('toggleMsgSystem');
       sysBtn.textContent = `System: ${msg.enabled !== false ? 'ENABLED' : 'DISABLED'}`;
@@ -3394,6 +3409,14 @@
     document.getElementById('msgRoleFilter').addEventListener('change', e => {
       const msg = getSelectedMessage();
       if (msg) msg.roleFilterId = e.target.value;
+    });
+    document.getElementById('msgShowAvatar').addEventListener('change', e => {
+      const msg = getSelectedMessage();
+      if (msg) { msg.showAvatar = e.target.checked; renderLivePreview(); }
+    });
+    document.getElementById('msgShowRing').addEventListener('change', e => {
+      const msg = getSelectedMessage();
+      if (msg) { msg.showRing = e.target.checked; renderLivePreview(); }
     });
 
     const welcomeFieldBindings = [

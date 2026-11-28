@@ -106,6 +106,8 @@ const welcomeMessageItemSchema = new mongoose.Schema({
   theme: { type: String, default: 'default' },
   textContent: { type: String, default: 'Welcome {mention} to {server}!' },
   bannerText: { type: String, default: '' },
+  showAvatar: { type: Boolean, default: true },
+  showRing: { type: Boolean, default: true },
   mediaUrl: { type: String, default: '' },
   roleAction: { type: String, enum: ['both', 'added', 'removed'], default: 'both' },
   roleFilterId: { type: String, default: '' },
