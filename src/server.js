@@ -1455,10 +1455,17 @@ client.on(Events.MessageCreate, async message => {
   const lower = (message.content || '').toLowerCase();
   for (const tr of mc.triggers || []) {
     if (tr.trigger && tr.response && lower.includes(String(tr.trigger).toLowerCase())) {
-      const img = normalizeUrl(tr.imageUrl || '');
+      const rawImg = String(tr.imageUrl || '').trim();
+      let fileArg = '';
+      if (rawImg.startsWith('/uploads/')) {
+        const localPath = path.join(uploadFolder, path.basename(rawImg));
+        if (fs.existsSync(localPath)) fileArg = localPath;
+      } else {
+        fileArg = normalizeUrl(rawImg);
+      }
       await message.reply({
         content: String(tr.response).slice(0, 1900),
-        ...(img ? { files: [img] } : {}),
+        ...(fileArg ? { files: [fileArg] } : {}),
         allowedMentions: { parse: [] }
       }).catch(() => null);
       break;

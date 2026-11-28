@@ -2461,7 +2461,21 @@
       if (opts.plainTextOnly) {
         const txt = document.createElement('div');
         txt.className = 'discord-plain-text';
-        txt.textContent = opts.plainText || 'Welcome @Member to Server!';
+        const rawText = opts.plainText || 'Welcome @Member to Server!';
+        const parts = rawText.split(/(<#\d+>)/g);
+        for (const part of parts) {
+          const m = part.match(/^<#(\d+)>$/);
+          if (m) {
+            const opt = document.querySelector(`#msgChannelId option[value="${m[1]}"], #stickyChannelSelect option[value="${m[1]}"]`);
+            const label = opt ? opt.textContent.trim() : `#${m[1]}`;
+            const pill = document.createElement('span');
+            pill.style.cssText = 'background:rgba(88,101,242,0.3);color:#c9cdfb;padding:0 4px;border-radius:3px;font-weight:500;';
+            pill.textContent = label.startsWith('#') ? label : `#${label}`;
+            txt.appendChild(pill);
+          } else if (part) {
+            txt.appendChild(document.createTextNode(part));
+          }
+        }
         container.appendChild(txt);
         const mediaSrc = safeImageUrl(opts.imageUrl);
         if (mediaSrc) {
