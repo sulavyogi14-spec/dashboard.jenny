@@ -1097,6 +1097,60 @@
       .card, .panel, .builder-preview-pane { padding: 14px; }
       input, select, textarea { max-width: 100%; }
     }
+    /* Premium UI Polish */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0b0a0d; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(25, 23, 30, 0.92) 0%, rgba(18, 16, 22, 0.95) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(12px);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .sub-box {
+      background: rgba(15, 14, 19, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .sub-box:hover {
+      border-color: rgba(255, 255, 255, 0.13);
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: rgba(88, 101, 242, 0.75) !important;
+      box-shadow: 0 0 0 3px rgba(88, 101, 242, 0.18);
+    }
+
+    .pill-btn, .save-btn {
+      transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease, background-color 0.2s ease;
+    }
+
+    .pill-btn:hover:not(:disabled), .save-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+    }
+
+    .pill-btn:active:not(:disabled), .save-btn:active:not(:disabled) {
+      transform: translateY(0) scale(0.98);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(88, 101, 242, 0.4); }
+      50% { box-shadow: 0 0 0 6px rgba(88, 101, 242, 0); }
+    }
+
+    .save-btn.is-saving, #resetUnsavedBtn.is-resetting {
+      animation: pulseGlow 1s infinite;
+      opacity: 0.85;
+      pointer-events: none;
+    }
   </style>
 </head>
 
@@ -1627,11 +1681,6 @@
 
               <div class="builder-split">
                 <div>
-                  <div class="pill-row" style="margin-bottom:10px;">
-                    <button type="button" class="pill-btn blue" id="ebModeChannel">Send to Server Channel</button>
-                    <button type="button" class="pill-btn dark" id="ebModeWebhook">Send via Webhook URL</button>
-                  </div>
-
                   <div class="field" id="ebChannelWrap">
                     <label for="embedSendChannel">Target Channel</label>
                     <select id="embedSendChannel">
@@ -1639,7 +1688,7 @@
                     </select>
                   </div>
 
-                  <div class="field" id="ebWebhookWrap" hidden>
+                  <div class="field" id="ebWebhookWrap">
                     <label for="ebWebhookUrl">Webhook URL</label>
                     <input id="ebWebhookUrl" type="url" placeholder="https://discord.com/api/webhooks/...">
                   </div>
@@ -1705,7 +1754,8 @@
                   </div>
 
                   <div class="actions">
-                    <button type="button" id="sendEmbedBtn" class="pill-btn sky" style="min-height:42px;padding:0 22px;">Send</button>
+                    <button type="button" class="pill-btn blue" id="ebModeChannel" style="min-height:42px;padding:0 18px;">Send to Server Channel</button>
+                    <button type="button" class="pill-btn dark" id="ebModeWebhook" style="min-height:42px;padding:0 18px;">Send via Webhook URL</button>
                     <div id="embedSendNotice" class="notice"></div>
                   </div>
                 </div>
@@ -1737,7 +1787,64 @@
                     <input id="stickyContentInput" type="text" maxlength="1900" placeholder="Read the rules above!">
                   </div>
                 </div>
-                <button type="button" class="pill-btn dark" id="addStickyBtn" style="margin-top:10px;">+ Add Sticky</button>
+
+                <div class="two-col" style="margin-top:10px;">
+                  <div class="field" style="margin-top:0;">
+                    <label for="stickyImageUrl">Image / GIF / Media URL (optional)</label>
+                    <div style="display:flex;gap:8px;">
+                      <input id="stickyImageUrl" type="url" placeholder="https://... or upload media" style="flex:1;">
+                      <label class="pill-btn dark" style="cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;">
+                        Upload
+                        <input id="stickyImageFile" type="file" accept="image/*,video/*" hidden>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="field" style="margin-top:0;">
+                    <label for="stickyStickerId">Discord Sticker ID (optional)</label>
+                    <input id="stickyStickerId" type="text" maxlength="32" placeholder="e.g. 749054660769218631">
+                  </div>
+                </div>
+
+                <div style="margin-top:12px;padding:12px;border-radius:12px;background:#0a0a0c;border:1px solid rgba(255,255,255,0.08);display:grid;gap:10px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                    <span style="font-size:13px;color:#e5e7eb;font-weight:600;">Include bots</span>
+                    <label class="switch">
+                      <input id="stickyIncludeBots" type="checkbox">
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                    <span style="font-size:13px;color:#e5e7eb;font-weight:600;">Detection behavior</span>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <select id="stickyDetectionBehavior" style="width:auto;min-width:140px;background:#111114;">
+                        <option value="immediate">Immediate</option>
+                        <option value="delay">With delay</option>
+                      </select>
+                      <input id="stickyDelaySeconds" type="number" min="0" max="300" value="5" style="width:76px;background:#111114;" title="Delay in seconds">
+                      <span style="font-size:12px;color:#9ca3af;">seconds</span>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                    <span style="font-size:13px;color:#e5e7eb;font-weight:600;">Conversation duration</span>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <input id="stickyConvDuration" type="number" min="0" max="300" value="10" style="width:76px;background:#111114;">
+                      <span style="font-size:12px;color:#9ca3af;">seconds</span>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                    <span style="font-size:13px;color:#e5e7eb;font-weight:600;">Conversation delete behavior</span>
+                    <select id="stickyDeleteBehavior" style="width:auto;min-width:200px;background:#111114;">
+                      <option value="with_start">With conversation start</option>
+                      <option value="with_delay">With delay</option>
+                      <option value="after_end">After conversation end</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style="display:flex;gap:8px;margin-top:10px;align-items:center;">
+                  <button type="button" class="pill-btn dark" id="addStickyBtn">+ Add Sticky</button>
+                  <button type="button" class="pill-btn dark" id="cancelStickyEditBtn" hidden>Cancel Edit</button>
+                </div>
                 <div id="stickyList" style="margin-top:10px;"></div>
               </div>
 
@@ -3524,21 +3631,40 @@
     });
 
     // Embed Builder bindings
-    document.getElementById('ebModeChannel').addEventListener('click', () => {
-      ebTargetMode = 'channel';
-      document.getElementById('ebModeChannel').className = 'pill-btn blue';
-      document.getElementById('ebModeWebhook').className = 'pill-btn dark';
-      document.getElementById('ebChannelWrap').hidden = false;
-      document.getElementById('ebWebhookWrap').hidden = true;
-    });
+    async function sendEmbed(mode) {
+      const notice = document.getElementById('embedSendNotice');
+      const payload = { embed: ebState };
 
-    document.getElementById('ebModeWebhook').addEventListener('click', () => {
-      ebTargetMode = 'webhook';
-      document.getElementById('ebModeChannel').className = 'pill-btn dark';
-      document.getElementById('ebModeWebhook').className = 'pill-btn blue';
-      document.getElementById('ebChannelWrap').hidden = true;
-      document.getElementById('ebWebhookWrap').hidden = false;
-    });
+      if (mode === 'webhook') {
+        const webhookUrl = document.getElementById('ebWebhookUrl').value.trim();
+        if (!webhookUrl) {
+          showNotice(notice, 'Webhook URL is not provided.', 'error');
+          return;
+        }
+        payload.webhookUrl = webhookUrl;
+      } else {
+        const channelId = document.getElementById('embedSendChannel').value;
+        if (!channelId) {
+          showNotice(notice, 'Channel is not provided.', 'error');
+          return;
+        }
+        payload.channelId = channelId;
+      }
+
+      const res = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/embed/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        showNotice(notice, await readError(res), 'error');
+        return;
+      }
+      showNotice(notice, 'Embed sent to Discord!', 'success');
+    }
+
+    document.getElementById('ebModeChannel').addEventListener('click', () => sendEmbed('channel'));
+    document.getElementById('ebModeWebhook').addEventListener('click', () => sendEmbed('webhook'));
 
     const ebFieldBindings = [
       ['ebTitle', 'title'],
@@ -3579,27 +3705,6 @@
       ebState.fields.push({ name: `Field ${ebState.fields.length + 1}`, value: '', inline: false });
       renderFieldsEditor(document.getElementById('ebFieldsList'), ebState.fields, renderEmbedBuilderPreview);
       renderEmbedBuilderPreview();
-    });
-
-    document.getElementById('sendEmbedBtn').addEventListener('click', async () => {
-      const notice = document.getElementById('embedSendNotice');
-      const payload = { embed: ebState };
-      if (ebTargetMode === 'webhook') {
-        payload.webhookUrl = document.getElementById('ebWebhookUrl').value.trim();
-      } else {
-        payload.channelId = document.getElementById('embedSendChannel').value;
-      }
-
-      const res = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/embed/send`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) {
-        showNotice(notice, await readError(res), 'error');
-        return;
-      }
-      showNotice(notice, 'Embed sent to Discord!', 'success');
     });
 
     document.getElementById('logChannelSelect').addEventListener('change', e => {
@@ -4375,6 +4480,22 @@
       showNotice(notice, res.ok ? 'Conversation memory reset.' : 'Reset failed.', res.ok ? 'success' : 'error');
     });
 
+    let editingStickyIdx = -1;
+    function resetStickyForm() {
+      editingStickyIdx = -1;
+      document.getElementById('addStickyBtn').textContent = '+ Add Sticky';
+      document.getElementById('cancelStickyEditBtn').hidden = true;
+      document.getElementById('stickyChannelSelect').value = '';
+      document.getElementById('stickyContentInput').value = '';
+      document.getElementById('stickyImageUrl').value = '';
+      document.getElementById('stickyStickerId').value = '';
+      document.getElementById('stickyIncludeBots').checked = false;
+      document.getElementById('stickyDetectionBehavior').value = 'immediate';
+      document.getElementById('stickyDelaySeconds').value = 5;
+      document.getElementById('stickyConvDuration').value = 10;
+      document.getElementById('stickyDeleteBehavior').value = 'with_start';
+    }
+
     function renderMessagesUI() {
       const sList = document.getElementById('stickyList');
       sList.replaceChildren();
@@ -4384,11 +4505,41 @@
         row.className = 'msg-row';
         row.style.cursor = 'default';
         const txt = document.createElement('span');
-        txt.textContent = `#${ch?.name || s.channelId}: ${s.content}`;
+        const extras = [];
+        if (s.imageUrl) extras.push('media');
+        if (s.stickerId) extras.push('sticker');
+        if (s.detectionBehavior === 'delay') extras.push(`${s.delaySeconds || 0}s delay`);
+        txt.textContent = `#${ch?.name || s.channelId}: ${s.content || '(media only)'}${extras.length ? ` [${extras.join(', ')}]` : ''}`;
+
+        const acts = document.createElement('div');
+        acts.style.display = 'flex';
+        acts.style.gap = '6px';
+        const ed = document.createElement('button');
+        ed.type = 'button'; ed.className = 'pill-btn dark'; ed.textContent = 'Edit';
+        ed.onclick = () => {
+          editingStickyIdx = idx;
+          document.getElementById('stickyChannelSelect').value = s.channelId || '';
+          document.getElementById('stickyContentInput').value = s.content || '';
+          document.getElementById('stickyImageUrl').value = s.imageUrl || '';
+          document.getElementById('stickyStickerId').value = s.stickerId || '';
+          document.getElementById('stickyIncludeBots').checked = Boolean(s.includeBots);
+          document.getElementById('stickyDetectionBehavior').value = s.detectionBehavior || 'immediate';
+          document.getElementById('stickyDelaySeconds').value = s.delaySeconds ?? 5;
+          document.getElementById('stickyConvDuration').value = s.conversationDuration ?? 10;
+          document.getElementById('stickyDeleteBehavior').value = s.deleteBehavior || 'with_start';
+          document.getElementById('addStickyBtn').textContent = 'Update Sticky';
+          document.getElementById('cancelStickyEditBtn').hidden = false;
+        };
         const rm = document.createElement('button');
         rm.type = 'button'; rm.className = 'pill-btn danger'; rm.textContent = 'Remove';
-        rm.onclick = () => { messagesConfigState.sticky.splice(idx, 1); renderMessagesUI(); };
-        row.append(txt, rm);
+        rm.onclick = () => {
+          messagesConfigState.sticky.splice(idx, 1);
+          if (editingStickyIdx === idx) resetStickyForm();
+          setDirty(true);
+          renderMessagesUI();
+        };
+        acts.append(ed, rm);
+        row.append(txt, acts);
         sList.appendChild(row);
       });
 
@@ -4426,13 +4577,50 @@
       });
     }
 
+    document.getElementById('stickyImageFile').addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('media', file);
+      const res = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/welcome-media`, { method: 'POST', body: fd });
+      if (!res.ok) return alert(await readError(res));
+      const d = await res.json();
+      document.getElementById('stickyImageUrl').value = d.mediaUrl;
+      setDirty(true);
+    });
+
+    document.getElementById('cancelStickyEditBtn').addEventListener('click', resetStickyForm);
+
     document.getElementById('addStickyBtn').addEventListener('click', () => {
       const ch = document.getElementById('stickyChannelSelect').value;
       const content = document.getElementById('stickyContentInput').value.trim();
-      if (!ch || !content) return alert('Select a channel and enter a sticky message.');
-      messagesConfigState.sticky = (messagesConfigState.sticky || []).filter(s => s.channelId !== ch);
-      messagesConfigState.sticky.push({ channelId: ch, content });
-      document.getElementById('stickyContentInput').value = '';
+      const imageUrl = document.getElementById('stickyImageUrl').value.trim();
+      const stickerId = document.getElementById('stickyStickerId').value.trim();
+      if (!ch || (!content && !imageUrl && !stickerId)) {
+        return alert('Select a channel and enter a sticky message, media URL, or sticker ID.');
+      }
+
+      const item = {
+        channelId: ch,
+        content,
+        imageUrl,
+        stickerId,
+        includeBots: document.getElementById('stickyIncludeBots').checked,
+        detectionBehavior: document.getElementById('stickyDetectionBehavior').value,
+        delaySeconds: Math.max(0, Math.min(300, Number(document.getElementById('stickyDelaySeconds').value) || 0)),
+        conversationDuration: Math.max(0, Math.min(300, Number(document.getElementById('stickyConvDuration').value) || 0)),
+        deleteBehavior: document.getElementById('stickyDeleteBehavior').value
+      };
+
+      if (!messagesConfigState.sticky) messagesConfigState.sticky = [];
+      if (editingStickyIdx >= 0) {
+        messagesConfigState.sticky[editingStickyIdx] = item;
+      } else {
+        messagesConfigState.sticky = messagesConfigState.sticky.filter(s => s.channelId !== ch);
+        messagesConfigState.sticky.push(item);
+      }
+      resetStickyForm();
+      setDirty(true);
       renderMessagesUI();
     });
 

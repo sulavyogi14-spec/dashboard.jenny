@@ -1490,41 +1490,101 @@ registerAutoReactHandlers(client, fetchSettings);
 registerAiJennyHandlers(client, fetchSettings);
 
 const lastStickyMsgIds = new Map(); // channelId -> messageId
+const stickyTimers = new Map(); // channelId -> timeoutId
+
+async function deletePreviousSticky(channel) {
+  const prevId = lastStickyMsgIds.get(channel.id);
+  if (!prevId) return;
+  lastStickyMsgIds.delete(channel.id);
+  const prev = await channel.messages.fetch(prevId).catch(() => null);
+  if (prev) await prev.delete().catch(() => null);
+}
+
+async function sendStickyMessage(channel, sticky) {
+  const rawImg = String(sticky.imageUrl || '').trim();
+  let fileArg = '';
+  if (rawImg.startsWith('/uploads/')) {
+    const localPath = path.join(uploadFolder, path.basename(rawImg));
+    if (fs.existsSync(localPath)) fileArg = localPath;
+  } else if (rawImg) {
+    fileArg = normalizeUrl(rawImg);
+  }
+
+  const stickerId = ID_PATTERN.test(String(sticky.stickerId || '').trim())
+    ? String(sticky.stickerId).trim()
+    : '';
+
+  const text = String(sticky.content || '').trim();
+  const payload = {
+    ...(text ? { content: `📌 **Sticky:** ${text.slice(0, 1900)}` } : {}),
+    ...(fileArg ? { files: [fileArg] } : {}),
+    ...(stickerId ? { stickers: [stickerId] } : {}),
+    allowedMentions: { parse: [] }
+  };
+
+  if (!payload.content && !payload.files && !payload.stickers) return;
+  const sent = await channel.send(payload).catch(() => null);
+  if (sent) lastStickyMsgIds.set(channel.id, sent.id);
+}
+
 client.on(Events.MessageCreate, async message => {
-  if (!message.guild || message.author.bot) return;
+  if (!message.guild || message.author?.id === client.user?.id) return;
   const settings = await fetchSettings(message.guild.id).catch(() => null);
   const mc = settings?.messagesConfig;
   if (!mc) return;
 
-  const lower = (message.content || '').toLowerCase();
-  for (const tr of mc.triggers || []) {
-    if (tr.trigger && tr.response && lower.includes(String(tr.trigger).toLowerCase())) {
-      const rawImg = String(tr.imageUrl || '').trim();
-      let fileArg = '';
-      if (rawImg.startsWith('/uploads/')) {
-        const localPath = path.join(uploadFolder, path.basename(rawImg));
-        if (fs.existsSync(localPath)) fileArg = localPath;
-      } else {
-        fileArg = normalizeUrl(rawImg);
+  if (!message.author.bot) {
+    const lower = (message.content || '').toLowerCase();
+    for (const tr of mc.triggers || []) {
+      if (tr.trigger && tr.response && lower.includes(String(tr.trigger).toLowerCase())) {
+        const rawImg = String(tr.imageUrl || '').trim();
+        let fileArg = '';
+        if (rawImg.startsWith('/uploads/')) {
+          const localPath = path.join(uploadFolder, path.basename(rawImg));
+          if (fs.existsSync(localPath)) fileArg = localPath;
+        } else {
+          fileArg = normalizeUrl(rawImg);
+        }
+        await message.reply({
+          content: String(tr.response).slice(0, 1900),
+          ...(fileArg ? { files: [fileArg] } : {}),
+          allowedMentions: { parse: [] }
+        }).catch(() => null);
+        break;
       }
-      await message.reply({
-        content: String(tr.response).slice(0, 1900),
-        ...(fileArg ? { files: [fileArg] } : {}),
-        allowedMentions: { parse: [] }
-      }).catch(() => null);
-      break;
     }
   }
 
-  const sticky = (mc.sticky || []).find(s => s.channelId === message.channel.id && s.content);
+  const sticky = (mc.sticky || []).find(
+    s => s.channelId === message.channel.id && (s.content || s.imageUrl || s.stickerId)
+  );
   if (sticky) {
-    const prevId = lastStickyMsgIds.get(message.channel.id);
-    if (prevId) {
-      const prev = await message.channel.messages.fetch(prevId).catch(() => null);
-      if (prev) await prev.delete().catch(() => null);
+    if (message.author.bot && !sticky.includeBots) return;
+
+    const existingTimer = stickyTimers.get(message.channel.id);
+    if (existingTimer) clearTimeout(existingTimer);
+
+    const behavior = sticky.detectionBehavior || 'immediate';
+    const delayMs = behavior === 'delay' ? Math.max(0, Math.min(300, Number(sticky.delaySeconds) || 0)) * 1000 : 0;
+    const convMs = Math.max(0, Math.min(300, Number(sticky.conversationDuration) || 0)) * 1000;
+    const deleteBehavior = sticky.deleteBehavior || 'with_start';
+
+    if (deleteBehavior === 'with_start') {
+      await deletePreviousSticky(message.channel);
     }
-    const sent = await message.channel.send({ content: `📌 **Sticky:** ${String(sticky.content).slice(0, 1900)}`, allowedMentions: { parse: [] } }).catch(() => null);
-    if (sent) lastStickyMsgIds.set(message.channel.id, sent.id);
+
+    const totalWaitMs = deleteBehavior === 'after_end' ? Math.max(delayMs, convMs) : delayMs;
+    if (totalWaitMs <= 0) {
+      if (deleteBehavior !== 'with_start') await deletePreviousSticky(message.channel);
+      await sendStickyMessage(message.channel, sticky);
+    } else {
+      const t = setTimeout(async () => {
+        stickyTimers.delete(message.channel.id);
+        await deletePreviousSticky(message.channel);
+        await sendStickyMessage(message.channel, sticky);
+      }, totalWaitMs);
+      stickyTimers.set(message.channel.id, t);
+    }
   }
 });
 
