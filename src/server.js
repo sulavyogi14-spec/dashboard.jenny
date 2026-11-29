@@ -1516,7 +1516,7 @@ async function sendStickyMessage(channel, sticky) {
 
   const text = String(sticky.content || '').trim();
   const payload = {
-    ...(text ? { content: `📌 **Sticky:** ${text.slice(0, 1900)}` } : {}),
+    ...(text ? { content: text.slice(0, 1900) } : {}),
     ...(fileArg ? { files: [fileArg] } : {}),
     ...(stickerId ? { stickers: [stickerId] } : {}),
     allowedMentions: { parse: [] }
@@ -1536,6 +1536,9 @@ client.on(Events.MessageCreate, async message => {
   if (!message.author.bot) {
     const lower = (message.content || '').toLowerCase();
     for (const tr of mc.triggers || []) {
+      if (Array.isArray(tr.channelIds) && tr.channelIds.length > 0 && !tr.channelIds.includes(message.channel.id)) {
+        continue;
+      }
       if (tr.trigger && tr.response && lower.includes(String(tr.trigger).toLowerCase())) {
         const rawImg = String(tr.imageUrl || '').trim();
         let fileArg = '';
@@ -1545,11 +1548,19 @@ client.on(Events.MessageCreate, async message => {
         } else {
           fileArg = normalizeUrl(rawImg);
         }
-        await message.reply({
+        const msgPayload = {
           content: String(tr.response).slice(0, 1900),
           ...(fileArg ? { files: [fileArg] } : {}),
           allowedMentions: { parse: [] }
-        }).catch(() => null);
+        };
+        const targetCh = tr.replyChannelId && tr.replyChannelId !== message.channel.id
+          ? message.guild.channels.cache.get(tr.replyChannelId)
+          : null;
+        if (targetCh && targetCh.isTextBased()) {
+          await targetCh.send(msgPayload).catch(() => null);
+        } else {
+          await message.reply(msgPayload).catch(() => null);
+        }
         break;
       }
     }

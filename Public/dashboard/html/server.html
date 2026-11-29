@@ -1151,6 +1151,29 @@
       opacity: 0.85;
       pointer-events: none;
     }
+
+    .msg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .msg-row > span {
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+      line-height: 1.45;
+    }
+
+    .msg-row-actions {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
   </style>
 </head>
 
@@ -1859,6 +1882,18 @@
                     <div class="field">
                       <label for="triggerReplyInput">Jenny replies</label>
                       <textarea id="triggerReplyInput" maxlength="1900" placeholder="Open a ticket in #support!"></textarea>
+                    </div>
+                    <div class="two-col" style="margin-top:8px;">
+                      <div class="field" style="margin-top:0;">
+                        <label for="triggerChannelsSelect">Detect in Channels (optional, Ctrl+click for multiple)</label>
+                        <select id="triggerChannelsSelect" multiple size="4" style="min-height:92px;"></select>
+                      </div>
+                      <div class="field" style="margin-top:0;">
+                        <label for="triggerReplyChannelSelect">Send Reply in Channel (optional)</label>
+                        <select id="triggerReplyChannelSelect">
+                          <option value="">Same channel as trigger</option>
+                        </select>
+                      </div>
                     </div>
                     <div class="field">
                       <label for="triggerImageUrl">Optional Image URL (or upload)</label>
@@ -3331,6 +3366,12 @@
       populateGroupedChannelSelect(document.getElementById('stickyChannelSelect'), serverChannels, {
         emptyLabel: 'Select channel…'
       });
+      populateGroupedChannelSelect(document.getElementById('triggerChannelsSelect'), serverChannels, {
+        emptyLabel: 'All channels (no filter)'
+      });
+      populateGroupedChannelSelect(document.getElementById('triggerReplyChannelSelect'), serverChannels, {
+        emptyLabel: 'Same channel as trigger'
+      });
       for (const id of ['aiAutoChannels', 'aiExcludedChannels']) {
         const sel = document.getElementById(id);
         sel.replaceChildren();
@@ -4512,8 +4553,7 @@
         txt.textContent = `#${ch?.name || s.channelId}: ${s.content || '(media only)'}${extras.length ? ` [${extras.join(', ')}]` : ''}`;
 
         const acts = document.createElement('div');
-        acts.style.display = 'flex';
-        acts.style.gap = '6px';
+        acts.className = 'msg-row-actions';
         const ed = document.createElement('button');
         ed.type = 'button'; ed.className = 'pill-btn dark'; ed.textContent = 'Edit';
         ed.onclick = () => {
@@ -4654,18 +4694,25 @@
       const trigger = document.getElementById('triggerWordInput').value.trim();
       const response = document.getElementById('triggerReplyInput').value.trim();
       const imageUrl = document.getElementById('triggerImageUrl').value.trim();
+      const channelIds = Array.from(document.getElementById('triggerChannelsSelect').selectedOptions)
+        .map(o => o.value)
+        .filter(Boolean);
+      const replyChannelId = document.getElementById('triggerReplyChannelSelect').value;
       if (!trigger || !response) return alert('Enter both a trigger word and a reply.');
       if (!messagesConfigState.triggers) messagesConfigState.triggers = [];
+      const item = { trigger, response, imageUrl, channelIds, replyChannelId };
       if (editingTriggerIdx >= 0) {
-        messagesConfigState.triggers[editingTriggerIdx] = { trigger, response, imageUrl };
+        messagesConfigState.triggers[editingTriggerIdx] = item;
         editingTriggerIdx = -1;
         document.getElementById('addTriggerBtn').textContent = '+ Add Trigger';
       } else {
-        messagesConfigState.triggers.push({ trigger, response, imageUrl });
+        messagesConfigState.triggers.push(item);
       }
       document.getElementById('triggerWordInput').value = '';
       document.getElementById('triggerReplyInput').value = '';
       document.getElementById('triggerImageUrl').value = '';
+      Array.from(document.getElementById('triggerChannelsSelect').options).forEach(o => { o.selected = false; });
+      document.getElementById('triggerReplyChannelSelect').value = '';
       setDirty(true);
       renderMessagesUI();
       renderTriggerPreview();
