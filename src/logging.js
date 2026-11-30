@@ -17,7 +17,10 @@ const LOG_EVENT_DEFS = {
   roleCreate: { category: 'roles', label: 'Role Created', defaultTemplate: 'Role {role} was created by {moderator}.' },
   roleDelete: { category: 'roles', label: 'Role Deleted', defaultTemplate: 'Role {role} was deleted by {moderator}.' },
   roleUpdate: { category: 'roles', label: 'Role Updated', defaultTemplate: 'Role {role} was updated by {moderator}.' },
-  memberRoleUpdate: { category: 'roles', label: 'Member Role Changed', defaultTemplate: '{userTag} roles updated ({action}: {role}) by {moderator}.' }
+  memberRoleUpdate: { category: 'roles', label: 'Member Role Changed', defaultTemplate: '{userTag} roles updated ({action}: {role}) by {moderator}.' },
+  voiceJoin: { category: 'voice', label: 'Voice Channel Joined', defaultTemplate: '{userTag} joined voice channel {channel}.' },
+  voiceLeave: { category: 'voice', label: 'Voice Channel Left', defaultTemplate: '{userTag} left voice channel {channel}.' },
+  voiceMove: { category: 'voice', label: 'Voice Channel Moved', defaultTemplate: '{userTag} moved voice channels ({channel}).' }
 };
 
 function defaultLoggingConfig() {
@@ -28,7 +31,7 @@ function defaultLoggingConfig() {
   return {
     enabled: false,
     ignoreBots: true,
-    categoryChannels: { channels: '', invites: '', messages: '', moderation: '', roles: '' },
+    categoryChannels: { channels: '', invites: '', messages: '', moderation: '', roles: '', voice: '' },
     events
   };
 }
@@ -355,6 +358,33 @@ function registerLoggingHandlers(client, fetchSettings) {
       color: '#f5c542',
       vars: { role: `@${newRole.name}`, moderator: audit.moderator }
     });
+  });
+  client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
+    const guild = newState.guild || oldState.guild;
+    if (!guild) return;
+    const member = newState.member || oldState.member;
+    if (member?.user?.bot) return;
+    const userTag = member?.user?.tag || newState.id;
+
+    if (!oldState.channelId && newState.channelId) {
+      await emitLog(guild, 'voiceJoin', {
+        title: 'Voice Joined',
+        color: '#91dbac',
+        vars: { userTag, channel: `<#${newState.channelId}>`, server: guild.name }
+      });
+    } else if (oldState.channelId && !newState.channelId) {
+      await emitLog(guild, 'voiceLeave', {
+        title: 'Voice Left',
+        color: '#ffaaaa',
+        vars: { userTag, channel: `<#${oldState.channelId}>`, server: guild.name }
+      });
+    } else if (oldState.channelId && newState.channelId && oldState.channelId !== newState.channelId) {
+      await emitLog(guild, 'voiceMove', {
+        title: 'Voice Moved',
+        color: '#f5c542',
+        vars: { userTag, channel: `<#${oldState.channelId}> → <#${newState.channelId}>`, server: guild.name }
+      });
+    }
   });
 }
 

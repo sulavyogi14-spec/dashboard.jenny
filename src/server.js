@@ -180,6 +180,7 @@ const settingsSchema = new mongoose.Schema({
   autoReactPanels: { type: [mongoose.Schema.Types.Mixed], default: [] },
   botBio: { type: String, default: '' },
   aiJenny: { type: mongoose.Schema.Types.Mixed, default: () => defaultAiJennyConfig() },
+  inviteTracker: { type: mongoose.Schema.Types.Mixed, default: () => ({ enabled: false, channelId: '', joinMessage: '{user} joined! Invited by {inviter} ({invites} invites).', leaveMessage: '{user} left. Invited by {inviter} ({invites} invites).' }) },
   messagesConfig: { type: mongoose.Schema.Types.Mixed, default: () => ({ sticky: [], triggers: [], templates: [] }) },
   communityBoost: { type: mongoose.Schema.Types.Mixed, default: () => ({ lastBoostAt: 0, expiresAt: 0, reminderSent: false, remindChannelId: '', remindPingId: '' }) },
 
@@ -458,6 +459,12 @@ function validateSettings(input) {
       logging: input.logging ? sanitizeLoggingConfig(input.logging) : undefined,
       autoRole: input.autoRole ? sanitizeAutoRoleConfig(input.autoRole) : undefined,
       aiJenny: input.aiJenny ? sanitizeAiJennyConfig(input.aiJenny) : undefined,
+      inviteTracker: input.inviteTracker && typeof input.inviteTracker === 'object' ? {
+        enabled: input.inviteTracker.enabled === true,
+        channelId: ID_PATTERN.test(String(input.inviteTracker.channelId || '')) ? String(input.inviteTracker.channelId) : '',
+        joinMessage: String(input.inviteTracker.joinMessage || '{user} joined! Invited by {inviter} ({invites} invites).').slice(0, 1000),
+        leaveMessage: String(input.inviteTracker.leaveMessage || '{user} left. Invited by {inviter} ({invites} invites).').slice(0, 1000)
+      } : undefined,
       messagesConfig: input.messagesConfig && typeof input.messagesConfig === 'object' ? {
         sticky: Array.isArray(input.messagesConfig.sticky) ? input.messagesConfig.sticky.slice(0, 20) : [],
         triggers: Array.isArray(input.messagesConfig.triggers) ? input.messagesConfig.triggers.slice(0, 50) : [],
@@ -635,11 +642,53 @@ async function saveAutoRoleState(guildId, autoRole) {
   );
 }
 
+function resolveMediaAttachment(rawMedia) {
+  const val = String(rawMedia || '').trim();
+  if (!val) return null;
+  if (val.startsWith('/uploads/')) {
+    const localPath = path.join(uploadFolder, path.basename(val));
+    if (fs.existsSync(localPath)) {
+      return { attachment: localPath, name: path.basename(val), isLocal: true };
+    }
+    return null;
+  }
+  const url = normalizeUrl(val);
+  return url ? { attachment: url, name: 'welcome-media.png', isLocal: false } : null;
+}
+
+function buildWelcomeBannerSvg(item, member, extra = {}) {
+  const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const title = esc(interpolate(item.bannerText || 'Welcome {username}!', member, extra));
+  const sub = esc(member?.guild?.name || extra.guildName || 'Discord Server');
+  const count = esc(`Member #${member?.guild?.memberCount ?? extra.memberCount ?? 1}`);
+  const color = /^#[0-9a-fA-F]{6}$/.test(item.color || '') ? item.color : '#c6b0fa';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300">
+    <defs>
+      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#111015"/>
+        <stop offset="100%" stop-color="#1e1b29"/>
+      </linearGradient>
+    </defs>
+    <rect width="900" height="300" rx="20" fill="url(#bg)"/>
+    <rect x="0" y="0" width="12" height="300" fill="${color}"/>
+    <text x="56" y="130" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="42" font-weight="700">${title}</text>
+    <text x="56" y="185" fill="${color}" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="600">${sub}</text>
+    <text x="56" y="230" fill="#aaa4b2" font-family="Segoe UI, Arial, sans-serif" font-size="18">${count}</text>
+  </svg>`;
+  return { attachment: Buffer.from(svg, 'utf8'), name: 'welcome-banner.svg' };
+}
+
 async function sendItemPayload(target, item, member, extra = {}) {
   const plainText = interpolate(item.textContent || item.embed?.description || '', member, extra);
 
   if (item.messageMode === 'text') {
-    const files = item.visualMode === 'media' && item.mediaUrl ? [item.mediaUrl] : [];
+    const files = [];
+    if (item.visualMode === 'media' && item.mediaUrl) {
+      const resolved = resolveMediaAttachment(item.mediaUrl);
+      if (resolved) files.push(resolved.isLocal ? { attachment: resolved.attachment, name: resolved.name } : resolved.attachment);
+    } else if (item.visualMode === 'banner') {
+      files.push(buildWelcomeBannerSvg(item, member, extra));
+    }
     return target.send({
       content: plainText || `Welcome ${member.user?.username || 'member'}!`,
       ...(files.length ? { files } : {}),
@@ -661,14 +710,18 @@ async function sendItemPayload(target, item, member, extra = {}) {
   const embed = buildEmbedFromItem(item, member, extra);
   const files = [];
   if (item.visualMode !== 'none') {
-    const rawMedia = String(item.mediaUrl || item.embed?.imageUrl || '').trim();
-    if (rawMedia.startsWith('/uploads/')) {
-      const localPath = path.join(uploadFolder, path.basename(rawMedia));
-      if (fs.existsSync(localPath)) {
-        const fname = path.basename(rawMedia);
-        files.push({ attachment: localPath, name: fname });
-        embed.setImage(`attachment://${fname}`);
+    const resolved = resolveMediaAttachment(item.mediaUrl || item.embed?.imageUrl);
+    if (resolved) {
+      if (resolved.isLocal) {
+        files.push({ attachment: resolved.attachment, name: resolved.name });
+        embed.setImage(`attachment://${resolved.name}`);
+      } else {
+        embed.setImage(resolved.attachment);
       }
+    } else if (item.visualMode === 'banner') {
+      const bannerFile = buildWelcomeBannerSvg(item, member, extra);
+      files.push(bannerFile);
+      embed.setImage(`attachment://${bannerFile.name}`);
     }
   }
 
@@ -777,11 +830,88 @@ client.once(Events.ClientReady, readyClient => {
   console.log(`Jenny logged in as ${readyClient.user.tag}`);
 });
 
+const guildInvitesCache = new Map(); // guildId -> Map<code, { uses, inviterId }>
+const memberInviterMap = new Map(); // `${guildId}:${userId}` -> inviterId
+const inviterCounts = new Map(); // `${guildId}:${inviterId}` -> number
+
+async function refreshGuildInvites(guild) {
+  try {
+    const invites = await guild.invites.fetch().catch(() => null);
+    if (!invites) return;
+    const map = new Map();
+    for (const inv of invites.values()) {
+      map.set(inv.code, { uses: inv.uses || 0, inviterId: inv.inviter?.id || null });
+    }
+    guildInvitesCache.set(guild.id, map);
+  } catch {}
+}
+
+client.on(Events.InviteCreate, invite => {
+  if (!invite.guild) return;
+  const map = guildInvitesCache.get(invite.guild.id) || new Map();
+  map.set(invite.code, { uses: invite.uses || 0, inviterId: invite.inviter?.id || null });
+  guildInvitesCache.set(invite.guild.id, map);
+});
+
+client.on(Events.InviteDelete, invite => {
+  if (!invite.guild) return;
+  const map = guildInvitesCache.get(invite.guild.id);
+  if (map) map.delete(invite.code);
+});
+
+function formatInviteMsg(tpl, { userTag, userMention, inviterTag, inviterMention, invites, serverName }) {
+  return String(tpl || '')
+    .replace(/\{user\}/gi, userMention || userTag || 'Member')
+    .replace(/\{inviter\}/gi, inviterMention || inviterTag || 'Unknown')
+    .replace(/\{invites\}/gi, String(invites ?? 0))
+    .replace(/\{server\}/gi, serverName || 'Server');
+}
+
 client.on(Events.GuildMemberAdd, async member => {
   try {
     const settings = await fetchSettings(member.guild.id);
     await dispatchEventMessages(member.guild, member, 'join', settings);
     await sendLog(member.guild, settings, 'Member Joined', `<@${member.id}> (${member.user.tag}) joined the server.`, '#91dbac');
+
+    // Invite Tracker (Join)
+    const oldMap = guildInvitesCache.get(member.guild.id) || new Map();
+    const freshInvites = await member.guild.invites.fetch().catch(() => null);
+    let usedInvite = null;
+    if (freshInvites) {
+      const nextMap = new Map();
+      for (const inv of freshInvites.values()) {
+        const prev = oldMap.get(inv.code);
+        if (prev && (inv.uses || 0) > prev.uses) {
+          usedInvite = inv;
+        }
+        nextMap.set(inv.code, { uses: inv.uses || 0, inviterId: inv.inviter?.id || null });
+      }
+      guildInvitesCache.set(member.guild.id, nextMap);
+    }
+
+    const inviterId = usedInvite?.inviter?.id || null;
+    if (inviterId) {
+      memberInviterMap.set(`${member.guild.id}:${member.id}`, inviterId);
+      const cKey = `${member.guild.id}:${inviterId}`;
+      inviterCounts.set(cKey, (inviterCounts.get(cKey) || 0) + 1);
+    }
+
+    const it = settings?.inviteTracker;
+    if (it?.enabled && it.channelId) {
+      const ch = await member.guild.channels.fetch(it.channelId).catch(() => null);
+      if (ch?.isTextBased() && ch.isSendable()) {
+        const count = inviterId ? (inviterCounts.get(`${member.guild.id}:${inviterId}`) || usedInvite?.uses || 1) : 0;
+        const msg = formatInviteMsg(it.joinMessage || '{user} joined! Invited by {inviter} ({invites} invites).', {
+          userTag: member.user.tag,
+          userMention: `<@${member.id}>`,
+          inviterTag: usedInvite?.inviter?.tag || 'Unknown',
+          inviterMention: inviterId ? `<@${inviterId}>` : 'Unknown',
+          invites: count,
+          serverName: member.guild.name
+        });
+        await ch.send({ content: msg.slice(0, 1900), allowedMentions: { parse: [] } }).catch(() => null);
+      }
+    }
   } catch (error) {
     console.error('Welcome join failed:', error);
   }
@@ -792,6 +922,30 @@ client.on(Events.GuildMemberRemove, async member => {
     const settings = await fetchSettings(member.guild.id);
     await dispatchEventMessages(member.guild, member, 'leave', settings);
     await sendLog(member.guild, settings, 'Member Left', `${member.user?.tag || member.id} left the server.`, '#ffaaaa');
+
+    const inviterId = memberInviterMap.get(`${member.guild.id}:${member.id}`) || null;
+    memberInviterMap.delete(`${member.guild.id}:${member.id}`);
+    if (inviterId) {
+      const cKey = `${member.guild.id}:${inviterId}`;
+      inviterCounts.set(cKey, Math.max(0, (inviterCounts.get(cKey) || 1) - 1));
+    }
+
+    const it = settings?.inviteTracker;
+    if (it?.enabled && it.channelId) {
+      const ch = await member.guild.channels.fetch(it.channelId).catch(() => null);
+      if (ch?.isTextBased() && ch.isSendable()) {
+        const count = inviterId ? (inviterCounts.get(`${member.guild.id}:${inviterId}`) || 0) : 0;
+        const msg = formatInviteMsg(it.leaveMessage || '{user} left. Invited by {inviter} ({invites} invites).', {
+          userTag: member.user?.tag || member.id,
+          userMention: member.user?.tag || `<@${member.id}>`,
+          inviterTag: inviterId ? `<@${inviterId}>` : 'Unknown',
+          inviterMention: inviterId ? `<@${inviterId}>` : 'Unknown',
+          invites: count,
+          serverName: member.guild.name
+        });
+        await ch.send({ content: msg.slice(0, 1900), allowedMentions: { parse: [] } }).catch(() => null);
+      }
+    }
   } catch (error) {
     console.error('Welcome leave failed:', error);
   }
@@ -1187,21 +1341,25 @@ app.get('/api/guilds/:guildId/roles', requireLogin, requireGuildAccess, async (r
 app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async (req, res) => {
   try {
     const settings = await fetchSettings(req.params.guildId);
+    const freshGuild = client.isReady()
+      ? await client.guilds.fetch({ guild: req.params.guildId, force: true }).catch(() => null)
+      : null;
+    const g = freshGuild || req.guild;
     res.set('Cache-Control', 'no-store');
     res.json({
       user: req.session.user,
       guild: {
-        id: req.guild.id,
-        name: req.guild.name,
-        icon: req.guild.icon
-          ? `https://cdn.discordapp.com/icons/${req.guild.id}/${req.guild.icon}.png?size=256`
+        id: g.id,
+        name: g.name,
+        icon: g.icon
+          ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=256`
           : null,
-        banner: req.guild.banner
-          ? `https://cdn.discordapp.com/banners/${req.guild.id}/${req.guild.banner}.png?size=1024`
+        banner: g.banner
+          ? `https://cdn.discordapp.com/banners/${g.id}/${g.banner}.png?size=1024`
           : null,
-        memberCount: req.guild.memberCount ?? null,
-        onlineCount: req.guild.members.cache.filter(m => m.presence?.status && m.presence.status !== 'offline').size || null,
-        createdAt: req.guild.createdAt ? req.guild.createdAt.toISOString() : null
+        memberCount: g.memberCount ?? null,
+        onlineCount: g.members.cache.filter(m => m.presence?.status && m.presence.status !== 'offline').size || null,
+        createdAt: g.createdAt ? g.createdAt.toISOString() : null
       },
       settings
     });
@@ -1273,6 +1431,33 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       { $set: setPayload },
       { upsert: true, new: true, runValidators: true }
     ).lean();
+
+    if (saved?.aiJenny) {
+      try {
+        const cfgDir = path.join(__dirname, '..', 'jenny_configs');
+        fs.mkdirSync(cfgDir, { recursive: true });
+        const cfgPath = path.join(cfgDir, `${req.guild.id}.json`);
+        let existingPy = {};
+        if (fs.existsSync(cfgPath)) {
+          existingPy = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+        }
+        const ai = saved.aiJenny;
+        const modeMap = { mention: 'mention_only', channels: 'selected_channel', both: 'both' };
+        const updatedPy = {
+          ...existingPy,
+          ai_enabled: ai.enabled !== false,
+          auto_reply_enabled: Boolean(ai.autoReplyEnabled),
+          reply_mode: modeMap[ai.replyMode] || 'mention_only',
+          auto_reply_channels: (ai.autoReplyChannelIds || []).map(id => Number(id)).filter(Boolean),
+          excluded_channels: (ai.excludedChannelIds || []).map(id => Number(id)).filter(Boolean),
+          memory_enabled: Boolean(ai.memoryEnabled),
+          personality: ai.personality || existingPy.personality || 'friendly and helpful'
+        };
+        fs.writeFileSync(cfgPath, JSON.stringify(updatedPy, null, 2), 'utf8');
+      } catch (syncErr) {
+        console.warn('AI Jenny config file sync skipped:', syncErr.message);
+      }
+    }
 
     res.json({ success: true, settings: saved });
   } catch (error) {
@@ -1770,8 +1955,39 @@ app.delete('/api/guilds/:guildId/autoreact/:panelId', requireLogin, requireGuild
   res.json({ success: true, panels });
 });
 
+const OWNER_ACCESS_FILE = path.join(__dirname, '..', 'owner_access.json');
+function readOwnerAccess() {
+  try {
+    if (!fs.existsSync(OWNER_ACCESS_FILE)) return { editBotUsers: [], blacklistedUsers: [], blacklistedGuilds: [] };
+    const data = JSON.parse(fs.readFileSync(OWNER_ACCESS_FILE, 'utf8'));
+    return {
+      editBotUsers: Array.isArray(data.editBotUsers) ? data.editBotUsers : [],
+      blacklistedUsers: Array.isArray(data.blacklistedUsers) ? data.blacklistedUsers : [],
+      blacklistedGuilds: Array.isArray(data.blacklistedGuilds) ? data.blacklistedGuilds : []
+    };
+  } catch {
+    return { editBotUsers: [], blacklistedUsers: [], blacklistedGuilds: [] };
+  }
+}
+
+function hasEditBotAccess(req) {
+  if (isBotOwner(req)) return true;
+  const uid = String(req.session?.user?.id || '');
+  if (!uid) return false;
+  const access = readOwnerAccess();
+  return access.editBotUsers.some(u => String(u.id || u) === uid);
+}
+
 app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, async (req, res) => {
   try {
+    if (!hasEditBotAccess(req)) {
+      return res.status(403).json({
+        error: 'Please contact support to be able to use this feature',
+        locked: true,
+        supportUrl: process.env.SUPPORT_SERVER_URL || 'https://discord.com'
+      });
+    }
+
     const bio = String(req.body?.botBio || '').slice(0, 500);
     const nickname = String(req.body?.nickname || '').trim().slice(0, 32);
     const avatarUrl = normalizeUrl(req.body?.avatarUrl || '');
@@ -1792,9 +2008,21 @@ app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, a
     }
 
     let avatarUpdated = false;
-    if (avatarUrl && isBotOwner(req)) {
-      await client.user.setAvatar(avatarUrl).catch(() => null);
-      avatarUpdated = true;
+    if (avatarUrl) {
+      try {
+        const imgRes = await fetch(avatarUrl);
+        if (imgRes.ok) {
+          const contentType = imgRes.headers.get('content-type') || 'image/png';
+          const buf = Buffer.from(await imgRes.arrayBuffer());
+          const dataUri = `data:${contentType};base64,${buf.toString('base64')}`;
+          await client.rest.patch(`/guilds/${req.guild.id}/members/@me`, {
+            body: { avatar: dataUri }
+          });
+          avatarUpdated = true;
+        }
+      } catch (avErr) {
+        console.warn('Per-guild avatar update failed:', avErr.message);
+      }
     }
 
     res.json({
@@ -1802,7 +2030,7 @@ app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, a
       botBio: bio,
       nicknameUpdated,
       avatarUpdated,
-      note: 'Per-server bio & nickname saved. Global avatar (owner only) and rotating status are applied globally; Discord API does not support per-server bot avatars or global About Me bio.'
+      note: 'Per-server bio, nickname, and guild-specific avatar updated!'
     });
   } catch (error) {
     console.error('Bot profile update failed:', error);

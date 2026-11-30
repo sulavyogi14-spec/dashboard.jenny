@@ -1274,6 +1274,7 @@
           </button>
           <button type="button" class="nav-channel" data-section="logs">
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>logging</span></span>
+            <label class="switch compact" onclick="event.stopPropagation()"><input id="navLoggingToggle" type="checkbox"><span class="slider"></span></label>
           </button>
           <button type="button" class="nav-channel" data-section="editBot">
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>Edit-Bot</span></span>
@@ -1912,6 +1913,32 @@
                 <div id="triggersList" style="margin-top:10px;"></div>
               </div>
 
+              <div class="sub-box" style="margin-top:14px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
+                  <strong>📨 Invite Tracker (Join &amp; Leave)</strong>
+                  <label class="switch"><input id="inviteTrackerEnabled" type="checkbox"><span class="slider"></span></label>
+                </div>
+                <div class="field" style="margin-top:0;">
+                  <label for="inviteTrackerChannel">Log Channel</label>
+                  <select id="inviteTrackerChannel"><option value="">Select channel…</option></select>
+                </div>
+                <div class="two-col" style="margin-top:10px;">
+                  <div class="field" style="margin-top:0;">
+                    <label for="inviteTrackerJoinMsg">Join Message (<code>{user}</code>, <code>{inviter}</code>, <code>{invites}</code>, <code>{server}</code>)</label>
+                    <textarea id="inviteTrackerJoinMsg" maxlength="1000" placeholder="{user} joined! Invited by {inviter} ({invites} invites)."></textarea>
+                  </div>
+                  <div class="field" style="margin-top:0;">
+                    <label for="inviteTrackerLeaveMsg">Leave Message (<code>{user}</code>, <code>{inviter}</code>, <code>{invites}</code>, <code>{server}</code>)</label>
+                    <textarea id="inviteTrackerLeaveMsg" maxlength="1000" placeholder="{user} left. Invited by {inviter} ({invites} invites)."></textarea>
+                  </div>
+                </div>
+                <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#0a0a0c;border:1px solid rgba(255,255,255,0.08);font-size:13px;color:#d4d4d8;">
+                  <div style="font-size:11px;color:#aaa4b2;font-weight:700;margin-bottom:4px;">LIVE INVITE PREVIEW</div>
+                  <div id="inviteTrackerPreviewJoin"></div>
+                  <div id="inviteTrackerPreviewLeave" style="margin-top:4px;color:#aaa4b2;"></div>
+                </div>
+              </div>
+
               <div class="actions">
                 <button type="submit" class="save-btn">Save Messages Settings</button>
                 <div class="notice save-notice" role="status"></div>
@@ -2441,6 +2468,11 @@
         ['roleDelete', 'Role Deleted'],
         ['roleUpdate', 'Role Updated'],
         ['memberRoleUpdate', 'Member Role Changed']
+      ]},
+      { key: 'voice', title: 'Voice', events: [
+        ['voiceJoin', 'Voice Joined'],
+        ['voiceLeave', 'Voice Left'],
+        ['voiceMove', 'Voice Moved']
       ]}
     ];
 
@@ -3371,6 +3403,9 @@
       });
       populateGroupedChannelSelect(document.getElementById('triggerReplyChannelSelect'), serverChannels, {
         emptyLabel: 'Same channel as trigger'
+      });
+      populateGroupedChannelSelect(document.getElementById('inviteTrackerChannel'), serverChannels, {
+        emptyLabel: 'Select channel…'
       });
       for (const id of ['aiAutoChannels', 'aiExcludedChannels']) {
         const sel = document.getElementById(id);
@@ -4506,11 +4541,38 @@
         })
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 403 && data.locked) {
+        const modal = document.createElement('div');
+        modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
+        modal.innerHTML = `
+          <div style="background:#151319;border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:24px;max-width:420px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,0.6);text-align:center;">
+            <div style="font-size:28px;margin-bottom:8px;">🔒</div>
+            <h3 style="margin:0 0 8px;font-size:18px;color:#fff;">Feature Locked</h3>
+            <p style="margin:0 0 18px;color:#aaa4b2;font-size:14px;line-height:1.5;">Please contact support to be able to use this feature</p>
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+              <a href="${data.supportUrl || 'https://discord.com'}" target="_blank" rel="noopener" class="pill-btn blue" style="text-decoration:none;">Join Support Server</a>
+              <button type="button" class="pill-btn dark" id="closeLockedModalBtn">Close</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+        modal.querySelector('#closeLockedModalBtn').onclick = () => modal.remove();
+        modal.onclick = e => { if (e.target === modal) modal.remove(); };
+        return;
+      }
       if (!res.ok) return showNotice(notice, data.error || 'Update failed.', 'error');
       markEditBotDirty(false);
       showNotice(notice, data.note || 'Bot profile updated!', 'success');
     });
 
+    document.getElementById('navLoggingToggle').addEventListener('change', e => {
+      document.getElementById('loggingEnabled').checked = e.target.checked;
+      setDirty(true);
+    });
+    document.getElementById('loggingEnabled').addEventListener('change', e => {
+      document.getElementById('navLoggingToggle').checked = e.target.checked;
+      setDirty(true);
+    });
     document.getElementById('navWelcomeToggle').addEventListener('change', e => {
       document.getElementById('welcomeEnabled').checked = e.target.checked;
       updateHomeStats();
@@ -4601,7 +4663,20 @@
           document.getElementById('triggerReplyInput').value = t.response || '';
           document.getElementById('triggerImageUrl').value = t.imageUrl || '';
           document.getElementById('addTriggerBtn').textContent = 'Update Trigger';
-          renderTriggerPreview();
+          function renderInviteTrackerPreview() {
+      const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
+      const leaveTpl = document.getElementById('inviteTrackerLeaveMsg').value || '{user} left. Invited by {inviter} ({invites} invites).';
+      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, currentGuildName || 'Your Server');
+      document.getElementById('inviteTrackerPreviewJoin').textContent = `Join: ${fmt(joinTpl)}`;
+      document.getElementById('inviteTrackerPreviewLeave').textContent = `Leave: ${fmt(leaveTpl)}`;
+    }
+    for (const id of ['inviteTrackerEnabled', 'inviteTrackerChannel', 'inviteTrackerJoinMsg', 'inviteTrackerLeaveMsg']) {
+      document.getElementById(id).addEventListener('input', () => { setDirty(true); renderInviteTrackerPreview(); });
+      document.getElementById(id).addEventListener('change', () => { setDirty(true); renderInviteTrackerPreview(); });
+    }
+    renderInviteTrackerPreview();
+
+    renderTriggerPreview();
         };
         const rm = document.createElement('button');
         rm.type = 'button'; rm.className = 'pill-btn danger'; rm.textContent = 'Remove';
@@ -4687,7 +4762,20 @@
       const d = await res.json();
       document.getElementById('triggerImageUrl').value = d.mediaUrl;
       setDirty(true);
-      renderTriggerPreview();
+      function renderInviteTrackerPreview() {
+      const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
+      const leaveTpl = document.getElementById('inviteTrackerLeaveMsg').value || '{user} left. Invited by {inviter} ({invites} invites).';
+      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, currentGuildName || 'Your Server');
+      document.getElementById('inviteTrackerPreviewJoin').textContent = `Join: ${fmt(joinTpl)}`;
+      document.getElementById('inviteTrackerPreviewLeave').textContent = `Leave: ${fmt(leaveTpl)}`;
+    }
+    for (const id of ['inviteTrackerEnabled', 'inviteTrackerChannel', 'inviteTrackerJoinMsg', 'inviteTrackerLeaveMsg']) {
+      document.getElementById(id).addEventListener('input', () => { setDirty(true); renderInviteTrackerPreview(); });
+      document.getElementById(id).addEventListener('change', () => { setDirty(true); renderInviteTrackerPreview(); });
+    }
+    renderInviteTrackerPreview();
+
+    renderTriggerPreview();
     });
 
     document.getElementById('addTriggerBtn').addEventListener('click', () => {
@@ -4715,7 +4803,20 @@
       document.getElementById('triggerReplyChannelSelect').value = '';
       setDirty(true);
       renderMessagesUI();
-      renderTriggerPreview();
+      function renderInviteTrackerPreview() {
+      const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
+      const leaveTpl = document.getElementById('inviteTrackerLeaveMsg').value || '{user} left. Invited by {inviter} ({invites} invites).';
+      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, currentGuildName || 'Your Server');
+      document.getElementById('inviteTrackerPreviewJoin').textContent = `Join: ${fmt(joinTpl)}`;
+      document.getElementById('inviteTrackerPreviewLeave').textContent = `Leave: ${fmt(leaveTpl)}`;
+    }
+    for (const id of ['inviteTrackerEnabled', 'inviteTrackerChannel', 'inviteTrackerJoinMsg', 'inviteTrackerLeaveMsg']) {
+      document.getElementById(id).addEventListener('input', () => { setDirty(true); renderInviteTrackerPreview(); });
+      document.getElementById(id).addEventListener('change', () => { setDirty(true); renderInviteTrackerPreview(); });
+    }
+    renderInviteTrackerPreview();
+
+    renderTriggerPreview();
     });
 
     document.getElementById('resetUnsavedBtn').addEventListener('click', () => {
@@ -4728,9 +4829,22 @@
       loadSettings().then(() => renderTriggerPreview());
     });
 
-    for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle']) {
+    for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle', 'navLoggingToggle']) {
       document.getElementById(navToggleId).addEventListener('change', () => setDirty(true));
     }
+
+    function renderInviteTrackerPreview() {
+      const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
+      const leaveTpl = document.getElementById('inviteTrackerLeaveMsg').value || '{user} left. Invited by {inviter} ({invites} invites).';
+      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, currentGuildName || 'Your Server');
+      document.getElementById('inviteTrackerPreviewJoin').textContent = `Join: ${fmt(joinTpl)}`;
+      document.getElementById('inviteTrackerPreviewLeave').textContent = `Leave: ${fmt(leaveTpl)}`;
+    }
+    for (const id of ['inviteTrackerEnabled', 'inviteTrackerChannel', 'inviteTrackerJoinMsg', 'inviteTrackerLeaveMsg']) {
+      document.getElementById(id).addEventListener('input', () => { setDirty(true); renderInviteTrackerPreview(); });
+      document.getElementById(id).addEventListener('change', () => { setDirty(true); renderInviteTrackerPreview(); });
+    }
+    renderInviteTrackerPreview();
 
     renderTriggerPreview();
 
