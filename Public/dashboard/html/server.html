@@ -4678,7 +4678,8 @@
           function renderInviteTrackerPreview() {
       const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
       const leaveTpl = document.getElementById('inviteTrackerLeaveMsg').value || '{user} left. Invited by {inviter} ({invites} invites).';
-      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, currentGuildName || 'Your Server');
+      const gName = document.getElementById('guildName')?.textContent || 'Your Server';
+      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, gName);
       document.getElementById('inviteTrackerPreviewJoin').textContent = `Join: ${fmt(joinTpl)}`;
       document.getElementById('inviteTrackerPreviewLeave').textContent = `Leave: ${fmt(leaveTpl)}`;
     }
@@ -4777,7 +4778,8 @@
       function renderInviteTrackerPreview() {
       const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
       const leaveTpl = document.getElementById('inviteTrackerLeaveMsg').value || '{user} left. Invited by {inviter} ({invites} invites).';
-      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, currentGuildName || 'Your Server');
+      const gName = document.getElementById('guildName')?.textContent || 'Your Server';
+      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, gName);
       document.getElementById('inviteTrackerPreviewJoin').textContent = `Join: ${fmt(joinTpl)}`;
       document.getElementById('inviteTrackerPreviewLeave').textContent = `Leave: ${fmt(leaveTpl)}`;
     }
@@ -4818,7 +4820,8 @@
       function renderInviteTrackerPreview() {
       const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
       const leaveTpl = document.getElementById('inviteTrackerLeaveMsg').value || '{user} left. Invited by {inviter} ({invites} invites).';
-      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, currentGuildName || 'Your Server');
+      const gName = document.getElementById('guildName')?.textContent || 'Your Server';
+      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, gName);
       document.getElementById('inviteTrackerPreviewJoin').textContent = `Join: ${fmt(joinTpl)}`;
       document.getElementById('inviteTrackerPreviewLeave').textContent = `Leave: ${fmt(leaveTpl)}`;
     }
@@ -4848,7 +4851,8 @@
     function renderInviteTrackerPreview() {
       const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
       const leaveTpl = document.getElementById('inviteTrackerLeaveMsg').value || '{user} left. Invited by {inviter} ({invites} invites).';
-      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, currentGuildName || 'Your Server');
+      const gName = document.getElementById('guildName')?.textContent || 'Your Server';
+      const fmt = s => s.replace(/\{user\}/gi, '@NewMember').replace(/\{inviter\}/gi, '@Inviter').replace(/\{invites\}/gi, '5').replace(/\{server\}/gi, gName);
       document.getElementById('inviteTrackerPreviewJoin').textContent = `Join: ${fmt(joinTpl)}`;
       document.getElementById('inviteTrackerPreviewLeave').textContent = `Leave: ${fmt(leaveTpl)}`;
     }
