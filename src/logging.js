@@ -13,7 +13,10 @@ const LOG_EVENT_DEFS = {
   modKick: { category: 'moderation', label: 'Member Kicked', defaultTemplate: '{userTag} was kicked by {moderator}. Reason: {reason}' },
   modBan: { category: 'moderation', label: 'Member Banned', defaultTemplate: '{userTag} was banned by {moderator}. Reason: {reason}' },
   modUnban: { category: 'moderation', label: 'Member Unbanned', defaultTemplate: '{userTag} was unbanned by {moderator}.' },
-  modTimeout: { category: 'moderation', label: 'Member Timeout', defaultTemplate: '{userTag} timeout {action} by {moderator}. Reason: {reason}' },
+  modTimeout: { category: 'moderation', label: 'Member Timeout', defaultTemplate: '{userTag} was timed out by {moderator}. Reason: {reason}' },
+  modUntimeout: { category: 'moderation', label: 'Member Untimeout', defaultTemplate: '{userTag} timeout was removed by {moderator}.' },
+  modMute: { category: 'moderation', label: 'Member Muted', defaultTemplate: '{userTag} was server muted.' },
+  modUnmute: { category: 'moderation', label: 'Member Unmuted', defaultTemplate: '{userTag} was server unmuted.' },
   roleCreate: { category: 'roles', label: 'Role Created', defaultTemplate: 'Role {role} was created by {moderator}.' },
   roleDelete: { category: 'roles', label: 'Role Deleted', defaultTemplate: 'Role {role} was deleted by {moderator}.' },
   roleUpdate: { category: 'roles', label: 'Role Updated', defaultTemplate: 'Role {role} was updated by {moderator}.' },
@@ -365,6 +368,20 @@ function registerLoggingHandlers(client, fetchSettings) {
     const member = newState.member || oldState.member;
     if (member?.user?.bot) return;
     const userTag = member?.user?.tag || newState.id;
+
+    if (!oldState.serverMute && newState.serverMute) {
+      await emitLog(guild, 'modMute', {
+        title: 'Member Muted',
+        color: '#f5c542',
+        vars: { userTag, server: guild.name }
+      });
+    } else if (oldState.serverMute && !newState.serverMute) {
+      await emitLog(guild, 'modUnmute', {
+        title: 'Member Unmuted',
+        color: '#91dbac',
+        vars: { userTag, server: guild.name }
+      });
+    }
 
     if (!oldState.channelId && newState.channelId) {
       await emitLog(guild, 'voiceJoin', {

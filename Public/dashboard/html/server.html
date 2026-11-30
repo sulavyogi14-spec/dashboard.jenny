@@ -1178,6 +1178,34 @@
       max-width: 520px;
       width: 100%;
     }
+
+    /* Request-synced left-to-right color fill for Save & Reset buttons */
+    .save-btn, #resetUnsavedBtn {
+      position: relative;
+      overflow: hidden;
+      z-index: 1;
+      --fill-pct: 0%;
+      --fill-opacity: 0;
+    }
+
+    .save-btn::before, #resetUnsavedBtn::before {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: var(--fill-pct);
+      opacity: var(--fill-opacity);
+      z-index: -1;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    .save-btn::before {
+      background: linear-gradient(90deg, #10b981, #22c55e);
+    }
+
+    #resetUnsavedBtn::before {
+      background: linear-gradient(90deg, #64748b, #94a3b8);
+    }
   </style>
 </head>
 
@@ -1278,6 +1306,7 @@
           </button>
           <button type="button" class="nav-channel" data-section="logs">
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>logging</span></span>
+            <label class="switch compact" onclick="event.stopPropagation()"><input id="navLoggingToggle" type="checkbox"><span class="slider"></span></label>
           </button>
           <button type="button" class="nav-channel" data-section="editBot">
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>Edit-Bot</span></span>
@@ -2464,7 +2493,10 @@
         ['modKick', 'Member Kicked'],
         ['modBan', 'Member Banned'],
         ['modUnban', 'Member Unbanned'],
-        ['modTimeout', 'Member Timeout']
+        ['modTimeout', 'Member Timeout'],
+        ['modUntimeout', 'Member Untimeout'],
+        ['modMute', 'Member Muted'],
+        ['modUnmute', 'Member Unmuted']
       ]},
       { key: 'roles', title: 'Roles', events: [
         ['roleCreate', 'Role Created'],
@@ -4580,7 +4612,14 @@
       showNotice(notice, data.note || 'Bot profile updated!', 'success');
     });
 
-    document.getElementById('loggingEnabled').addEventListener('change', () => setDirty(true));
+    document.getElementById('navLoggingToggle').addEventListener('change', e => {
+      document.getElementById('loggingEnabled').checked = e.target.checked;
+      setDirty(true);
+    });
+    document.getElementById('loggingEnabled').addEventListener('change', e => {
+      document.getElementById('navLoggingToggle').checked = e.target.checked;
+      setDirty(true);
+    });
     document.getElementById('navWelcomeToggle').addEventListener('change', e => {
       document.getElementById('welcomeEnabled').checked = e.target.checked;
       updateHomeStats();
@@ -4830,6 +4869,52 @@
     renderTriggerPreview();
     });
 
+    async function runWithButtonFill(btn, asyncFn, { doneText = 'Saved', failText = 'Failed' } = {}) {
+      if (!btn) return asyncFn();
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.style.setProperty('--fill-opacity', '1');
+      let pct = 0;
+      let stopped = false;
+      const start = performance.now();
+
+      function tick(now) {
+        if (stopped) return;
+        const elapsed = (now - start) / 1000;
+        // Smoothly approach 88% without ever finishing early, even on 10-20s requests
+        pct = 88 * (1 - Math.exp(-elapsed / 3.5));
+        btn.style.setProperty('--fill-pct', `${pct.toFixed(2)}%`);
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+
+      try {
+        const res = await asyncFn();
+        stopped = true;
+        btn.style.setProperty('--fill-pct', '100%');
+        btn.textContent = doneText;
+        setTimeout(() => {
+          btn.style.setProperty('--fill-opacity', '0');
+          setTimeout(() => {
+            btn.style.setProperty('--fill-pct', '0%');
+            btn.textContent = origText;
+            btn.disabled = false;
+          }, 260);
+        }, 1200);
+        return res;
+      } catch (err) {
+        stopped = true;
+        btn.style.setProperty('--fill-opacity', '0');
+        btn.style.setProperty('--fill-pct', '0%');
+        btn.textContent = failText;
+        setTimeout(() => {
+          btn.textContent = origText;
+          btn.disabled = false;
+        }, 1400);
+        throw err;
+      }
+    }
+
     document.getElementById('resetUnsavedBtn').addEventListener('click', () => {
       if (!lastSavedSnapshot) return;
       editingTriggerIdx = -1;
@@ -4837,10 +4922,11 @@
       document.getElementById('triggerWordInput').value = '';
       document.getElementById('triggerReplyInput').value = '';
       document.getElementById('triggerImageUrl').value = '';
-      loadSettings().then(() => renderTriggerPreview());
+      const btn = document.getElementById('resetUnsavedBtn');
+      runWithButtonFill(btn, () => loadSettings().then(() => renderTriggerPreview()), { doneText: 'Reset', failText: 'Failed' }).catch(() => {});
     });
 
-    for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle']) {
+    for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle', 'navLoggingToggle']) {
       document.getElementById(navToggleId).addEventListener('change', () => setDirty(true));
     }
 
