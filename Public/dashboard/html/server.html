@@ -1174,6 +1174,10 @@
       flex-shrink: 0;
       white-space: nowrap;
     }
+    .discord-embed {
+      max-width: 520px;
+      width: 100%;
+    }
   </style>
 </head>
 
@@ -1274,7 +1278,6 @@
           </button>
           <button type="button" class="nav-channel" data-section="logs">
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>logging</span></span>
-            <label class="switch compact" onclick="event.stopPropagation()"><input id="navLoggingToggle" type="checkbox"><span class="slider"></span></label>
           </button>
           <button type="button" class="nav-channel" data-section="editBot">
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>Edit-Bot</span></span>
@@ -2052,7 +2055,7 @@
             <section class="section-view panel" id="section-editBot" hidden>
               <h2>Edit-Bot</h2>
               <p class="panel-description">
-                Customize Jenny's per-server nickname &amp; <code>/about-bot</code> bio, global avatar (owner only), and rotating 60-second status.
+                Customize Jenny's per-server nickname, per-server avatar, <code>/about-bot</code> bio, and rotating 60-second status.
               </p>
 
               <div class="sub-box">
@@ -2064,7 +2067,7 @@
                     <input id="botProfileNickname" type="text" maxlength="32" placeholder="Jenny">
                   </div>
                   <div class="field" style="margin-top:0;">
-                    <label for="botProfileAvatarUrl">Global Bot Avatar URL (or upload below)</label>
+                    <label for="botProfileAvatarUrl">Per-Server Bot Avatar URL (or upload below)</label>
                     <input id="botProfileAvatarUrl" type="url" placeholder="https://...">
                   </div>
                 </div>
@@ -4577,14 +4580,7 @@
       showNotice(notice, data.note || 'Bot profile updated!', 'success');
     });
 
-    document.getElementById('navLoggingToggle').addEventListener('change', e => {
-      document.getElementById('loggingEnabled').checked = e.target.checked;
-      setDirty(true);
-    });
-    document.getElementById('loggingEnabled').addEventListener('change', e => {
-      document.getElementById('navLoggingToggle').checked = e.target.checked;
-      setDirty(true);
-    });
+    document.getElementById('loggingEnabled').addEventListener('change', () => setDirty(true));
     document.getElementById('navWelcomeToggle').addEventListener('change', e => {
       document.getElementById('welcomeEnabled').checked = e.target.checked;
       updateHomeStats();
@@ -4844,7 +4840,7 @@
       loadSettings().then(() => renderTriggerPreview());
     });
 
-    for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle', 'navLoggingToggle']) {
+    for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle']) {
       document.getElementById(navToggleId).addEventListener('change', () => setDirty(true));
     }
 

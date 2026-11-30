@@ -1971,7 +1971,6 @@ function readOwnerAccess() {
 }
 
 function hasEditBotAccess(req) {
-  if (isBotOwner(req)) return true;
   const uid = String(req.session?.user?.id || '');
   if (!uid) return false;
   const access = readOwnerAccess();
