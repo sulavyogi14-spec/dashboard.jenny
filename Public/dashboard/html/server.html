@@ -4221,6 +4221,8 @@
         console.error('Could not load guild settings:', error);
         showFatalError(error.message || 'Could not load server settings.');
         return false;
+      } finally {
+        loading.hidden = true;
       }
     }
 
