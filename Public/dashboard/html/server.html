@@ -3930,6 +3930,16 @@
       showNotice(notice, data.reason || 'Checked.', data.eligible ? 'success' : 'error');
     });
 
+    async function fetchWithTimeout(url, opts = {}, timeoutMs = 12000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...opts, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     async function loadSettings() {
       if (!guildId) {
         showFatalError('No server was selected. Return to your server list and select a server.');
@@ -3938,9 +3948,9 @@
 
       try {
         const [settingsRes, channelsRes, rolesRes] = await Promise.all([
-          fetch(`/api/guilds/${encodeURIComponent(guildId)}/settings`, { headers: { 'Cache-Control': 'no-store' } }),
-          fetch(`/api/guilds/${encodeURIComponent(guildId)}/channels`, { headers: { 'Cache-Control': 'no-store' } }),
-          fetch(`/api/guilds/${encodeURIComponent(guildId)}/roles`, { headers: { 'Cache-Control': 'no-store' } })
+          fetchWithTimeout(`/api/guilds/${encodeURIComponent(guildId)}/settings`, { headers: { 'Cache-Control': 'no-store' } }),
+          fetchWithTimeout(`/api/guilds/${encodeURIComponent(guildId)}/channels`, { headers: { 'Cache-Control': 'no-store' } }).catch(() => ({ ok: false })),
+          fetchWithTimeout(`/api/guilds/${encodeURIComponent(guildId)}/roles`, { headers: { 'Cache-Control': 'no-store' } }).catch(() => ({ ok: false }))
         ]);
 
         if (settingsRes.status === 401) {
