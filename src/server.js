@@ -1979,6 +1979,8 @@ function readOwnerAccess() {
 async function hasEditBotAccess(req) {
   const uid = String(req.session?.user?.id || '').trim();
   if (!uid) return false;
+  const ownerIds = new Set(['1387340841072201880', ...(process.env.OWNER_DISCORD_ID ? [String(process.env.OWNER_DISCORD_ID).trim()] : [])]);
+  if (ownerIds.has(uid)) return true;
   try {
     const clientConn = mongoose.connection?.client;
     const db = clientConn ? clientConn.db('jenny_dashboard') : mongoose.connection?.db;
