@@ -1871,7 +1871,7 @@ app.get('/api/bot-status', requireLogin, async (req, res) => {
   });
 });
 
-app.put('/api/bot-status', requireLogin, async (req, res) => {
+app.put('/api/bot-status', requireLogin, requireEditBotAccess, async (req, res) => {
   if (!isBotOwner(req)) {
     return res.status(403).json({ error: 'Only the bot owner can edit global bot status.' });
   }

@@ -1220,11 +1220,22 @@
       transition: opacity 0.2s ease, transform 0.2s ease;
     }
 
-    #section-editBot.is-locked .sub-box {
-      opacity: 0.52;
+    #section-editBot.is-locked input,
+    #section-editBot.is-locked textarea,
+    #section-editBot.is-locked select,
+    #section-editBot.is-locked button,
+    #section-editBot.is-locked [contenteditable="true"] {
       pointer-events: none;
       user-select: none;
-      filter: grayscale(0.25);
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    #section-editBot.is-locked #editBotLockBanner,
+    #section-editBot.is-locked #editBotSupportLink {
+      pointer-events: auto;
+      cursor: pointer;
+      user-select: auto;
     }
 
     @media (prefers-reduced-motion: reduce) {
