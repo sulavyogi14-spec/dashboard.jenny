@@ -2600,8 +2600,14 @@
       document.getElementById('unsavedBar').hidden = !dirty;
     }
 
-    form.addEventListener('input', () => setDirty(true));
-    form.addEventListener('change', () => setDirty(true));
+    form.addEventListener('input', e => {
+      if (e.target?.closest?.('#section-editBot.is-locked')) return;
+      setDirty(true);
+    });
+    form.addEventListener('change', e => {
+      if (e.target?.closest?.('#section-editBot.is-locked')) return;
+      setDirty(true);
+    });
 
     function switchSection(sectionId) {
       const target = validSections.has(sectionId) ? sectionId : 'home';
@@ -4040,19 +4046,28 @@
         const settings = data.settings || {};
         const guildName = data.guild?.name || 'Server dashboard';
 
-        const canEditBot = data.canEditBot === true;
-        const editBotSec = document.getElementById('section-editBot');
-        const editBotNavLock = document.getElementById('editBotNavLock');
-        const editBotLockBanner = document.getElementById('editBotLockBanner');
-        const editBotSupportLink = document.getElementById('editBotSupportLink');
-        if (editBotSec) editBotSec.classList.toggle('is-locked', !canEditBot);
-        if (editBotNavLock) editBotNavLock.hidden = canEditBot;
-        if (editBotLockBanner) editBotLockBanner.hidden = canEditBot;
-        if (editBotSupportLink && data.supportInviteUrl) editBotSupportLink.href = data.supportInviteUrl;
-        document.querySelectorAll('#section-editBot input, #section-editBot select, #section-editBot textarea, #section-editBot button').forEach(el => {
-          el.disabled = !canEditBot;
-          el.setAttribute('aria-disabled', String(!canEditBot));
-        });
+        function applyEditBotLockState(canEditBot, supportUrl) {
+          const editBotSec = document.getElementById('section-editBot');
+          const editBotNavLock = document.getElementById('editBotNavLock');
+          const editBotLockBanner = document.getElementById('editBotLockBanner');
+          const editBotSupportLink = document.getElementById('editBotSupportLink');
+          if (editBotSec) editBotSec.classList.toggle('is-locked', !canEditBot);
+          if (editBotNavLock) editBotNavLock.hidden = canEditBot;
+          if (editBotLockBanner) {
+            editBotLockBanner.hidden = canEditBot;
+            editBotLockBanner.style.pointerEvents = 'auto';
+          }
+          if (editBotSupportLink && supportUrl) {
+            editBotSupportLink.href = supportUrl;
+            editBotSupportLink.style.pointerEvents = 'auto';
+          }
+          document.querySelectorAll('#section-editBot input, #section-editBot select, #section-editBot textarea, #section-editBot button').forEach(el => {
+            el.disabled = !canEditBot;
+            if (!canEditBot) el.setAttribute('aria-disabled', 'true');
+            else el.removeAttribute('aria-disabled');
+          });
+        }
+        applyEditBotLockState(data.canEditBot === true, data.supportInviteUrl);
 
         // Topbar signed-in user pill
         const userPill = document.getElementById('topbarUserPill');
@@ -4972,8 +4987,14 @@
       document.getElementById(navToggleId)?.addEventListener('change', () => setDirty(true));
     }
 
-    form.addEventListener('input', () => setDirty(true));
-    form.addEventListener('change', () => setDirty(true));
+    form.addEventListener('input', e => {
+      if (e.target?.closest?.('#section-editBot.is-locked')) return;
+      setDirty(true);
+    });
+    form.addEventListener('change', e => {
+      if (e.target?.closest?.('#section-editBot.is-locked')) return;
+      setDirty(true);
+    });
 
     function renderInviteTrackerPreview() {
       const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
