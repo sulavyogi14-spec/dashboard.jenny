@@ -2603,18 +2603,6 @@
     form.addEventListener('input', () => setDirty(true));
     form.addEventListener('change', () => setDirty(true));
 
-    const editBotSecEl = document.getElementById('section-editBot');
-    if (editBotSecEl) {
-      for (const evt of ['input', 'change', 'drop', 'submit']) {
-        editBotSecEl.addEventListener(evt, e => {
-          if (editBotSecEl.classList.contains('is-locked')) {
-            e.preventDefault();
-            e.stopPropagation();
-          }
-        }, true);
-      }
-    }
-
     function switchSection(sectionId) {
       const target = validSections.has(sectionId) ? sectionId : 'home';
       const currentVisible = [...document.querySelectorAll('.section-view')].find(el => !el.hidden)?.id?.replace('section-', '');
@@ -4986,18 +4974,6 @@
 
     form.addEventListener('input', () => setDirty(true));
     form.addEventListener('change', () => setDirty(true));
-
-    const editBotSecEl = document.getElementById('section-editBot');
-    if (editBotSecEl) {
-      for (const evt of ['input', 'change', 'drop', 'submit']) {
-        editBotSecEl.addEventListener(evt, e => {
-          if (editBotSecEl.classList.contains('is-locked')) {
-            e.preventDefault();
-            e.stopPropagation();
-          }
-        }, true);
-      }
-    }
 
     function renderInviteTrackerPreview() {
       const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
