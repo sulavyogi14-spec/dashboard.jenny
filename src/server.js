@@ -1977,22 +1977,31 @@ function readOwnerAccess() {
 }
 
 async function hasEditBotAccess(req) {
-  const uid = String(req.session?.user?.id || '');
+  const uid = String(req.session?.user?.id || '').trim();
   if (!uid) return false;
   try {
-    const db = mongoose.connection?.db;
+    const clientConn = mongoose.connection?.client;
+    const db = clientConn ? clientConn.db('jenny_dashboard') : mongoose.connection?.db;
     if (db) {
       for (const colName of ['user_feature_access', 'featureaccesses']) {
-        const doc = await db.collection(colName).findOne({ $or: [{ userId: uid }, { discordId: uid }] }).catch(() => null);
+        const doc = await db.collection(colName).findOne({
+          $or: [{ userId: uid }, { discordId: uid }, { id: uid }, { user_id: uid }]
+        }).catch(() => null);
         if (doc) {
+          console.log('[EditBot Check]', { colName, userId: uid, foundDoc: doc });
           if (doc.edit_bot === true || doc.editBot === true) return true;
           if (Array.isArray(doc.features) && doc.features.includes('edit_bot')) return true;
+          if (doc.features && typeof doc.features === 'object' && doc.features.edit_bot === true) return true;
+          if (doc.feature === 'edit_bot' && doc.enabled !== false) return true;
         }
       }
+      console.log('[EditBot Check]', { userId: uid, foundDoc: null });
     }
-  } catch {}
+  } catch (err) {
+    console.warn('[EditBot Check Error]', err.message);
+  }
   const access = readOwnerAccess();
-  return access.editBotUsers.some(u => String(u.id || u) === uid);
+  return access.editBotUsers.some(u => String(u.id || u).trim() === uid);
 }
 
 async function getSupportInviteUrl() {
