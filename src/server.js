@@ -2137,10 +2137,17 @@ setInterval(async () => {
 async function start() {
   await mongoose.connect(process.env.MONGODB_URL);
   console.log('MongoDB connected.');
+
   await fs.mkdir(uploadFolder, { recursive: true });
-  await client.login(process.env.DISCORD_BOT_TOKEN);
+
+  // Open Render's required port before waiting for Discord's gateway.
   app.listen(port, '0.0.0.0', () => {
-    console.log(`Jenny API listening on http://localhost:${port}`);
+    console.log(`Jenny API listening on port ${port}`);
+  });
+
+  // Let the web server stay up and log any Discord login failure.
+  client.login(process.env.DISCORD_BOT_TOKEN).catch(error => {
+    console.error('Discord login failed:', error);
   });
 }
 
