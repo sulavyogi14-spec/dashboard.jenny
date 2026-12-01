@@ -1310,6 +1310,7 @@
           </button>
           <button type="button" class="nav-channel" data-section="editBot">
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>Edit-Bot</span></span>
+            <span id="editBotNavLock" hidden style="margin-left:auto;font-size:12px;">🔒</span>
           </button>
         </nav>
 
@@ -2086,6 +2087,13 @@
               <p class="panel-description">
                 Customize Jenny's per-server nickname, per-server avatar, <code>/about-bot</code> bio, and rotating 60-second status.
               </p>
+
+              <div id="editBotLockBanner" hidden style="margin-bottom:16px;padding:16px;border-radius:14px;background:rgba(220,38,38,0.1);border:1px solid rgba(248,113,113,0.35);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="font-size:14px;color:#fecaca;font-weight:600;">
+                  🔒 Edit-Bot is Locked — To get access to this feature, please contact our support team.
+                </div>
+                <a id="editBotSupportLink" href="https://discord.gg/yhntzU39P" target="_blank" rel="noopener" class="pill-btn blue" style="text-decoration:none;white-space:nowrap;">Contact Support Team</a>
+              </div>
 
               <div class="sub-box">
                 <strong style="display:block;margin-bottom:10px;">Profile, Avatar &amp; Bio</strong>
@@ -4011,6 +4019,17 @@
 
         const settings = data.settings || {};
         const guildName = data.guild?.name || 'Server dashboard';
+
+        const canEditBot = data.canEditBot === true;
+        const editBotNavLock = document.getElementById('editBotNavLock');
+        const editBotLockBanner = document.getElementById('editBotLockBanner');
+        const editBotSupportLink = document.getElementById('editBotSupportLink');
+        if (editBotNavLock) editBotNavLock.hidden = canEditBot;
+        if (editBotLockBanner) editBotLockBanner.hidden = canEditBot;
+        if (editBotSupportLink && data.supportInviteUrl) editBotSupportLink.href = data.supportInviteUrl;
+        document.querySelectorAll('#section-editBot input, #section-editBot select, #section-editBot textarea, #section-editBot button').forEach(el => {
+          el.disabled = !canEditBot;
+        });
 
         // Topbar signed-in user pill
         const userPill = document.getElementById('topbarUserPill');

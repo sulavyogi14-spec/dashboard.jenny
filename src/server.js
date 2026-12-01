@@ -1345,9 +1345,15 @@ app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       ? await client.guilds.fetch({ guild: req.params.guildId, force: true }).catch(() => null)
       : null;
     const g = freshGuild || req.guild;
+    const [canEditBot, supportInviteUrl] = await Promise.all([
+      hasEditBotAccess(req),
+      getSupportInviteUrl()
+    ]);
     res.set('Cache-Control', 'no-store');
     res.json({
       user: req.session.user,
+      canEditBot,
+      supportInviteUrl,
       guild: {
         id: g.id,
         name: g.name,
@@ -1970,22 +1976,48 @@ function readOwnerAccess() {
   }
 }
 
-function hasEditBotAccess(req) {
+async function hasEditBotAccess(req) {
   const uid = String(req.session?.user?.id || '');
   if (!uid) return false;
+  try {
+    const db = mongoose.connection?.db;
+    if (db) {
+      for (const colName of ['user_feature_access', 'featureaccesses']) {
+        const doc = await db.collection(colName).findOne({ $or: [{ userId: uid }, { discordId: uid }] }).catch(() => null);
+        if (doc) {
+          if (doc.edit_bot === true || doc.editBot === true) return true;
+          if (Array.isArray(doc.features) && doc.features.includes('edit_bot')) return true;
+        }
+      }
+    }
+  } catch {}
   const access = readOwnerAccess();
   return access.editBotUsers.some(u => String(u.id || u) === uid);
 }
 
-app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, async (req, res) => {
+async function getSupportInviteUrl() {
   try {
-    if (!hasEditBotAccess(req)) {
-      return res.status(403).json({
-        error: 'Please contact support to be able to use this feature',
-        locked: true,
-        supportUrl: process.env.SUPPORT_SERVER_URL || 'https://discord.com'
-      });
+    const db = mongoose.connection?.db;
+    if (db) {
+      const cfg = await db.collection('globalconfigs').findOne({}).catch(() => null);
+      if (cfg?.supportInviteUrl) return String(cfg.supportInviteUrl);
     }
+  } catch {}
+  return process.env.SUPPORT_SERVER_URL || 'https://discord.gg/yhntzU39P';
+}
+
+async function requireEditBotAccess(req, res, next) {
+  if (await hasEditBotAccess(req)) return next();
+  const supportUrl = await getSupportInviteUrl();
+  return res.status(403).json({
+    error: 'Please contact the support team to get access to Edit-Bot.',
+    locked: true,
+    supportUrl
+  });
+}
+
+app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, requireEditBotAccess, async (req, res) => {
+  try {
 
     const bio = String(req.body?.botBio || '').slice(0, 500);
     const nickname = String(req.body?.nickname || '').trim().slice(0, 32);
