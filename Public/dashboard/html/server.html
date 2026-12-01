@@ -1206,6 +1206,19 @@
     #resetUnsavedBtn::before {
       background: linear-gradient(90deg, #64748b, #94a3b8);
     }
+
+    @keyframes panelFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-view:not([hidden]) {
+      animation: panelFadeIn 0.22s ease-out;
+    }
+
+    .unsaved-bar {
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
   </style>
 </head>
 
@@ -4946,8 +4959,11 @@
     });
 
     for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle', 'navLoggingToggle']) {
-      document.getElementById(navToggleId).addEventListener('change', () => setDirty(true));
+      document.getElementById(navToggleId)?.addEventListener('change', () => setDirty(true));
     }
+
+    form.addEventListener('input', () => setDirty(true));
+    form.addEventListener('change', () => setDirty(true));
 
     function renderInviteTrackerPreview() {
       const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
