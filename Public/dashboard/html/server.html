@@ -1225,17 +1225,18 @@
     #section-editBot.is-locked select,
     #section-editBot.is-locked button,
     #section-editBot.is-locked [contenteditable="true"] {
-      pointer-events: none;
-      user-select: none;
+      pointer-events: none !important;
+      user-select: none !important;
+      filter: grayscale(0.25);
       opacity: 0.55;
       cursor: not-allowed;
     }
 
     #section-editBot.is-locked #editBotLockBanner,
     #section-editBot.is-locked #editBotSupportLink {
-      pointer-events: auto;
-      cursor: pointer;
+      pointer-events: auto !important;
       user-select: auto;
+      cursor: pointer;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -2654,11 +2655,19 @@
     });
 
     form.addEventListener('input', e => {
-      if (e.target?.closest?.('#section-editBot.is-locked')) return;
+      if (!canEditBot && isEditBotLockedTarget(e.target)) {
+        applyEditBotLockState(false, editBotSupportUrl);
+        setDirty(false);
+        return;
+      }
       setDirty(true);
     });
     form.addEventListener('change', e => {
-      if (e.target?.closest?.('#section-editBot.is-locked')) return;
+      if (!canEditBot && isEditBotLockedTarget(e.target)) {
+        applyEditBotLockState(false, editBotSupportUrl);
+        setDirty(false);
+        return;
+      }
       setDirty(true);
     });
 
@@ -5036,6 +5045,61 @@
       runWithButtonFill(btn, () => loadSettings().then(() => renderTriggerPreview()), { doneText: 'Reset', failText: 'Failed' }).catch(() => {});
     });
 
+    let canEditBot = false;
+    let editBotSupportUrl = 'https://discord.gg/yhntzU39P';
+
+    function isEditBotLockedTarget(target) {
+      const section = document.getElementById('section-editBot');
+      return Boolean(
+        section?.classList.contains('is-locked') &&
+        target?.closest?.('#section-editBot')
+      );
+    }
+
+    function applyEditBotLockState(nextCanEditBot, supportUrl) {
+      canEditBot = nextCanEditBot === true;
+      if (supportUrl) editBotSupportUrl = supportUrl;
+      const editBotSec = document.getElementById('section-editBot');
+      const editBotNavLock = document.getElementById('editBotNavLock');
+      const editBotLockBanner = document.getElementById('editBotLockBanner');
+      const editBotSupportLink = document.getElementById('editBotSupportLink');
+      if (editBotSec) editBotSec.classList.toggle('is-locked', !canEditBot);
+      if (editBotNavLock) editBotNavLock.hidden = canEditBot;
+      if (editBotLockBanner) {
+        editBotLockBanner.hidden = canEditBot;
+        editBotLockBanner.style.pointerEvents = 'auto';
+      }
+      if (editBotSupportLink) {
+        editBotSupportLink.href = editBotSupportUrl;
+        editBotSupportLink.style.pointerEvents = 'auto';
+      }
+      editBotSec?.querySelectorAll('input, textarea, select, button, [contenteditable="true"]').forEach(control => {
+        if (control.id === 'editBotSupportLink') return;
+        control.disabled = !canEditBot;
+        if ('readOnly' in control && control.type !== 'file' && control.tagName !== 'SELECT' && control.tagName !== 'BUTTON') {
+          control.readOnly = !canEditBot;
+        }
+        if (!canEditBot) control.setAttribute('aria-disabled', 'true');
+        else control.removeAttribute('aria-disabled');
+      });
+      if (!canEditBot) setDirty(false);
+    }
+    applyEditBotLockState(false, editBotSupportUrl);
+
+    const editBotSectionGuard = document.getElementById('section-editBot');
+    if (editBotSectionGuard) {
+      for (const evt of ['paste', 'drop', 'submit']) {
+        editBotSectionGuard.addEventListener(evt, e => {
+          if (!canEditBot || isEditBotLockedTarget(e.target)) {
+            e.preventDefault();
+            e.stopPropagation();
+            applyEditBotLockState(false, editBotSupportUrl);
+            setDirty(false);
+          }
+        }, true);
+      }
+    }
+
     for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle', 'navLoggingToggle']) {
       document.getElementById(navToggleId)?.addEventListener('change', () => setDirty(true));
     }
@@ -5064,11 +5128,19 @@
     });
 
     form.addEventListener('input', e => {
-      if (e.target?.closest?.('#section-editBot.is-locked')) return;
+      if (!canEditBot && isEditBotLockedTarget(e.target)) {
+        applyEditBotLockState(false, editBotSupportUrl);
+        setDirty(false);
+        return;
+      }
       setDirty(true);
     });
     form.addEventListener('change', e => {
-      if (e.target?.closest?.('#section-editBot.is-locked')) return;
+      if (!canEditBot && isEditBotLockedTarget(e.target)) {
+        applyEditBotLockState(false, editBotSupportUrl);
+        setDirty(false);
+        return;
+      }
       setDirty(true);
     });
 
