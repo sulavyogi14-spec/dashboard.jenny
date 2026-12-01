@@ -1219,6 +1219,13 @@
     .unsaved-bar {
       transition: opacity 0.2s ease, transform 0.2s ease;
     }
+
+    #section-editBot.is-locked .sub-box {
+      opacity: 0.52;
+      pointer-events: none;
+      user-select: none;
+      filter: grayscale(0.25);
+    }
   </style>
 </head>
 
@@ -2595,6 +2602,18 @@
 
     form.addEventListener('input', () => setDirty(true));
     form.addEventListener('change', () => setDirty(true));
+
+    const editBotSecEl = document.getElementById('section-editBot');
+    if (editBotSecEl) {
+      for (const evt of ['input', 'change', 'drop', 'submit']) {
+        editBotSecEl.addEventListener(evt, e => {
+          if (editBotSecEl.classList.contains('is-locked')) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }, true);
+      }
+    }
 
     function switchSection(sectionId) {
       const target = validSections.has(sectionId) ? sectionId : 'home';
@@ -4034,14 +4053,17 @@
         const guildName = data.guild?.name || 'Server dashboard';
 
         const canEditBot = data.canEditBot === true;
+        const editBotSec = document.getElementById('section-editBot');
         const editBotNavLock = document.getElementById('editBotNavLock');
         const editBotLockBanner = document.getElementById('editBotLockBanner');
         const editBotSupportLink = document.getElementById('editBotSupportLink');
+        if (editBotSec) editBotSec.classList.toggle('is-locked', !canEditBot);
         if (editBotNavLock) editBotNavLock.hidden = canEditBot;
         if (editBotLockBanner) editBotLockBanner.hidden = canEditBot;
         if (editBotSupportLink && data.supportInviteUrl) editBotSupportLink.href = data.supportInviteUrl;
         document.querySelectorAll('#section-editBot input, #section-editBot select, #section-editBot textarea, #section-editBot button').forEach(el => {
           el.disabled = !canEditBot;
+          el.setAttribute('aria-disabled', String(!canEditBot));
         });
 
         // Topbar signed-in user pill
@@ -4964,6 +4986,18 @@
 
     form.addEventListener('input', () => setDirty(true));
     form.addEventListener('change', () => setDirty(true));
+
+    const editBotSecEl = document.getElementById('section-editBot');
+    if (editBotSecEl) {
+      for (const evt of ['input', 'change', 'drop', 'submit']) {
+        editBotSecEl.addEventListener(evt, e => {
+          if (editBotSecEl.classList.contains('is-locked')) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }, true);
+      }
+    }
 
     function renderInviteTrackerPreview() {
       const joinTpl = document.getElementById('inviteTrackerJoinMsg').value || '{user} joined! Invited by {inviter} ({invites} invites).';
