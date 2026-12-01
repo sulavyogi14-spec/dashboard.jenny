@@ -1226,6 +1226,13 @@
       user-select: none;
       filter: grayscale(0.25);
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      .save-btn::before, #resetUnsavedBtn::before, .section-view, .unsaved-bar {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
   </style>
 </head>
 

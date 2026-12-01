@@ -1991,6 +1991,7 @@ async function hasEditBotAccess(req) {
         }).catch(() => null);
         if (doc) {
           console.log('[EditBot Check]', { colName, userId: uid, foundDoc: doc });
+          if (doc.expiresAt && new Date(doc.expiresAt).getTime() <= Date.now()) return false;
           if (doc.edit_bot === true || doc.editBot === true) return true;
           if (Array.isArray(doc.features) && doc.features.includes('edit_bot')) return true;
           if (doc.features && typeof doc.features === 'object' && doc.features.edit_bot === true) return true;
@@ -2026,6 +2027,34 @@ async function requireEditBotAccess(req, res, next) {
     supportUrl
   });
 }
+
+app.post('/api/owner/edit-bot-access', requireLogin, async (req, res) => {
+  if (!isBotOwner(req)) return res.status(403).json({ error: 'Owner access required.' });
+  const userId = String(req.body?.userId || '').trim();
+  if (!/^\d{17,20}$/.test(userId)) return res.status(400).json({ error: 'Invalid Discord User ID.' });
+  const db = mongoose.connection?.client?.db('jenny_dashboard') || mongoose.connection?.db;
+  if (!db) return res.status(503).json({ error: 'Database unavailable.' });
+  const doc = {
+    userId,
+    edit_bot: true,
+    grantedAt: new Date().toISOString(),
+    grantedBy: String(req.session.user.id),
+    expiresAt: req.body?.expiresAt ? new Date(req.body.expiresAt).toISOString() : null,
+    reason: String(req.body?.reason || '').slice(0, 200)
+  };
+  await db.collection('user_feature_access').updateOne({ userId }, { $set: doc }, { upsert: true });
+  res.json({ success: true, grant: doc });
+});
+
+app.delete('/api/owner/edit-bot-access/:userId', requireLogin, async (req, res) => {
+  if (!isBotOwner(req)) return res.status(403).json({ error: 'Owner access required.' });
+  const userId = String(req.params.userId || '').trim();
+  if (!/^\d{17,20}$/.test(userId)) return res.status(400).json({ error: 'Invalid Discord User ID.' });
+  const db = mongoose.connection?.client?.db('jenny_dashboard') || mongoose.connection?.db;
+  if (!db) return res.status(503).json({ error: 'Database unavailable.' });
+  await db.collection('user_feature_access').updateOne({ userId }, { $set: { edit_bot: false } });
+  res.json({ success: true, userId });
+});
 
 app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, requireEditBotAccess, async (req, res) => {
   try {
