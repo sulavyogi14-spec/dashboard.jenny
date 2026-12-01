@@ -2041,11 +2041,14 @@ app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, r
     );
 
     let nicknameUpdated = false;
+    const warnings = [];
     if (nickname !== undefined) {
       const me = req.guild.members.me || await req.guild.members.fetchMe().catch(() => null);
       if (me?.permissions.has(PermissionsBitField.Flags.ChangeNickname)) {
-        await me.setNickname(nickname || null).catch(() => null);
+        await me.setNickname(nickname || null).catch(e => warnings.push(`Nickname update failed: ${e.message}`));
         nicknameUpdated = true;
+      } else if (nickname) {
+        warnings.push('Bot is missing "Change Nickname" permission in this server.');
       }
     }
 
@@ -2061,9 +2064,11 @@ app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, r
             body: { avatar: dataUri }
           });
           avatarUpdated = true;
+        } else {
+          warnings.push(`Could not fetch avatar image (HTTP ${imgRes.status}).`);
         }
       } catch (avErr) {
-        console.warn('Per-guild avatar update failed:', avErr.message);
+        warnings.push(`Per-guild avatar update failed (rate limit or permissions): ${avErr.message}`);
       }
     }
 
@@ -2072,7 +2077,10 @@ app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, r
       botBio: bio,
       nicknameUpdated,
       avatarUpdated,
-      note: 'Per-server bio, nickname, and guild-specific avatar updated!'
+      warnings,
+      note: warnings.length
+        ? `Saved with warnings: ${warnings.join(' ')}`
+        : 'Per-server bio, nickname, and guild-specific avatar updated!'
     });
   } catch (error) {
     console.error('Bot profile update failed:', error);

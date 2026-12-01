@@ -2115,6 +2115,18 @@
                 <a id="editBotSupportLink" href="https://discord.gg/yhntzU39P" target="_blank" rel="noopener" class="pill-btn blue" style="text-decoration:none;white-space:nowrap;">Contact Support Team</a>
               </div>
 
+              <div class="sub-box" id="editBotLivePreview" style="margin-bottom:14px;display:flex;align-items:center;gap:14px;">
+                <img id="ebPreviewAvatar" src="/dashboard/favicon.png" alt="Bot Avatar" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,0.12);">
+                <div style="min-width:0;flex:1;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong id="ebPreviewName" style="font-size:15px;color:#fff;">Jenny</strong>
+                    <span style="font-size:10px;background:#5865f2;color:#fff;padding:2px 6px;border-radius:4px;font-weight:700;">APP</span>
+                  </div>
+                  <div id="ebPreviewBio" style="font-size:12px;color:#aaa4b2;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Jenny — AI Companion, Welcomer, AutoRole &amp; Moderator.</div>
+                </div>
+                <button type="button" class="pill-btn dark" id="resetEditBotDefaultsBtn" style="white-space:nowrap;">Reset to Default</button>
+              </div>
+
               <div class="sub-box">
                 <strong style="display:block;margin-bottom:10px;">Profile, Avatar &amp; Bio</strong>
                 <div id="editBotUnsavedBanner" style="color:#f5c542;font-size:13px;margin-bottom:10px;" hidden>You have unsaved changes.</div>
@@ -2599,6 +2611,29 @@
       document.getElementById('resetUnsavedBtn').hidden = !dirty;
       document.getElementById('unsavedBar').hidden = !dirty;
     }
+
+    function updateEditBotPreview() {
+      const nick = document.getElementById('botProfileNickname')?.value.trim();
+      const av = document.getElementById('botProfileAvatarUrl')?.value.trim();
+      const bio = document.getElementById('botProfileBio')?.value.trim();
+      const nameEl = document.getElementById('ebPreviewName');
+      const avEl = document.getElementById('ebPreviewAvatar');
+      const bioEl = document.getElementById('ebPreviewBio');
+      if (nameEl) nameEl.textContent = nick || 'Jenny';
+      if (avEl) avEl.src = av || '/dashboard/favicon.png';
+      if (bioEl) bioEl.textContent = bio || 'Jenny — AI Companion, Welcomer, AutoRole & Moderator.';
+    }
+    for (const id of ['botProfileNickname', 'botProfileAvatarUrl', 'botProfileBio']) {
+      document.getElementById(id)?.addEventListener('input', updateEditBotPreview);
+    }
+    document.getElementById('resetEditBotDefaultsBtn')?.addEventListener('click', () => {
+      if (document.getElementById('section-editBot')?.classList.contains('is-locked')) return;
+      document.getElementById('botProfileNickname').value = '';
+      document.getElementById('botProfileAvatarUrl').value = '';
+      document.getElementById('botProfileBio').value = '';
+      updateEditBotPreview();
+      setDirty(true);
+    });
 
     form.addEventListener('input', e => {
       if (e.target?.closest?.('#section-editBot.is-locked')) return;
@@ -4986,6 +5021,29 @@
     for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle', 'navLoggingToggle']) {
       document.getElementById(navToggleId)?.addEventListener('change', () => setDirty(true));
     }
+
+    function updateEditBotPreview() {
+      const nick = document.getElementById('botProfileNickname')?.value.trim();
+      const av = document.getElementById('botProfileAvatarUrl')?.value.trim();
+      const bio = document.getElementById('botProfileBio')?.value.trim();
+      const nameEl = document.getElementById('ebPreviewName');
+      const avEl = document.getElementById('ebPreviewAvatar');
+      const bioEl = document.getElementById('ebPreviewBio');
+      if (nameEl) nameEl.textContent = nick || 'Jenny';
+      if (avEl) avEl.src = av || '/dashboard/favicon.png';
+      if (bioEl) bioEl.textContent = bio || 'Jenny — AI Companion, Welcomer, AutoRole & Moderator.';
+    }
+    for (const id of ['botProfileNickname', 'botProfileAvatarUrl', 'botProfileBio']) {
+      document.getElementById(id)?.addEventListener('input', updateEditBotPreview);
+    }
+    document.getElementById('resetEditBotDefaultsBtn')?.addEventListener('click', () => {
+      if (document.getElementById('section-editBot')?.classList.contains('is-locked')) return;
+      document.getElementById('botProfileNickname').value = '';
+      document.getElementById('botProfileAvatarUrl').value = '';
+      document.getElementById('botProfileBio').value = '';
+      updateEditBotPreview();
+      setDirty(true);
+    });
 
     form.addEventListener('input', e => {
       if (e.target?.closest?.('#section-editBot.is-locked')) return;
