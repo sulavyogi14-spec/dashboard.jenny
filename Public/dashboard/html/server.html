@@ -4108,27 +4108,6 @@
         const settings = data.settings || {};
         const guildName = data.guild?.name || 'Server dashboard';
 
-        function applyEditBotLockState(canEditBot, supportUrl) {
-          const editBotSec = document.getElementById('section-editBot');
-          const editBotNavLock = document.getElementById('editBotNavLock');
-          const editBotLockBanner = document.getElementById('editBotLockBanner');
-          const editBotSupportLink = document.getElementById('editBotSupportLink');
-          if (editBotSec) editBotSec.classList.toggle('is-locked', !canEditBot);
-          if (editBotNavLock) editBotNavLock.hidden = canEditBot;
-          if (editBotLockBanner) {
-            editBotLockBanner.hidden = canEditBot;
-            editBotLockBanner.style.pointerEvents = 'auto';
-          }
-          if (editBotSupportLink && supportUrl) {
-            editBotSupportLink.href = supportUrl;
-            editBotSupportLink.style.pointerEvents = 'auto';
-          }
-          document.querySelectorAll('#section-editBot input, #section-editBot select, #section-editBot textarea, #section-editBot button').forEach(el => {
-            el.disabled = !canEditBot;
-            if (!canEditBot) el.setAttribute('aria-disabled', 'true');
-            else el.removeAttribute('aria-disabled');
-          });
-        }
         applyEditBotLockState(data.canEditBot === true, data.supportInviteUrl);
 
         // Topbar signed-in user pill
@@ -5084,7 +5063,6 @@
       });
       if (!canEditBot) setDirty(false);
     }
-    applyEditBotLockState(false, editBotSupportUrl);
 
     const editBotSectionGuard = document.getElementById('section-editBot');
     if (editBotSectionGuard) {
