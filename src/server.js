@@ -462,12 +462,14 @@ function validateSettings(input) {
       autoRole: input.autoRole ? sanitizeAutoRoleConfig(input.autoRole) : undefined,
       aiJenny: input.aiJenny ? sanitizeAiJennyConfig(input.aiJenny) : undefined,
       antiRaid: input.antiRaid && typeof input.antiRaid === 'object' ? {
-        enabled: input.antiRaid.enabled === true,
+        ...input.antiRaid,
+        enabled: input.antiRaid.enabled === true || input.antiRaid.on === true,
+        on: input.antiRaid.enabled === true || input.antiRaid.on === true,
         joinLimit: Math.max(2, Math.min(50, Number(input.antiRaid.joinLimit) || 5)),
         timeWindowSec: Math.max(3, Math.min(120, Number(input.antiRaid.timeWindowSec) || 10)),
         minAccountAgeDays: Math.max(0, Math.min(365, Number(input.antiRaid.minAccountAgeDays) || 0)),
-        action: ['kick', 'ban', 'timeout', 'lockdown'].includes(input.antiRaid.action) ? input.antiRaid.action : 'kick',
-        logChannelId: ID_PATTERN.test(String(input.antiRaid.logChannelId || '')) ? String(input.antiRaid.logChannelId) : '',
+        action: ['kick', 'ban', 'timeout', 'lockdown', 'none'].includes(input.antiRaid.action) ? input.antiRaid.action : 'kick',
+        logChannelId: ID_PATTERN.test(String(input.antiRaid.logChannelId || input.antiRaid.log || '')) ? String(input.antiRaid.logChannelId || input.antiRaid.log) : '',
         bypassRoleIds: Array.isArray(input.antiRaid.bypassRoleIds) ? input.antiRaid.bypassRoleIds.filter(id => ID_PATTERN.test(String(id))).slice(0, 25) : []
       } : undefined,
       inviteTracker: input.inviteTracker && typeof input.inviteTracker === 'object' ? {

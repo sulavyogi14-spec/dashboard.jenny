@@ -1252,6 +1252,46 @@
         animation: none !important;
       }
     }
+
+    /* Custom Discord-style Searchable Select & Multi-Select Pill Picker */
+    .jenny-select { position: relative; width: 100%; }
+    .jenny-select-trigger {
+      width: 100%; min-height: 40px; padding: 6px 12px; border-radius: 10px;
+      background: #111216; border: 1px solid rgba(255,255,255,0.1); color: var(--text);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: pointer; text-align: left; font-size: 13.5px; transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .jenny-select-trigger:hover { border-color: rgba(255,255,255,0.2); }
+    .jenny-select.open .jenny-select-trigger { border-color: #5865f2; box-shadow: 0 0 0 3px rgba(88,101,242,0.18); }
+    .jenny-select-pills { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; align-items: center; }
+    .jenny-pill {
+      display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(88,101,242,0.18); border: 1px solid rgba(88,101,242,0.35);
+      color: #e5e7eb; font-size: 12px; font-weight: 500;
+    }
+    .jenny-pill-x { cursor: pointer; opacity: 0.75; font-weight: 700; margin-left: 2px; }
+    .jenny-pill-x:hover { opacity: 1; color: #ffaaaa; }
+    .jenny-select-menu {
+      position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 60;
+      background: #18191e; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.65); overflow: hidden; display: none;
+    }
+    .jenny-select.open .jenny-select-menu { display: block; }
+    .jenny-select-search {
+      width: 100%; padding: 9px 12px; border: none; border-bottom: 1px solid rgba(255,255,255,0.08);
+      background: #111216; color: var(--text); font-size: 13px; outline: none;
+    }
+    .jenny-select-list { max-height: 230px; overflow-y: auto; padding: 6px; }
+    .jenny-select-group {
+      padding: 6px 8px 3px; font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.04em; color: #8e9297; user-select: none;
+    }
+    .jenny-select-opt {
+      padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; color: #dcddde;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .jenny-select-opt:hover { background: rgba(88,101,242,0.22); color: #fff; }
+    .jenny-select-opt.active { background: rgba(88,101,242,0.32); color: #fff; font-weight: 600; }
   </style>
 </head>
 
@@ -2143,6 +2183,27 @@
                 <div class="switch-card-label"><span>🛡️</span><span>Enable Anti-Raid Protection</span></div>
                 <label class="switch"><input id="antiRaidEnabled" type="checkbox"><span class="slider"></span></label>
               </div>
+
+              <div class="pill-row" style="margin-bottom:14px;">
+                <button type="button" class="pill-btn green" id="antiRaidRecommendedBtn">🚀 Recommended Setup</button>
+                <button type="button" class="pill-btn danger" id="antiRaidPanicBtn">🧊 Panic Lock</button>
+                <button type="button" class="pill-btn dark" id="antiRaidUnlockBtn">🔓 Unlock Server</button>
+              </div>
+
+              <div class="sub-box" style="margin-bottom:14px;">
+                <strong style="display:block;margin-bottom:10px;">🚪 Bypass Rules (Skipped by All Protections)</strong>
+                <div style="display:flex;gap:18px;flex-wrap:wrap;">
+                  <label style="display:flex;align-items:center;gap:8px;"><input id="arBypassAdmin" type="checkbox" checked> 👑 Administrators</label>
+                  <label style="display:flex;align-items:center;gap:8px;"><input id="arBypassManageGuild" type="checkbox"> 🛠️ Manage Server</label>
+                  <label style="display:flex;align-items:center;gap:8px;"><input id="arBypassMods" type="checkbox"> 🛡️ Moderators (Kick/Ban)</label>
+                </div>
+                <div class="field" style="margin-top:10px;">
+                  <label for="antiRaidTrustUsers">Trusted User IDs (comma-separated)</label>
+                  <input id="antiRaidTrustUsers" type="text" placeholder="123456789012345678, 987654321098765432">
+                </div>
+              </div>
+
+              <div id="antiRaidModsWrap" style="display:grid;gap:12px;margin-bottom:14px;"></div>
 
               <div class="two-col">
                 <div class="field">
@@ -4446,6 +4507,7 @@
 
         loading.hidden = true;
         page.hidden = false;
+        enhanceSelects();
         lastSavedSnapshot = JSON.parse(JSON.stringify(settings));
         setDirty(false);
         return true;
@@ -4851,6 +4913,253 @@
       document.getElementById('stickyConvDuration').value = 10;
       document.getElementById('stickyDeleteBehavior').value = 'with_start';
     }
+
+    const AR_MODS_META = [
+      { key: 'spam', emoji: '💬', name: 'Stop Spam', about: 'Catches people flooding chat with fast messages.', num: [['limit', 'Messages allowed'], ['seconds', 'Within seconds'], ['mins', 'Mute (mins)']], tog: [['delete', 'Delete spam messages']], def: { on: false, action: 'timeout', limit: 6, seconds: 6, mins: 10, delete: true } },
+      { key: 'mentions', emoji: '📢', name: 'Stop Mass Pings', about: 'Catches messages that ping too many people or @everyone/@here.', num: [['limit', 'Pings allowed'], ['mins', 'Mute (mins)']], tog: [['everyone', 'Block @everyone / @here']], def: { on: false, action: 'timeout', limit: 5, mins: 10, everyone: true } },
+      { key: 'channels', emoji: '📺', name: 'Protect Channels', about: 'Stops anyone creating or deleting lots of channels quickly.', num: [['limit', 'Changes allowed'], ['seconds', 'Within seconds'], ['mins', 'Mute (mins)']], tog: [], def: { on: false, action: 'ban', limit: 3, seconds: 15, mins: 10 } },
+      { key: 'roles', emoji: '🎭', name: 'Protect Roles', about: 'Stops role spam and undoes anyone handing out admin-level powers.', num: [['limit', 'Changes allowed'], ['seconds', 'Within seconds'], ['mins', 'Mute (mins)']], tog: [['guard', 'Undo dangerous role edits']], def: { on: false, action: 'ban', limit: 3, seconds: 15, mins: 10, guard: true } },
+      { key: 'raids', emoji: '🚨', name: 'Stop Raids', about: 'Spots lots of people joining at once, especially brand-new accounts.', num: [['limit', 'Joins allowed'], ['seconds', 'Within seconds'], ['age', 'Account age (hours)'], ['mins', 'Mute (mins)']], tog: [['lock', 'Lock server during raid']], def: { on: false, action: 'kick', limit: 6, seconds: 20, age: 24, mins: 10, lock: true } },
+      { key: 'bots', emoji: '🤖', name: 'Block Unknown Bots', about: 'Removes any bot added to the server that is not on your Trusted list.', num: [['mins', 'Mute (mins)']], tog: [], def: { on: false, action: 'kick', mins: 10 } },
+      { key: 'nsfw', emoji: '🔞', name: 'Block Adult Images', about: 'Checks images posted outside age-restricted channels.', num: [['mins', 'Mute (mins)']], tog: [['delete', 'Delete the image']], hasLevel: true, def: { on: false, action: 'none', mins: 10, delete: true, level: 'normal' } }
+    ];
+    let antiRaidModsState = {};
+
+    function renderAntiRaidModsUI() {
+      const wrap = document.getElementById('antiRaidModsWrap');
+      if (!wrap) return;
+      wrap.replaceChildren();
+      AR_MODS_META.forEach(m => {
+        const s = antiRaidModsState[m.key] = { ...m.def, ...(antiRaidModsState[m.key] || {}) };
+        const card = document.createElement('div');
+        card.className = 'sub-box';
+        const hdr = document.createElement('div');
+        hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;';
+        hdr.innerHTML = `<div><strong>${m.emoji} ${m.name}</strong><div style="font-size:12px;color:var(--muted);">${m.about}</div></div>`;
+        const sw = document.createElement('label');
+        sw.className = 'switch';
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.checked = Boolean(s.on);
+        chk.onchange = () => { s.on = chk.checked; setDirty(true); };
+        const sl = document.createElement('span');
+        sl.className = 'slider';
+        sw.append(chk, sl);
+        hdr.appendChild(sw);
+        card.appendChild(hdr);
+
+        const grid = document.createElement('div');
+        grid.className = 'two-col';
+        grid.style.marginTop = '8px';
+
+        const actWrap = document.createElement('div');
+        actWrap.className = 'field';
+        actWrap.style.marginTop = '0';
+        const actLbl = document.createElement('label');
+        actLbl.textContent = 'Punishment / Action';
+        const actSel = document.createElement('select');
+        [['none', 'No punishment (alert only)'], ['timeout', 'Timeout / Mute'], ['kick', 'Kick'], ['ban', 'Ban']].forEach(([val, txt]) => {
+          const o = document.createElement('option');
+          o.value = val; o.textContent = txt;
+          if (s.action === val) o.selected = true;
+          actSel.appendChild(o);
+        });
+        actSel.onchange = () => { s.action = actSel.value; setDirty(true); };
+        actWrap.append(actLbl, actSel);
+        grid.appendChild(actWrap);
+
+        m.num.forEach(([k, lbl]) => {
+          const fw = document.createElement('div');
+          fw.className = 'field';
+          fw.style.marginTop = '0';
+          const l = document.createElement('label');
+          l.textContent = lbl;
+          const inp = document.createElement('input');
+          inp.type = 'number'; inp.min = '1'; inp.value = s[k] ?? m.def[k];
+          inp.oninput = () => { s[k] = Math.max(1, Number(inp.value) || 1); setDirty(true); };
+          fw.append(l, inp);
+          grid.appendChild(fw);
+        });
+
+        if (m.hasLevel) {
+          const lw = document.createElement('div');
+          lw.className = 'field';
+          lw.style.marginTop = '0';
+          const ll = document.createElement('label');
+          ll.textContent = 'NSFW Strictness';
+          const ls = document.createElement('select');
+          [['relaxed', 'Relaxed'], ['normal', 'Normal'], ['strict', 'Strict']].forEach(([val, txt]) => {
+            const o = document.createElement('option');
+            o.value = val; o.textContent = txt;
+            if (s.level === val) o.selected = true;
+            ls.appendChild(o);
+          });
+          ls.onchange = () => { s.level = ls.value; setDirty(true); };
+          lw.append(ll, ls);
+          grid.appendChild(lw);
+        }
+        card.appendChild(grid);
+
+        if (m.tog.length) {
+          const trow = document.createElement('div');
+          trow.style.cssText = 'display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;';
+          m.tog.forEach(([k, lbl]) => {
+            const tl = document.createElement('label');
+            tl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:13px;';
+            const tc = document.createElement('input');
+            tc.type = 'checkbox'; tc.checked = Boolean(s[k]);
+            tc.onchange = () => { s[k] = tc.checked; setDirty(true); };
+            tl.append(tc, document.createTextNode(lbl));
+            trow.appendChild(tl);
+          });
+          card.appendChild(trow);
+        }
+        wrap.appendChild(card);
+      });
+    }
+
+    document.getElementById('antiRaidRecommendedBtn')?.addEventListener('click', () => {
+      document.getElementById('antiRaidEnabled').checked = true;
+      const navAr = document.getElementById('navAntiRaidToggle');
+      if (navAr) navAr.checked = true;
+      AR_MODS_META.forEach(m => {
+        antiRaidModsState[m.key] = { ...m.def, ...(antiRaidModsState[m.key] || {}), on: true };
+      });
+      renderAntiRaidModsUI();
+      enhanceSelects();
+      setDirty(true);
+    });
+
+    function enhanceSelects() {
+      document.querySelectorAll('select').forEach(sel => {
+        if (sel.closest('.jenny-select')) return;
+        let wrap = sel.nextElementSibling;
+        if (!wrap || !wrap.classList.contains('jenny-select')) {
+          wrap = document.createElement('div');
+          wrap.className = 'jenny-select';
+          sel.style.display = 'none';
+          sel.parentNode.insertBefore(wrap, sel.nextSibling);
+
+          const trigger = document.createElement('button');
+          trigger.type = 'button';
+          trigger.className = 'jenny-select-trigger';
+          const pills = document.createElement('div');
+          pills.className = 'jenny-select-pills';
+          const caret = document.createElement('span');
+          caret.textContent = '▾';
+          caret.style.opacity = '0.7';
+          trigger.append(pills, caret);
+
+          const menu = document.createElement('div');
+          menu.className = 'jenny-select-menu';
+          const search = document.createElement('input');
+          search.type = 'text';
+          search.className = 'jenny-select-search';
+          search.placeholder = sel.multiple ? 'Search & toggle items…' : 'Search…';
+          const list = document.createElement('div');
+          list.className = 'jenny-select-list';
+          menu.append(search, list);
+          wrap.append(trigger, menu);
+
+          trigger.addEventListener('click', e => {
+            e.stopPropagation();
+            if (sel.disabled) return;
+            const wasOpen = wrap.classList.contains('open');
+            document.querySelectorAll('.jenny-select.open').forEach(w => w.classList.remove('open'));
+            if (!wasOpen) {
+              wrap.classList.add('open');
+              renderOptions();
+              search.value = '';
+              search.focus();
+            }
+          });
+          search.addEventListener('input', () => renderOptions(search.value.trim().toLowerCase()));
+          menu.addEventListener('click', e => e.stopPropagation());
+          sel.addEventListener('change', () => syncTrigger());
+        }
+
+        function syncTrigger() {
+          const pills = wrap.querySelector('.jenny-select-pills');
+          pills.replaceChildren();
+          if (sel.multiple) {
+            const selected = Array.from(sel.selectedOptions);
+            if (!selected.length) {
+              const ph = document.createElement('span');
+              ph.style.color = '#8e9297';
+              ph.textContent = 'Select items…';
+              pills.appendChild(ph);
+            } else {
+              selected.forEach(opt => {
+                const pill = document.createElement('span');
+                pill.className = 'jenny-pill';
+                pill.textContent = opt.textContent;
+                const x = document.createElement('span');
+                x.className = 'jenny-pill-x';
+                x.textContent = '×';
+                x.onclick = e => {
+                  e.stopPropagation();
+                  if (sel.disabled) return;
+                  opt.selected = false;
+                  sel.dispatchEvent(new Event('change', { bubbles: true }));
+                };
+                pill.appendChild(x);
+                pills.appendChild(pill);
+              });
+            }
+          } else {
+            const opt = sel.selectedOptions[0] || sel.options[0];
+            const txt = document.createElement('span');
+            txt.textContent = opt ? opt.textContent : 'Select…';
+            if (!sel.value) txt.style.color = '#8e9297';
+            pills.appendChild(txt);
+          }
+        }
+
+        function renderOptions(q = '') {
+          const list = wrap.querySelector('.jenny-select-list');
+          list.replaceChildren();
+          const appendOpt = opt => {
+            if (q && !opt.textContent.toLowerCase().includes(q)) return;
+            const item = document.createElement('div');
+            item.className = 'jenny-select-opt' + (opt.selected ? ' active' : '');
+            const lbl = document.createElement('span');
+            lbl.textContent = opt.textContent;
+            const chk = document.createElement('span');
+            chk.textContent = opt.selected ? '✓' : '';
+            item.append(lbl, chk);
+            item.onclick = () => {
+              if (sel.disabled) return;
+              if (sel.multiple) {
+                opt.selected = !opt.selected;
+              } else {
+                sel.value = opt.value;
+                wrap.classList.remove('open');
+              }
+              sel.dispatchEvent(new Event('change', { bubbles: true }));
+              renderOptions(q);
+            };
+            list.appendChild(item);
+          };
+          Array.from(sel.children).forEach(child => {
+            if (child.tagName === 'OPTGROUP') {
+              const opts = Array.from(child.children).filter(o => !q || o.textContent.toLowerCase().includes(q));
+              if (!opts.length) return;
+              const grp = document.createElement('div');
+              grp.className = 'jenny-select-group';
+              grp.textContent = child.label;
+              list.appendChild(grp);
+              opts.forEach(appendOpt);
+            } else if (child.tagName === 'OPTION') {
+              appendOpt(child);
+            }
+          });
+        }
+        syncTrigger();
+      });
+    }
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.jenny-select.open').forEach(w => w.classList.remove('open'));
+    });
 
     function renderMessagesUI() {
       const sList = document.getElementById('stickyList');
