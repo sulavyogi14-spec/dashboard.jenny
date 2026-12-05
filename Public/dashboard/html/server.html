@@ -4301,6 +4301,8 @@
         if (settings.logging) loggingState = settings.logging;
         loggingHistoryState = Array.isArray(settings.loggingHistory) ? settings.loggingHistory : [];
         document.getElementById('loggingEnabled').checked = loggingState.enabled === true;
+        const navLogEl = document.getElementById('navLoggingToggle');
+        if (navLogEl) navLogEl.checked = loggingState.enabled === true;
         document.getElementById('logIgnoreBots').checked = loggingState.ignoreBots !== false;
 
         if (settings.autoRole) autoRoleState = settings.autoRole;
@@ -5039,10 +5041,16 @@
       canEditBot = nextCanEditBot === true;
       if (supportUrl) editBotSupportUrl = supportUrl;
       const editBotSec = document.getElementById('section-editBot');
+      const editBotNavBtn = document.querySelector('.nav-channel[data-section="editBot"]');
       const editBotNavLock = document.getElementById('editBotNavLock');
       const editBotLockBanner = document.getElementById('editBotLockBanner');
       const editBotSupportLink = document.getElementById('editBotSupportLink');
       if (editBotSec) editBotSec.classList.toggle('is-locked', !canEditBot);
+      if (editBotNavBtn) {
+        editBotNavBtn.disabled = !canEditBot;
+        editBotNavBtn.style.opacity = canEditBot ? '' : '0.5';
+        editBotNavBtn.style.pointerEvents = canEditBot ? '' : 'none';
+      }
       if (editBotNavLock) editBotNavLock.hidden = canEditBot;
       if (editBotLockBanner) {
         editBotLockBanner.hidden = canEditBot;
@@ -5052,6 +5060,9 @@
         editBotSupportLink.href = editBotSupportUrl;
         editBotSupportLink.style.pointerEvents = 'auto';
       }
+      editBotSec?.querySelectorAll('.sub-box, .actions').forEach(box => {
+        box.hidden = !canEditBot;
+      });
       editBotSec?.querySelectorAll('input, textarea, select, button, [contenteditable="true"]').forEach(control => {
         if (control.id === 'editBotSupportLink') return;
         control.disabled = !canEditBot;
