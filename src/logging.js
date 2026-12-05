@@ -100,8 +100,24 @@ async function sendLogEvent(client, guild, settings, eventKey, { title, color = 
         .setTitle(title)
         .setDescription(description.slice(0, 4000))
         .setTimestamp();
-      if (fields.length) {
-        embed.addFields(fields.slice(0, 10).map(f => ({
+      const extraFields = [...fields];
+      const ts = Math.floor(Date.now() / 1000);
+      if (vars.moderator || vars.userTag) {
+        const whoName = vars.moderator || vars.userTag;
+        const whoId = vars.moderatorId || vars.userId || '';
+        extraFields.push({
+          name: 'Who',
+          value: whoId ? `${whoName} (\`${whoId}\`)` : String(whoName),
+          inline: true
+        });
+      }
+      if (vars.channel) {
+        extraFields.push({ name: 'Where', value: String(vars.channel), inline: true });
+      }
+      extraFields.push({ name: 'When', value: `<t:${ts}:F> (<t:${ts}:R>)`, inline: true });
+
+      if (extraFields.length) {
+        embed.addFields(extraFields.slice(0, 10).map(f => ({
           name: String(f.name || '\u200b').slice(0, 256),
           value: String(f.value || '\u200b').slice(0, 1024),
           inline: f.inline === true
@@ -127,6 +143,7 @@ async function fetchAuditActor(guild, type, targetId) {
     if (!entry) return { moderator: 'Unknown', reason: 'None' };
     return {
       moderator: entry.executor?.tag || 'Unknown',
+      moderatorId: entry.executor?.id || '',
       reason: entry.reason || 'No reason provided'
     };
   } catch {

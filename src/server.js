@@ -1438,6 +1438,26 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       { upsert: true, new: true, runValidators: true }
     ).lean();
 
+    try {
+      const { updateGuildData } = require('./dataStore');
+      updateGuildData(req.guild.id, {
+        ...saved,
+        welcome: {
+          enabled: saved.welcomeEnabled === true,
+          channel_id: String(saved.welcomeChannelId || ''),
+          message_mode: saved.welcomeMessageMode || 'embed',
+          visual_mode: saved.welcomeVisualMode || 'banner',
+          theme_color: saved.welcomeTheme || 'Cyan',
+          embed_title: saved.welcomeEmbed?.title || '',
+          embed_description: saved.welcomeEmbed?.description || saved.welcomeMessage || '',
+          text_message: saved.welcomeMessage || '',
+          banner_url: saved.welcomeMediaUrl || ''
+        }
+      });
+    } catch (djErr) {
+      console.warn('data.json sync skipped:', djErr.message);
+    }
+
     if (saved?.aiJenny) {
       try {
         const cfgDir = path.join(__dirname, '..', 'jenny_configs');
