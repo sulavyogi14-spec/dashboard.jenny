@@ -3549,9 +3549,12 @@
       populateGroupedChannelSelect(document.getElementById('inviteTrackerChannel'), serverChannels, {
         emptyLabel: 'Select channel…'
       });
-      populateGroupedChannelSelect(document.getElementById('antiRaidLogChannel'), serverChannels, {
-        emptyLabel: 'None (disabled)'
-      });
+      const arLogSel = document.getElementById('antiRaidLogChannel');
+      if (arLogSel) {
+        populateGroupedChannelSelect(arLogSel, serverChannels, {
+          emptyLabel: 'None (disabled)'
+        });
+      }
       const arBypassSel = document.getElementById('antiRaidBypassRoles');
       if (arBypassSel) {
         arBypassSel.replaceChildren();
