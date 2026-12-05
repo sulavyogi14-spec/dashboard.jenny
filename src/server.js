@@ -50,6 +50,7 @@ const {
   resetGuildMemory,
   registerAiJennyHandlers
 } = require('./ai_jenny');
+const { registerAntiRaidHandlers } = require('./antiraid');
 
 const requiredEnv = [
   'DISCORD_BOT_TOKEN',
@@ -726,6 +727,7 @@ async function sendItemPayload(target, item, member, extra = {}) {
   }
 
   return target.send({
+    ...(member?.id ? { content: `<@${member.id}>` } : {}),
     embeds: [embed],
     ...(files.length ? { files } : {}),
     allowedMentions: { users: member?.id ? [member.id] : [] }
@@ -1699,6 +1701,7 @@ registerLoggingHandlers(client, fetchSettings);
 registerAutoRoleHandlers(client, fetchSettings, saveAutoRoleState);
 registerAutoReactHandlers(client, fetchSettings);
 registerAiJennyHandlers(client, fetchSettings);
+registerAntiRaidHandlers(client);
 
 const lastStickyMsgIds = new Map(); // channelId -> messageId
 const stickyTimers = new Map(); // channelId -> timeoutId
