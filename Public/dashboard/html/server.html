@@ -1179,6 +1179,13 @@
       width: 100%;
     }
 
+    .discord-embed .embed-desc,
+    #ebLivePreview .embed-desc {
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
     /* Request-synced left-to-right color fill for Save & Reset buttons */
     .save-btn, #resetUnsavedBtn {
       position: relative;
@@ -1346,6 +1353,10 @@
           <button type="button" class="nav-channel" data-section="logs">
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>logging</span></span>
             <label class="switch compact" onclick="event.stopPropagation()"><input id="navLoggingToggle" type="checkbox"><span class="slider"></span></label>
+          </button>
+          <button type="button" class="nav-channel" data-section="antiraid">
+            <span class="nav-channel-left"><span class="nav-hash">#</span><span>anti-raid</span></span>
+            <label class="switch compact" onclick="event.stopPropagation()"><input id="navAntiRaidToggle" type="checkbox"><span class="slider"></span></label>
           </button>
           <button type="button" class="nav-channel" data-section="editBot">
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>Edit-Bot</span></span>
@@ -5089,7 +5100,7 @@
       }
     }
 
-    for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle', 'navLoggingToggle']) {
+    for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle', 'navLoggingToggle', 'navAntiRaidToggle']) {
       document.getElementById(navToggleId)?.addEventListener('change', () => setDirty(true));
     }
 
