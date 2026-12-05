@@ -2523,7 +2523,7 @@
     let selectedRef = null;
     let ebTargetMode = 'channel';
 
-    const validSections = new Set(['home', 'overview', 'welcome', 'embedBuilder', 'messages', 'autoReact', 'autorole', 'aiJenny', 'logs', 'editBot']);
+    const validSections = new Set(['home', 'overview', 'welcome', 'embedBuilder', 'messages', 'autoReact', 'autorole', 'aiJenny', 'logs', 'antiraid', 'editBot']);
     let messagesConfigState = { sticky: [], triggers: [], templates: [] };
 
     let autoReactPanelsState = [];
@@ -3549,6 +3549,19 @@
       populateGroupedChannelSelect(document.getElementById('inviteTrackerChannel'), serverChannels, {
         emptyLabel: 'Select channel…'
       });
+      populateGroupedChannelSelect(document.getElementById('antiRaidLogChannel'), serverChannels, {
+        emptyLabel: 'None (disabled)'
+      });
+      const arBypassSel = document.getElementById('antiRaidBypassRoles');
+      if (arBypassSel) {
+        arBypassSel.replaceChildren();
+        for (const role of serverRoles) {
+          const opt = document.createElement('option');
+          opt.value = role.id;
+          opt.textContent = `@${role.name}`;
+          arBypassSel.appendChild(opt);
+        }
+      }
       for (const id of ['aiAutoChannels', 'aiExcludedChannels']) {
         const sel = document.getElementById(id);
         sel.replaceChildren();
@@ -4314,6 +4327,20 @@
         document.getElementById('loggingEnabled').checked = loggingState.enabled === true;
         const navLogEl = document.getElementById('navLoggingToggle');
         if (navLogEl) navLogEl.checked = loggingState.enabled === true;
+
+        const arCfg = settings.antiRaid || {};
+        document.getElementById('antiRaidEnabled').checked = arCfg.enabled === true;
+        const navArEl = document.getElementById('navAntiRaidToggle');
+        if (navArEl) navArEl.checked = arCfg.enabled === true;
+        document.getElementById('antiRaidJoinLimit').value = arCfg.joinLimit ?? 5;
+        document.getElementById('antiRaidTimeWindowSec').value = arCfg.timeWindowSec ?? 10;
+        document.getElementById('antiRaidMinAgeDays').value = arCfg.minAccountAgeDays ?? 3;
+        document.getElementById('antiRaidAction').value = arCfg.action || 'kick';
+        document.getElementById('antiRaidLogChannel').value = arCfg.logChannelId || '';
+        const arBypassSet = new Set(arCfg.bypassRoleIds || []);
+        Array.from(document.getElementById('antiRaidBypassRoles')?.options || []).forEach(o => {
+          o.selected = arBypassSet.has(o.value);
+        });
         document.getElementById('logIgnoreBots').checked = loggingState.ignoreBots !== false;
 
         if (settings.autoRole) autoRoleState = settings.autoRole;
@@ -4723,6 +4750,15 @@
       showNotice(notice, data.note || 'Bot profile updated!', 'success');
     });
 
+    document.getElementById('navAntiRaidToggle')?.addEventListener('change', e => {
+      document.getElementById('antiRaidEnabled').checked = e.target.checked;
+      setDirty(true);
+    });
+    document.getElementById('antiRaidEnabled')?.addEventListener('change', e => {
+      const navAr = document.getElementById('navAntiRaidToggle');
+      if (navAr) navAr.checked = e.target.checked;
+      setDirty(true);
+    });
     document.getElementById('navLoggingToggle').addEventListener('change', e => {
       document.getElementById('loggingEnabled').checked = e.target.checked;
       setDirty(true);
