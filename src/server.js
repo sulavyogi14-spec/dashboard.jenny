@@ -181,6 +181,7 @@ const settingsSchema = new mongoose.Schema({
   autoReactPanels: { type: [mongoose.Schema.Types.Mixed], default: [] },
   botBio: { type: String, default: '' },
   aiJenny: { type: mongoose.Schema.Types.Mixed, default: () => defaultAiJennyConfig() },
+  antiRaid: { type: mongoose.Schema.Types.Mixed, default: () => ({ enabled: false, joinLimit: 5, timeWindowSec: 10, minAccountAgeDays: 3, action: 'kick', logChannelId: '', bypassRoleIds: [] }) },
   inviteTracker: { type: mongoose.Schema.Types.Mixed, default: () => ({ enabled: false, channelId: '', joinMessage: '{user} joined! Invited by {inviter} ({invites} invites).', leaveMessage: '{user} left. Invited by {inviter} ({invites} invites).' }) },
   messagesConfig: { type: mongoose.Schema.Types.Mixed, default: () => ({ sticky: [], triggers: [], templates: [] }) },
   communityBoost: { type: mongoose.Schema.Types.Mixed, default: () => ({ lastBoostAt: 0, expiresAt: 0, reminderSent: false, remindChannelId: '', remindPingId: '' }) },
@@ -460,6 +461,15 @@ function validateSettings(input) {
       logging: input.logging ? sanitizeLoggingConfig(input.logging) : undefined,
       autoRole: input.autoRole ? sanitizeAutoRoleConfig(input.autoRole) : undefined,
       aiJenny: input.aiJenny ? sanitizeAiJennyConfig(input.aiJenny) : undefined,
+      antiRaid: input.antiRaid && typeof input.antiRaid === 'object' ? {
+        enabled: input.antiRaid.enabled === true,
+        joinLimit: Math.max(2, Math.min(50, Number(input.antiRaid.joinLimit) || 5)),
+        timeWindowSec: Math.max(3, Math.min(120, Number(input.antiRaid.timeWindowSec) || 10)),
+        minAccountAgeDays: Math.max(0, Math.min(365, Number(input.antiRaid.minAccountAgeDays) || 0)),
+        action: ['kick', 'ban', 'timeout', 'lockdown'].includes(input.antiRaid.action) ? input.antiRaid.action : 'kick',
+        logChannelId: ID_PATTERN.test(String(input.antiRaid.logChannelId || '')) ? String(input.antiRaid.logChannelId) : '',
+        bypassRoleIds: Array.isArray(input.antiRaid.bypassRoleIds) ? input.antiRaid.bypassRoleIds.filter(id => ID_PATTERN.test(String(id))).slice(0, 25) : []
+      } : undefined,
       inviteTracker: input.inviteTracker && typeof input.inviteTracker === 'object' ? {
         enabled: input.inviteTracker.enabled === true,
         channelId: ID_PATTERN.test(String(input.inviteTracker.channelId || '')) ? String(input.inviteTracker.channelId) : '',
