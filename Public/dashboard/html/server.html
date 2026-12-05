@@ -4329,14 +4329,14 @@
         if (navLogEl) navLogEl.checked = loggingState.enabled === true;
 
         const arCfg = settings.antiRaid || {};
-        document.getElementById('antiRaidEnabled').checked = arCfg.enabled === true;
-        const navArEl = document.getElementById('navAntiRaidToggle');
-        if (navArEl) navArEl.checked = arCfg.enabled === true;
-        document.getElementById('antiRaidJoinLimit').value = arCfg.joinLimit ?? 5;
-        document.getElementById('antiRaidTimeWindowSec').value = arCfg.timeWindowSec ?? 10;
-        document.getElementById('antiRaidMinAgeDays').value = arCfg.minAccountAgeDays ?? 3;
-        document.getElementById('antiRaidAction').value = arCfg.action || 'kick';
-        document.getElementById('antiRaidLogChannel').value = arCfg.logChannelId || '';
+        const setEl = (id, prop, val) => { const el = document.getElementById(id); if (el) el[prop] = val; };
+        setEl('antiRaidEnabled', 'checked', arCfg.enabled === true);
+        setEl('navAntiRaidToggle', 'checked', arCfg.enabled === true);
+        setEl('antiRaidJoinLimit', 'value', arCfg.joinLimit ?? 5);
+        setEl('antiRaidTimeWindowSec', 'value', arCfg.timeWindowSec ?? 10);
+        setEl('antiRaidMinAgeDays', 'value', arCfg.minAccountAgeDays ?? 3);
+        setEl('antiRaidAction', 'value', arCfg.action || 'kick');
+        setEl('antiRaidLogChannel', 'value', arCfg.logChannelId || '');
         const arBypassSet = new Set(arCfg.bypassRoleIds || []);
         Array.from(document.getElementById('antiRaidBypassRoles')?.options || []).forEach(o => {
           o.selected = arBypassSet.has(o.value);
