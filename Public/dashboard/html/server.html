@@ -2132,6 +2132,62 @@
             </section>
 
             <!-- EDIT-BOT CHANNEL (Combined Profile, Avatar, Bio, Status) -->
+            <!-- ANTI-RAID CHANNEL -->
+            <section class="section-view panel" id="section-antiraid" hidden>
+              <h2>🛡️ Anti-Raid</h2>
+              <p class="panel-description">
+                Protect your server from join floods, mass raids, spam, mass pings, channel/role nukes, and unknown bots.
+              </p>
+
+              <div class="switch-card">
+                <div class="switch-card-label"><span>🛡️</span><span>Enable Anti-Raid Protection</span></div>
+                <label class="switch"><input id="antiRaidEnabled" type="checkbox"><span class="slider"></span></label>
+              </div>
+
+              <div class="two-col">
+                <div class="field">
+                  <label for="antiRaidJoinLimit">Join Flood Threshold (Max Joins)</label>
+                  <input id="antiRaidJoinLimit" type="number" min="2" max="50" value="5">
+                </div>
+                <div class="field">
+                  <label for="antiRaidTimeWindowSec">Time Window (Seconds)</label>
+                  <input id="antiRaidTimeWindowSec" type="number" min="3" max="120" value="10">
+                </div>
+              </div>
+
+              <div class="two-col">
+                <div class="field">
+                  <label for="antiRaidMinAgeDays">Minimum Account Age (Days, 0 = off)</label>
+                  <input id="antiRaidMinAgeDays" type="number" min="0" max="365" value="3">
+                </div>
+                <div class="field">
+                  <label for="antiRaidAction">Punishment / Action</label>
+                  <select id="antiRaidAction">
+                    <option value="kick">Kick</option>
+                    <option value="ban">Ban</option>
+                    <option value="timeout">Timeout</option>
+                    <option value="lockdown">Lockdown Server</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="two-col">
+                <div class="field">
+                  <label for="antiRaidLogChannel">Alert / Log Channel</label>
+                  <select id="antiRaidLogChannel"><option value="">None (disabled)</option></select>
+                </div>
+                <div class="field">
+                  <label for="antiRaidBypassRoles">Whitelisted / Bypass Roles (Ctrl+click)</label>
+                  <select id="antiRaidBypassRoles" multiple size="4" style="min-height:92px;"></select>
+                </div>
+              </div>
+
+              <div class="actions">
+                <button type="submit" class="save-btn">Save Anti-Raid Settings</button>
+                <div class="notice save-notice" role="status"></div>
+              </div>
+            </section>
+
             <section class="section-view panel" id="section-editBot" hidden>
               <h2>Edit-Bot</h2>
               <p class="panel-description">
@@ -5021,8 +5077,14 @@
 
     async function runWithButtonFill(btn, asyncFn, { doneText = 'Saved', failText = 'Failed' } = {}) {
       if (!btn) return asyncFn();
-      const origText = btn.textContent;
+      if (Array.isArray(btn._fillTimers)) {
+        btn._fillTimers.forEach(t => clearTimeout(t));
+      }
+      btn._fillTimers = [];
+      if (!btn._origText) btn._origText = btn.textContent;
+      const origText = btn._origText;
       btn.disabled = true;
+      btn.style.setProperty('--fill-pct', '0%');
       btn.style.setProperty('--fill-opacity', '1');
       let pct = 0;
       let stopped = false;
@@ -5031,7 +5093,6 @@
       function tick(now) {
         if (stopped) return;
         const elapsed = (now - start) / 1000;
-        // Smoothly approach 88% without ever finishing early, even on 10-20s requests
         pct = 88 * (1 - Math.exp(-elapsed / 3.5));
         btn.style.setProperty('--fill-pct', `${pct.toFixed(2)}%`);
         requestAnimationFrame(tick);
@@ -5043,24 +5104,27 @@
         stopped = true;
         btn.style.setProperty('--fill-pct', '100%');
         btn.textContent = doneText;
-        setTimeout(() => {
+        const t1 = setTimeout(() => {
           btn.style.setProperty('--fill-opacity', '0');
-          setTimeout(() => {
+          const t2 = setTimeout(() => {
             btn.style.setProperty('--fill-pct', '0%');
             btn.textContent = origText;
             btn.disabled = false;
           }, 260);
+          btn._fillTimers.push(t2);
         }, 1200);
+        btn._fillTimers.push(t1);
         return res;
       } catch (err) {
         stopped = true;
         btn.style.setProperty('--fill-opacity', '0');
         btn.style.setProperty('--fill-pct', '0%');
         btn.textContent = failText;
-        setTimeout(() => {
+        const tErr = setTimeout(() => {
           btn.textContent = origText;
           btn.disabled = false;
         }, 1400);
+        btn._fillTimers.push(tErr);
         throw err;
       }
     }
