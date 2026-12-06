@@ -12,9 +12,9 @@ test('server.js enforces edit_bot access, guildsettings, blacklist, and member-s
   assert.match(src, /\/api\/guilds\/:guildId\/member-stats/);
 });
 
-test('server.html implements #editBotLockBanner, applyEditBotLockState, and #homeMemberStatsCard', () => {
+test('server.html hides Edit-Bot by default when locked and has #homeMemberStatsCard', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'Public', 'dashboard', 'html', 'server.html'), 'utf8');
-  assert.match(html, /id="editBotLockBanner"/);
+  assert.doesNotMatch(html, /id="editBotLockBanner"/);
   assert.match(html, /function applyEditBotLockState/);
   assert.match(html, /id="homeMemberStatsCard"/);
   assert.match(html, /function renderMemberStats/);

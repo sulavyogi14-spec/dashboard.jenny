@@ -1430,9 +1430,18 @@
           <!-- 1. HOME CHANNEL (default landing view) -->
           <section class="section-view" id="section-home">
             <div class="sub-box" id="homeMemberStatsCard" style="margin-bottom:16px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
-                <strong>📊 Member Joins vs. Leaves &amp; Invites</strong>
-                <div class="pill-row" id="memberStatsTabs">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+                <div>
+                  <strong>📊 Member Joins vs. Leaves &amp; Invites</strong>
+                  <div id="msTrendVerdict" style="font-size:12px;color:var(--muted);margin-top:2px;">No joins or leaves recorded yet in this timeframe (0)</div>
+                </div>
+                <div class="pill-row" id="memberStatsSeriesTabs">
+                  <button type="button" class="pill-btn blue" data-series="both">Both</button>
+                  <button type="button" class="pill-btn dark" data-series="joins">Joins Only</button>
+                  <button type="button" class="pill-btn dark" data-series="leaves">Leaves Only</button>
+                </div>
+              </div>
+              <div class="pill-row" id="memberStatsTabs" style="margin-bottom:12px;">
                   <button type="button" class="pill-btn blue" data-tf="today">Today</button>
                   <button type="button" class="pill-btn dark" data-tf="yesterday">Yesterday</button>
                   <button type="button" class="pill-btn dark" data-tf="7days">7 Days</button>
@@ -1441,7 +1450,6 @@
                   <button type="button" class="pill-btn dark" data-tf="previousMonth">Previous Month</button>
                   <button type="button" class="pill-btn dark" data-tf="total">Total</button>
                 </div>
-              </div>
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px;">
                 <div style="padding:10px;border-radius:10px;background:#111216;border:1px solid rgba(255,255,255,0.08);">
                   <div style="font-size:11px;color:var(--muted);">Players Joined</div>
@@ -1578,6 +1586,51 @@
                   Configure per-category and per-event server logging.
                 </span>
               </button>
+            </div>
+
+            <div class="sub-box" id="homeMemberStatsCard" style="margin-top:16px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+                <div>
+                  <strong>📊 Member Joins vs. Leaves &amp; Invites</strong>
+                  <div id="msTrendVerdict" style="font-size:12px;color:var(--muted);margin-top:2px;">No joins or leaves recorded yet in this timeframe (0)</div>
+                </div>
+                <div class="pill-row" id="memberStatsSeriesTabs">
+                  <button type="button" class="pill-btn blue" data-series="both">Both</button>
+                  <button type="button" class="pill-btn dark" data-series="joins">Joins Only</button>
+                  <button type="button" class="pill-btn dark" data-series="leaves">Leaves Only</button>
+                </div>
+              </div>
+              <div class="pill-row" id="memberStatsTabs" style="margin-bottom:12px;">
+                <button type="button" class="pill-btn blue" data-tf="today">Today</button>
+                <button type="button" class="pill-btn dark" data-tf="yesterday">Yesterday</button>
+                <button type="button" class="pill-btn dark" data-tf="7days">7 Days</button>
+                <button type="button" class="pill-btn dark" data-tf="previousWeek">Previous Week</button>
+                <button type="button" class="pill-btn dark" data-tf="thisMonth">This Month</button>
+                <button type="button" class="pill-btn dark" data-tf="previousMonth">Previous Month</button>
+                <button type="button" class="pill-btn dark" data-tf="total">Total</button>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px;">
+                <div style="padding:10px;border-radius:10px;background:#111216;border:1px solid rgba(255,255,255,0.08);">
+                  <div style="font-size:11px;color:var(--muted);">Players Joined</div>
+                  <div id="msJoins" style="font-size:20px;font-weight:700;color:#34d399;">0</div>
+                </div>
+                <div style="padding:10px;border-radius:10px;background:#111216;border:1px solid rgba(255,255,255,0.08);">
+                  <div style="font-size:11px;color:var(--muted);">Players Left</div>
+                  <div id="msLeaves" style="font-size:20px;font-weight:700;color:#f87171;">0</div>
+                </div>
+                <div style="padding:10px;border-radius:10px;background:#111216;border:1px solid rgba(255,255,255,0.08);">
+                  <div style="font-size:11px;color:var(--muted);">Net Growth</div>
+                  <div id="msNet" style="font-size:20px;font-weight:700;color:#e5e7eb;">0</div>
+                </div>
+                <div style="padding:10px;border-radius:10px;background:#111216;border:1px solid rgba(255,255,255,0.08);">
+                  <div style="font-size:11px;color:var(--muted);">Total Invites</div>
+                  <div id="msInvites" style="font-size:20px;font-weight:700;color:#a78bfa;">0</div>
+                </div>
+              </div>
+              <div style="height:10px;border-radius:999px;background:#111216;overflow:hidden;display:flex;">
+                <div id="msBarJoin" style="height:100%;background:#34d399;width:50%;transition:width 0.25s ease;"></div>
+                <div id="msBarLeave" style="height:100%;background:#f87171;width:50%;transition:width 0.25s ease;"></div>
+              </div>
             </div>
           </section>
 
@@ -2312,13 +2365,6 @@
               <p class="panel-description">
                 Customize Jenny's per-server nickname, per-server avatar, <code>/about-bot</code> bio, and rotating 60-second status.
               </p>
-
-              <div id="editBotLockBanner" hidden style="margin-bottom:16px;padding:14px 16px;border-radius:14px;background:rgba(120,53,15,0.22);border:1px solid rgba(245,158,11,0.35);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                <div style="font-size:14px;color:#fde68a;font-weight:600;">
-                  🔒 Edit-Bot is currently locked. The bot ignores custom bot edits until you get access from the support team.
-                </div>
-                <a id="editBotSupportLink" href="https://discord.gg/yhntzU39P" target="_blank" rel="noopener" class="pill-btn blue" style="text-decoration:none;white-space:nowrap;">Contact Support Team</a>
-              </div>
 
               <div class="sub-box" id="editBotLivePreview" style="margin-bottom:14px;display:flex;align-items:center;gap:14px;">
                 <img id="ebPreviewAvatar" src="/dashboard/favicon.png" alt="Bot Avatar" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,0.12);">
@@ -5601,7 +5647,11 @@
       );
     }
 
-    function renderMemberStats(tf = 'today') {
+    let activeMsTf = 'today';
+    let activeMsSeries = 'both';
+    function renderMemberStats(tf = activeMsTf, series = activeMsSeries) {
+      activeMsTf = tf;
+      activeMsSeries = series;
       const stats = (window._memberStats && window._memberStats[tf]) || { joins: 0, leaves: 0, net: 0, invites: 0 };
       const j = stats.joins || 0, l = stats.leaves || 0, n = stats.net || 0, inv = stats.invites || 0;
       const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -5609,45 +5659,77 @@
       setTxt('msLeaves', l.toLocaleString());
       setTxt('msNet', (n > 0 ? '+' : '') + n.toLocaleString());
       setTxt('msInvites', inv.toLocaleString());
-      const tot = j + l;
-      const jPct = tot ? Math.round((j / tot) * 100) : 50;
+
+      const verdict = document.getElementById('msTrendVerdict');
+      if (verdict) {
+        if (j > l) {
+          verdict.textContent = `📈 Gaining more players (+${n} net)`;
+          verdict.style.color = '#34d399';
+        } else if (l > j) {
+          verdict.textContent = `📉 More players leaving (${n} net)`;
+          verdict.style.color = '#f87171';
+        } else if (j === 0 && l === 0) {
+          verdict.textContent = 'No joins or leaves recorded yet in this timeframe (0)';
+          verdict.style.color = 'var(--muted)';
+        } else {
+          verdict.textContent = '⚖️ Balanced / No net change (0)';
+          verdict.style.color = 'var(--muted)';
+        }
+      }
+
       const bJ = document.getElementById('msBarJoin');
       const bL = document.getElementById('msBarLeave');
-      if (bJ) bJ.style.width = `${jPct}%`;
-      if (bL) bL.style.width = `${100 - jPct}%`;
+      if (bJ && bL) {
+        if (series === 'joins') {
+          bJ.style.width = j > 0 ? '100%' : '0%';
+          bL.style.width = '0%';
+        } else if (series === 'leaves') {
+          bJ.style.width = '0%';
+          bL.style.width = l > 0 ? '100%' : '0%';
+        } else {
+          const tot = j + l;
+          const jPct = tot ? Math.round((j / tot) * 100) : 50;
+          bJ.style.width = `${jPct}%`;
+          bL.style.width = `${100 - jPct}%`;
+        }
+      }
       document.querySelectorAll('#memberStatsTabs button').forEach(b => {
         b.className = `pill-btn ${b.dataset.tf === tf ? 'blue' : 'dark'}`;
       });
+      document.querySelectorAll('#memberStatsSeriesTabs button').forEach(b => {
+        b.className = `pill-btn ${b.dataset.series === series ? 'blue' : 'dark'}`;
+      });
     }
     document.querySelectorAll('#memberStatsTabs button').forEach(b => {
-      b.addEventListener('click', () => renderMemberStats(b.dataset.tf));
+      b.addEventListener('click', () => renderMemberStats(b.dataset.tf, activeMsSeries));
+    });
+    document.querySelectorAll('#memberStatsSeriesTabs button').forEach(b => {
+      b.addEventListener('click', () => renderMemberStats(activeMsTf, b.dataset.series));
     });
 
-    function applyEditBotLockState(nextCanEditBot, supportUrl) {
+    function applyEditBotLockState(nextCanEditBot) {
       canEditBot = nextCanEditBot === true;
-      if (supportUrl) editBotSupportUrl = supportUrl;
       const editBotSec = document.getElementById('section-editBot');
-      const editBotNavLock = document.getElementById('editBotNavLock');
-      const editBotLockBanner = document.getElementById('editBotLockBanner');
-      const editBotSupportLink = document.getElementById('editBotSupportLink');
-      if (editBotSec) editBotSec.classList.toggle('is-locked', !canEditBot);
-      if (editBotNavLock) editBotNavLock.hidden = canEditBot;
-      if (editBotLockBanner) {
-        editBotLockBanner.hidden = canEditBot;
-        editBotLockBanner.style.pointerEvents = 'auto';
+      const editBotNavBtn = document.querySelector('.nav-channel[data-section="editBot"]');
+      if (editBotNavBtn) {
+        editBotNavBtn.hidden = !canEditBot;
+        editBotNavBtn.style.display = canEditBot ? '' : 'none';
       }
-      if (editBotSupportLink) {
-        editBotSupportLink.href = editBotSupportUrl;
-        editBotSupportLink.style.pointerEvents = 'auto';
+      if (editBotSec) {
+        editBotSec.classList.toggle('is-locked', !canEditBot);
+        if (!canEditBot) {
+          editBotSec.hidden = true;
+          editBotSec.style.setProperty('display', 'none', 'important');
+          if (window.location.hash === '#editBot') switchSection('home');
+        } else {
+          editBotSec.style.removeProperty('display');
+        }
       }
       editBotSec?.querySelectorAll('input, textarea, select, button, [contenteditable="true"]').forEach(control => {
-        if (control.id === 'editBotSupportLink') return;
         control.disabled = !canEditBot;
         if ('readOnly' in control && control.type !== 'file' && control.tagName !== 'SELECT' && control.tagName !== 'BUTTON') {
           control.readOnly = !canEditBot;
         }
-        if (!canEditBot) control.setAttribute('aria-disabled', 'true');
-        else control.removeAttribute('aria-disabled');
       });
       if (!canEditBot) setDirty(false);
     }
