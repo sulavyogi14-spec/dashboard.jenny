@@ -2058,13 +2058,21 @@ async function hasEditBotAccess(req) {
   const gid = String(req.params?.guildId || '').trim();
   if (gid) {
     try {
+      const gs = await GuildSettings.findOne({ guildId: gid }).lean().catch(() => null);
+      if (gs) {
+        const gBlack = Array.isArray(gs.editBotBlacklist) ? gs.editBotBlacklist.map(String) : [];
+        const gAllow = Array.isArray(gs.editBotAllowedUsers) ? gs.editBotAllowedUsers.map(String) : [];
+        if (gBlack.includes(uid) && !gAllow.includes(uid)) return false;
+        if (gAllow.includes(uid) || gs.edit_bot === true || gs.canEditBot === true) return true;
+        if (gs.edit_bot === false || gs.canEditBot === false) return false;
+      }
       const { readGuildData } = require('./dataStore');
       const gd = readGuildData(gid);
       const blacklist = Array.isArray(gd.editBotBlacklist) ? gd.editBotBlacklist.map(String) : [];
       const allowed = Array.isArray(gd.editBotAllowedUsers) ? gd.editBotAllowedUsers.map(String) : [];
       if (blacklist.includes(uid) && !allowed.includes(uid)) return false;
-      if (gd.edit_bot === true) return true;
-      if (gd.edit_bot === false) return false;
+      if (allowed.includes(uid) || gd.edit_bot === true || gd.canEditBot === true) return true;
+      if (gd.edit_bot === false || gd.canEditBot === false) return false;
     } catch {}
   }
   const access = readOwnerAccess();
