@@ -40,7 +40,7 @@ function updateGuildData(guildId, partialModules = {}) {
 
 function recordMemberEvent(guildId, type) {
   const key = String(guildId || '').trim();
-  if (!key || (type !== 'join' && type !== 'leave')) return;
+  if (!key || !['join', 'leave', 'invite'].includes(type)) return;
   const g = readGuildData(key);
   const events = Array.isArray(g.memberEvents) ? g.memberEvents : [];
   events.push({ ts: Date.now(), type });
@@ -54,24 +54,29 @@ function getMemberStats(guildId) {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const startOfYesterday = startOfToday - 86400000;
   const start7 = startOfToday - 6 * 86400000;
-  const start30 = startOfToday - 29 * 86400000;
+  const startPrevWeek = start7 - 7 * 86400000;
+  const startThisMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const startPrevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
 
   const tally = (from, to = Infinity) => {
-    let joins = 0, leaves = 0;
+    let joins = 0, leaves = 0, invites = 0;
     for (const ev of events) {
       if (ev.ts >= from && ev.ts < to) {
         if (ev.type === 'join') joins++;
         else if (ev.type === 'leave') leaves++;
+        else if (ev.type === 'invite') invites++;
       }
     }
-    return { joins, leaves, net: joins - leaves };
+    return { joins, leaves, net: joins - leaves, invites };
   };
 
   return {
     today: tally(startOfToday),
     yesterday: tally(startOfYesterday, startOfToday),
-    last7Days: tally(start7),
-    last30Days: tally(start30),
+    '7days': tally(start7),
+    previousWeek: tally(startPrevWeek, start7),
+    thisMonth: tally(startThisMonth),
+    previousMonth: tally(startPrevMonth, startThisMonth),
     total: tally(0)
   };
 }
