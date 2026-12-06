@@ -219,6 +219,9 @@
       padding: 12px;
       display: grid;
       gap: 4px;
+      overflow-y: auto;
+      max-height: calc(100vh - 64px);
+      overscroll-behavior: contain;
     }
 
     .sidebar-title {
@@ -5533,7 +5536,7 @@
       document.getElementById('triggerReplyInput').value = '';
       document.getElementById('triggerImageUrl').value = '';
       const btn = document.getElementById('resetUnsavedBtn');
-      runWithButtonFill(btn, () => loadSettings().then(() => renderTriggerPreview()), { doneText: 'Reset', failText: 'Failed' }).catch(() => {});
+      runWithButtonFill(btn, () => loadSettings().then(() => { renderTriggerPreview(); updateEditBotPreview(); }), { doneText: 'Reset', failText: 'Failed' }).catch(() => {});
     });
 
     let canEditBot = false;
@@ -5571,7 +5574,7 @@
         editBotSupportLink.style.pointerEvents = 'auto';
       }
       editBotSec?.querySelectorAll('.sub-box, .actions').forEach(box => {
-        box.hidden = !canEditBot;
+        box.hidden = false;
       });
       editBotSec?.querySelectorAll('input, textarea, select, button, [contenteditable="true"]').forEach(control => {
         if (control.id === 'editBotSupportLink') return;
