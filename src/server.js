@@ -883,6 +883,8 @@ function formatInviteMsg(tpl, { userTag, userMention, inviterTag, inviterMention
 
 client.on(Events.GuildMemberAdd, async member => {
   try {
+    const { recordMemberEvent } = require('./dataStore');
+    recordMemberEvent(member.guild.id, 'join');
     const settings = await fetchSettings(member.guild.id);
     await dispatchEventMessages(member.guild, member, 'join', settings);
     await sendLog(member.guild, settings, 'Member Joined', `<@${member.id}> (${member.user.tag}) joined the server.`, '#91dbac');
@@ -933,6 +935,8 @@ client.on(Events.GuildMemberAdd, async member => {
 
 client.on(Events.GuildMemberRemove, async member => {
   try {
+    const { recordMemberEvent } = require('./dataStore');
+    recordMemberEvent(member.guild.id, 'join');
     const settings = await fetchSettings(member.guild.id);
     await dispatchEventMessages(member.guild, member, 'leave', settings);
     await sendLog(member.guild, settings, 'Member Left', `${member.user?.tag || member.id} left the server.`, '#ffaaaa');
@@ -1363,11 +1367,13 @@ app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       hasEditBotAccess(req),
       getSupportInviteUrl()
     ]);
+    const { getMemberStats } = require('./dataStore');
     res.set('Cache-Control', 'no-store');
     res.json({
       user: req.session.user,
       canEditBot,
       supportInviteUrl,
+      memberStats: getMemberStats(req.params.guildId),
       guild: {
         id: g.id,
         name: g.name,
@@ -2043,6 +2049,15 @@ async function hasEditBotAccess(req) {
     }
   } catch (err) {
     console.warn('[EditBot Check Error]', err.message);
+  }
+  const gid = String(req.params?.guildId || '').trim();
+  if (gid) {
+    try {
+      const { readGuildData } = require('./dataStore');
+      const gd = readGuildData(gid);
+      if (gd.edit_bot === true) return true;
+      if (gd.edit_bot === false) return false;
+    } catch {}
   }
   const access = readOwnerAccess();
   return access.editBotUsers.some(u => String(u.id || u).trim() === uid);
