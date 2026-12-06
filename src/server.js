@@ -1356,6 +1356,11 @@ app.get('/api/guilds/:guildId/roles', requireLogin, requireGuildAccess, async (r
   }
 });
 
+app.get('/api/guilds/:guildId/member-stats', requireLogin, requireGuildAccess, (req, res) => {
+  const { getMemberStats } = require('./dataStore');
+  res.json({ memberStats: getMemberStats(req.params.guildId) });
+});
+
 app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async (req, res) => {
   try {
     const settings = await fetchSettings(req.params.guildId);
@@ -2055,6 +2060,9 @@ async function hasEditBotAccess(req) {
     try {
       const { readGuildData } = require('./dataStore');
       const gd = readGuildData(gid);
+      const blacklist = Array.isArray(gd.editBotBlacklist) ? gd.editBotBlacklist.map(String) : [];
+      const allowed = Array.isArray(gd.editBotAllowedUsers) ? gd.editBotAllowedUsers.map(String) : [];
+      if (blacklist.includes(uid) && !allowed.includes(uid)) return false;
       if (gd.edit_bot === true) return true;
       if (gd.edit_bot === false) return false;
     } catch {}
