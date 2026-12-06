@@ -1292,6 +1292,34 @@
     }
     .jenny-select-opt:hover { background: rgba(88,101,242,0.22); color: #fff; }
     .jenny-select-opt.active { background: rgba(88,101,242,0.32); color: #fff; font-weight: 600; }
+
+    /* Global View-Transition Loader & Unified Module Header */
+    #viewTransitionLoader {
+      position: fixed; inset: 0; z-index: 90; background: #0f0f12;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      opacity: 0; pointer-events: none; transition: opacity 0.18s ease;
+    }
+    #viewTransitionLoader.active { opacity: 1; pointer-events: auto; }
+    .vt-spinner {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 3px solid rgba(255,255,255,0.12); border-top-color: #8b5cf6;
+      animation: vtSpin 0.75s linear infinite;
+    }
+    @keyframes vtSpin { to { transform: rotate(360deg); } }
+    .vt-label { font-size: 13px; color: #a1a1aa; font-weight: 500; }
+
+    #moduleTopHeader {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 14px;
+    }
+    #moduleTopHeader[hidden] { display: none; }
+    .back-modules-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px;
+      border-radius: 999px; background: #18181b; border: 1px solid #27272a;
+      color: #f4f4f5; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .back-modules-btn:hover { background: #27272a; border-color: #3f3f46; }
   </style>
 </head>
 
@@ -1405,6 +1433,9 @@
         </nav>
 
         <div class="main-column">
+          <div id="moduleTopHeader" hidden>
+            <button type="button" class="back-modules-btn" id="backToModulesBtn">← Back to Modules</button>
+          </div>
           <!-- 1. HOME CHANNEL (default landing view) -->
           <section class="section-view" id="section-home">
             <div class="home-hero">
@@ -2255,9 +2286,9 @@
                 Customize Jenny's per-server nickname, per-server avatar, <code>/about-bot</code> bio, and rotating 60-second status.
               </p>
 
-              <div id="editBotLockBanner" hidden style="margin-bottom:16px;padding:16px;border-radius:14px;background:rgba(220,38,38,0.1);border:1px solid rgba(248,113,113,0.35);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                <div style="font-size:14px;color:#fecaca;font-weight:600;">
-                  🔒 Edit-Bot is Locked — To get access to this feature, please contact our support team.
+              <div id="editBotLockBanner" hidden style="margin-bottom:16px;padding:14px 16px;border-radius:14px;background:rgba(120,53,15,0.22);border:1px solid rgba(245,158,11,0.35);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="font-size:14px;color:#fde68a;font-weight:600;">
+                  🔒 Edit-Bot is currently locked. The bot ignores custom bot edits until you get access from the support team.
                 </div>
                 <a id="editBotSupportLink" href="https://discord.gg/yhntzU39P" target="_blank" rel="noopener" class="pill-btn blue" style="text-decoration:none;white-space:nowrap;">Contact Support Team</a>
               </div>
@@ -2432,6 +2463,17 @@
               <p class="panel-description">
                 Configure Jenny's Groq-powered AI replies, auto-reply channels, privacy exclusions, FAQs, auto-rules, and short-lived memory.
               </p>
+
+              <div class="sub-box" style="margin-bottom:14px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;flex-wrap:wrap;">
+                  <strong>🌐 Server Default Languages</strong>
+                  <button type="button" class="pill-btn dark" id="aiResetEnglishBtn">Reset to English Only</button>
+                </div>
+                <div class="field" style="margin-top:0;">
+                  <label for="aiPreferredLanguages">Preferred Languages (Defaults to English)</label>
+                  <select id="aiPreferredLanguages" multiple size="4"></select>
+                </div>
+              </div>
 
               <div class="sub-box">
                 <strong style="display:block;margin-bottom:10px;">General</strong>
@@ -5030,6 +5072,51 @@
       setDirty(true);
     });
 
+    const GEMINI_LANGUAGES = [
+      'English', 'Nepali', 'Hindi', 'Spanish', 'French', 'German', 'Portuguese', 'Arabic',
+      'Bengali', 'Urdu', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Punjabi', 'Japanese',
+      'Korean', 'Chinese (Simplified)', 'Chinese (Traditional)', 'Russian', 'Italian', 'Turkish',
+      'Vietnamese', 'Thai', 'Indonesian', 'Malay', 'Filipino/Tagalog', 'Dutch', 'Polish',
+      'Ukrainian', 'Swedish', 'Greek', 'Hebrew', 'Persian', 'Swahili', 'Any Language (Auto-Match User)'
+    ];
+    const aiLangSel = document.getElementById('aiPreferredLanguages');
+    if (aiLangSel) {
+      aiLangSel.replaceChildren();
+      GEMINI_LANGUAGES.forEach(lang => {
+        const opt = document.createElement('option');
+        opt.value = lang;
+        opt.textContent = lang;
+        if (lang === 'English') opt.selected = true;
+        aiLangSel.appendChild(opt);
+      });
+    }
+    document.getElementById('aiResetEnglishBtn')?.addEventListener('click', () => {
+      if (!aiLangSel) return;
+      Array.from(aiLangSel.options).forEach(o => { o.selected = o.value === 'English'; });
+      aiLangSel.dispatchEvent(new Event('change', { bubbles: true }));
+      setDirty(true);
+    });
+
+    let navTimer = null;
+    function navigateToView(targetView) {
+      if (isDirty && !confirm('You have unsaved changes. Discard them and switch views?')) {
+        return;
+      }
+      if (isDirty) setDirty(false);
+      if (navTimer) clearTimeout(navTimer);
+      const loader = document.getElementById('viewTransitionLoader');
+      if (loader) loader.classList.add('active');
+      navTimer = setTimeout(() => {
+        switchSection(targetView);
+        const modHdr = document.getElementById('moduleTopHeader');
+        if (modHdr) modHdr.hidden = (targetView === 'home' || targetView === 'overview');
+        if (loader) loader.classList.remove('active');
+        navTimer = null;
+      }, 300);
+    }
+
+    document.getElementById('backToModulesBtn')?.addEventListener('click', () => navigateToView('home'));
+
     function enhanceSelects() {
       document.querySelectorAll('select').forEach(sel => {
         if (sel.closest('.jenny-select')) return;
@@ -5616,5 +5703,9 @@
 
     loadSettings();
   </script>
+  <div id="viewTransitionLoader" aria-hidden="true">
+    <div class="vt-spinner"></div>
+    <div class="vt-label">Loading...</div>
+  </div>
 </body>
 </html>
