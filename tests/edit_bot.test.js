@@ -17,6 +17,7 @@ test('server.html hides Edit-Bot by default when locked and has #homeMemberStats
   assert.doesNotMatch(html, /id="editBotLockBanner"/);
   assert.match(html, /function applyEditBotLockState/);
   assert.match(html, /id="homeMemberStatsCard"/);
+  assert.equal((html.match(/id="homeMemberStatsCard"/g) || []).length, 1);
   assert.match(html, /function renderMemberStats/);
 });
 
