@@ -283,9 +283,13 @@
     .section-view[hidden] { display: none; }
     .section-view:not([hidden]) { animation: slide-panel-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
     .section-view.slide-panel-leave { animation: slide-panel-leave 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .slide-panel { position: absolute; inset: 0; width: 100%; }
+    .slide-panel { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
     .slide-panel.slide-panel-enter { animation: slide-panel-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
     .slide-panel.slide-panel-leave { animation: slide-panel-leave 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .slide-panel.slide-panel-enter,
+    .slide-panel.slide-panel-leave { transform: none !important; opacity: 1 !important; }
+    /* Ensure parent sections establish a containing block for absolute slide panels */
+    .section-view { position: relative; overflow: hidden; }
 
     @keyframes slide-panel-enter {
       from { opacity: 0; transform: translateX(28px); }
@@ -1876,6 +1880,69 @@
                 <button type="submit" class="save-btn">Save Welcomer Settings</button>
                 <div class="notice save-notice" role="status"></div>
               </div>
+
+              <!-- Welcomer sub-editor slide panels -->
+              <div class="slide-panel" id="sub-welcome-join" hidden>
+                <div class="sub-header" style="margin-bottom:14px;">
+                  <button type="button" class="pill-btn dark" onclick="slidePanel('sub-welcome-join', 'section-welcome', 'leave')">â† Back to Welcomer</button>
+                  <h2 style="margin:0 0 8px 0;">Join Message Editor</h2>
+                  <p style="color:var(--muted);font-size:13px;">Configure the message sent when a user joins the server.</p>
+                </div>
+                <div id="sub-welcome-join-content" style="padding:16px;">
+                  <div class="field"><label>Message Text</label><textarea id="sub-welcome-join-msg" placeholder="Welcome {mention} to {server}!"></textarea></div>
+                  <div class="field"><label>Embed Title</label><input id="sub-welcome-join-title" type="text" placeholder="Welcome To Our Server"></div>
+                  <div class="field"><label>Embed Description</label><textarea id="sub-welcome-join-desc" placeholder="Welcome to {server}, {user}!"></textarea></div>
+                  <div class="actions" style="margin-top:14px;">
+                    <button type="button" class="pill-btn dark" onclick="slidePanel('sub-welcome-join', 'section-welcome', 'leave')">Cancel</button>
+                    <button type="button" class="save-btn">Save Join Message</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="slide-panel" id="sub-welcome-leave" hidden>
+                <div class="sub-header" style="margin-bottom:14px;">
+                  <button type="button" class="pill-btn dark" onclick="slidePanel('sub-welcome-leave', 'section-welcome', 'leave')">â† Back to Welcomer</button>
+                  <h2 style="margin:0 0 8px 0;">Leave Message Editor</h2>
+                  <p style="color:var(--muted);font-size:13px;">Configure the message sent when a user leaves the server.</p>
+                </div>
+                <div id="sub-welcome-leave-content" style="padding:16px;">
+                  <div class="field"><label>Message Text</label><textarea id="sub-welcome-leave-msg" placeholder="{user} left the server."></textarea></div>
+                  <div class="actions" style="margin-top:14px;">
+                    <button type="button" class="pill-btn dark" onclick="slidePanel('sub-welcome-leave', 'section-welcome', 'leave')">Cancel</button>
+                    <button type="button" class="save-btn">Save Leave Message</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="slide-panel" id="sub-welcome-boost" hidden>
+                <div class="sub-header" style="margin-bottom:14px;">
+                  <button type="button" class="pill-btn dark" onclick="slidePanel('sub-welcome-boost', 'section-welcome', 'leave')">â† Back to Welcomer</button>
+                  <h2 style="margin:0 0 8px 0;">Boost Message Editor</h2>
+                  <p style="color:var(--muted);font-size:13px;">Configure the message sent when a user boosts the server.</p>
+                </div>
+                <div id="sub-welcome-boost-content" style="padding:16px;">
+                  <div class="field"><label>Message Text</label><textarea id="sub-welcome-boost-msg" placeholder="{user} just boosted the server!"></textarea></div>
+                  <div class="actions" style="margin-top:14px;">
+                    <button type="button" class="pill-btn dark" onclick="slidePanel('sub-welcome-boost', 'section-welcome', 'leave')">Cancel</button>
+                    <button type="button" class="save-btn">Save Boost Message</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="slide-panel" id="sub-welcome-role" hidden>
+                <div class="sub-header" style="margin-bottom:14px;">
+                  <button type="button" class="pill-btn dark" onclick="slidePanel('sub-welcome-role', 'section-welcome', 'leave')">â† Back to Welcomer</button>
+                  <h2 style="margin:0 0 8px 0;">Role Message Editor</h2>
+                  <p style="color:var(--muted);font-size:13px;">Configure the message sent when a user gets or loses a role.</p>
+                </div>
+                <div id="sub-welcome-role-content" style="padding:16px;">
+                  <div class="field"><label>Message Text</label><textarea id="sub-welcome-role-msg" placeholder="{user} got the {role} role!"></textarea></div>
+                  <div class="actions" style="margin-top:14px;">
+                    <button type="button" class="pill-btn dark" onclick="slidePanel('sub-welcome-role', 'section-welcome', 'leave')">Cancel</button>
+                    <button type="button" class="save-btn">Save Role Message</button>
+                  </div>
+                </div>
+              </div>
             </section>
 
             <!-- 4. EMBED BUILDER CHANNEL -->
@@ -2305,6 +2372,56 @@
               <div class="actions">
                 <button type="submit" class="save-btn">Save Anti-Raid Settings</button>
                 <div class="notice save-notice" role="status"></div>
+              </div>
+
+              <!-- Anti-Raid sub-editor slide panels -->
+              <div class="slide-panel" id="sub-antiraid-joinflood" hidden>
+                <div class="sub-header" style="margin-bottom:14px;">
+                  <button type="button" class="pill-btn dark" onclick="slidePanel('sub-antiraid-joinflood', 'section-antiraid', 'leave')">â† Back to Anti-Raid</button>
+                  <h2 style="margin:0 0 8px 0;">Join Flood Protection</h2>
+                  <p style="color:var(--muted);font-size:13px;">Configure join flood limits and time windows.</p>
+                </div>
+                <div style="padding:16px;">
+                  <div class="field"><label>Max Joins</label><input id="sub-ar-joinLimit" type="number" min="2" max="50" value="5"></div>
+                  <div class="field"><label>Time Window (seconds)</label><input id="sub-ar-timeWindow" type="number" min="3" max="120" value="10"></div>
+                  <div class="field"><label>Min Account Age (days)</label><input id="sub-ar-minAge" type="number" min="0" max="365" value="3"></div>
+                  <div class="field"><label>Action</label><select id="sub-ar-action"><option>kick</option><option>ban</option><option>timeout</option></select></div>
+                  <div class="actions" style="margin-top:14px;">
+                    <button type="button" class="pill-btn dark" onclick="slidePanel('sub-antiraid-joinflood', 'section-antiraid', 'leave')">Cancel</button>
+                    <button type="button" class="save-btn">Save Join Flood Settings</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="slide-panel" id="sub-antiraid-massping" hidden>
+                <div class="sub-header" style="margin-bottom:14px;">
+                  <button type="button" class="pill-btn dark" onclick="slidePanel('sub-antiraid-massping', 'section-antiraid', 'leave')">â† Back to Anti-Raid</button>
+                  <h2 style="margin:0 0 8px 0;">Mass Ping Protection</h2>
+                  <p style="color:var(--muted);font-size:13px;">Configure mass mention/mention limits.</p>
+                </div>
+                <div style="padding:16px;">
+                  <div class="field"><label>Max Mentions per Message</label><input id="sub-ar-maxMentions" type="number" min="1" max="50" value="5"></div>
+                  <div class="field"><label>Max Roles per Message</label><input id="sub-ar-maxRoles" type="number" min="1" max="20" value="3"></div>
+                  <div class="actions" style="margin-top:14px;">
+                    <button type="button" class="pill-btn dark" onclick="slidePanel('sub-antiraid-massping', 'section-antiraid', 'leave')">Cancel</button>
+                    <button type="button" class="save-btn">Save Mass Ping Settings</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="slide-panel" id="sub-antiraid-trusted" hidden>
+                <div class="sub-header" style="margin-bottom:14px;">
+                  <button type="button" class="pill-btn dark" onclick="slidePanel('sub-antiraid-trusted', 'section-antiraid', 'leave')">â† Back to Anti-Raid</button>
+                  <h2 style="margin:0 0 8px 0;">Trusted / Bypass Users</h2>
+                  <p style="color:var(--muted);font-size:13px;">Users who bypass Anti-Raid checks.</p>
+                </div>
+                <div style="padding:16px;">
+                  <div class="field"><label>Trusted User IDs (comma-separated)</label><input id="sub-ar-trustedUsers" type="text" placeholder="123456789012345678, 987654321098765432"></div>
+                  <div class="actions" style="margin-top:14px;">
+                    <button type="button" class="pill-btn dark" onclick="slidePanel('sub-antiraid-trusted', 'section-antiraid', 'leave')">Cancel</button>
+                    <button type="button" class="save-btn">Save Trusted Users</button>
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -2820,6 +2937,11 @@
     function applyEditBotAccessUI(settings) {
       const unlocked = settings?.canEditBot === true && settings?.isEditBotBlacklisted !== true;
       window.__editBotUnlocked = unlocked;
+      console.log('[EditBotUI]', {
+        canEditBot: settings?.canEditBot,
+        isEditBotBlacklisted: settings?.isEditBotBlacklisted,
+        unlocked: window.__editBotUnlocked
+      });
       const gated = document.querySelectorAll('.editbot-gated');
       gated.forEach(el => {
         if (unlocked) {
@@ -2886,39 +3008,59 @@
       }
       const currentEl = document.getElementById(`section-${currentVisible}`);
       const targetEl = document.getElementById(`section-${target}`);
+      const cleanupSlide = (el) => {
+        el.classList.remove('slide-panel-enter', 'slide-panel-leave');
+        el.style.transform = '';
+        el.style.opacity = '';
+      };
       if (currentEl && currentEl !== targetEl) {
         currentEl.classList.add('slide-panel-leave');
-        setTimeout(() => {
+        const onLeaveEnd = (e) => {
+          if (e.animationName !== 'slide-panel-leave') return;
+          currentEl.removeEventListener('animationend', onLeaveEnd);
           document.querySelectorAll('.section-view').forEach(el => {
             el.hidden = el.id !== `section-${target}`;
-            el.classList.remove('slide-panel-leave');
+            cleanupSlide(el);
           });
-          if (targetEl) targetEl.classList.add('slide-panel-enter');
+          if (targetEl) {
+            targetEl.hidden = false;
+            targetEl.classList.add('slide-panel-enter');
+            const onEnterEnd = (ev) => {
+              if (ev.animationName !== 'slide-panel-enter') return;
+              targetEl.removeEventListener('animationend', onEnterEnd);
+              cleanupSlide(targetEl);
+            };
+            targetEl.addEventListener('animationend', onEnterEnd);
+          }
           document.querySelectorAll('.nav-channel').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.section === target);
           });
           if (window.location.hash !== `#${target}`) {
             history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${target}`);
           }
-          requestAnimationFrame(() => {
-            if (targetEl) targetEl.classList.remove('slide-panel-enter');
-          });
-        }, 240);
+        };
+        currentEl.addEventListener('animationend', onLeaveEnd);
       } else {
         document.querySelectorAll('.section-view').forEach(el => {
           el.hidden = el.id !== `section-${target}`;
-          el.classList.remove('slide-panel-leave');
+          cleanupSlide(el);
         });
-        if (targetEl) targetEl.classList.add('slide-panel-enter');
+        if (targetEl) {
+          targetEl.hidden = false;
+          targetEl.classList.add('slide-panel-enter');
+          const onEnterEnd = (e) => {
+            if (e.animationName !== 'slide-panel-enter') return;
+            targetEl.removeEventListener('animationend', onEnterEnd);
+            cleanupSlide(targetEl);
+          };
+          targetEl.addEventListener('animationend', onEnterEnd);
+        }
         document.querySelectorAll('.nav-channel').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.section === target);
         });
         if (window.location.hash !== `#${target}`) {
           history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${target}`);
         }
-        requestAnimationFrame(() => {
-          if (targetEl) targetEl.classList.remove('slide-panel-enter');
-        });
       }
     }
 
@@ -2926,21 +3068,46 @@
       const parent = document.getElementById(parentId);
       const panel = document.getElementById(panelId);
       if (!parent || !panel) return;
+      const cleanup = (el) => {
+        el.classList.remove('slide-panel-enter', 'slide-panel-leave');
+        el.style.transform = '';
+        el.style.opacity = '';
+      };
       if (direction === 'enter') {
         parent.hidden = true;
         panel.hidden = false;
         panel.classList.remove('slide-panel-leave');
-        requestAnimationFrame(() => panel.classList.add('slide-panel-enter'));
+        cleanup(panel);
+        requestAnimationFrame(() => {
+          panel.classList.add('slide-panel-enter');
+          const onEnd = (e) => {
+            if (e.animationName !== 'slide-panel-enter') return;
+            panel.removeEventListener('animationend', onEnd);
+            cleanup(panel);
+          };
+          panel.addEventListener('animationend', onEnd);
+        });
       } else {
         panel.classList.remove('slide-panel-enter');
         panel.classList.add('slide-panel-leave');
-        setTimeout(() => {
+        const onLeaveEnd = (e) => {
+          if (e.animationName !== 'slide-panel-leave') return;
+          panel.removeEventListener('animationend', onLeaveEnd);
           panel.hidden = true;
-          panel.classList.remove('slide-panel-leave');
+          cleanup(panel);
           parent.hidden = false;
-          requestAnimationFrame(() => parent.classList.add('slide-panel-enter'));
-          setTimeout(() => parent.classList.remove('slide-panel-enter'), 240);
-        }, 240);
+          cleanup(parent);
+          requestAnimationFrame(() => {
+            parent.classList.add('slide-panel-enter');
+            const onEnterEnd = (ev) => {
+              if (ev.animationName !== 'slide-panel-enter') return;
+              parent.removeEventListener('animationend', onEnterEnd);
+              cleanup(parent);
+            };
+            parent.addEventListener('animationend', onEnterEnd);
+          });
+        };
+        panel.addEventListener('animationend', onLeaveEnd);
       }
     }
 
@@ -3853,6 +4020,7 @@
         : null;
       renderActiveEvent();
       renderEditor();
+      slidePanel('section-welcome', `sub-welcome-${activeEvent}`, 'enter');
     });
 
     document.getElementById('activeEventEnabled').addEventListener('change', e => {
