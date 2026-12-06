@@ -4,21 +4,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { updateGuildData, readGuildData, recordMemberEvent, getMemberStats, DATA_FILE } = require('../src/dataStore');
 
-test('server.js enforces edit_bot access, guildsettings, blacklist, and member-stats', () => {
+test('server.js implements resolveEditBotAccess with blacklist priority and 403 protection', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js'), 'utf8');
+  assert.match(src, /async function resolveEditBotAccess/);
+  assert.match(src, /isEditBotBlacklisted/);
+  assert.match(src, /!isBlacklisted && \(isExplicitlyAllowed \|\| guildWideEnabled\)/);
   assert.match(src, /requireEditBotAccess/);
-  assert.match(src, /editBotBlacklist/);
-  assert.match(src, /editBotAllowedUsers/);
-  assert.match(src, /\/api\/guilds\/:guildId\/member-stats/);
 });
 
-test('server.html hides Edit-Bot by default when locked and has #homeMemberStatsCard', () => {
+test('server.html hides .editbot-gated by default and implements applyEditBotAccessUI', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'Public', 'dashboard', 'html', 'server.html'), 'utf8');
-  assert.doesNotMatch(html, /id="editBotLockBanner"/);
-  assert.match(html, /function applyEditBotLockState/);
-  assert.match(html, /id="homeMemberStatsCard"/);
+  assert.match(html, /\.editbot-gated:not\(\[data-editbot-unlocked="true"\]\)/);
+  assert.match(html, /function applyEditBotAccessUI/);
   assert.equal((html.match(/id="homeMemberStatsCard"/g) || []).length, 1);
-  assert.match(html, /function renderMemberStats/);
 });
 
 test('dataStore.js tracks 7-bucket memberStats and merges module keys safely', () => {

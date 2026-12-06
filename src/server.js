@@ -1368,8 +1368,8 @@ app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       ? await client.guilds.fetch({ guild: req.params.guildId, force: true }).catch(() => null)
       : null;
     const g = freshGuild || req.guild;
-    const [canEditBot, supportInviteUrl] = await Promise.all([
-      hasEditBotAccess(req),
+    const [{ canEditBot, isEditBotBlacklisted }, supportInviteUrl] = await Promise.all([
+      resolveEditBotAccess(req),
       getSupportInviteUrl()
     ]);
     const { getMemberStats } = require('./dataStore');
@@ -1377,6 +1377,7 @@ app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
     res.json({
       user: req.session.user,
       canEditBot,
+      isEditBotBlacklisted,
       supportInviteUrl,
       memberStats: getMemberStats(req.params.guildId),
       guild: {
