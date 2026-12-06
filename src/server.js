@@ -1428,6 +1428,12 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       updatedAt: new Date()
     };
 
+    if (!(await hasEditBotAccess(req))) {
+      delete setPayload.botBio;
+      delete setPayload.botNickname;
+      delete setPayload.botAvatarUrl;
+    }
+
     if (validation.value.autoRole) {
       setPayload.autoRole = sanitizeAutoRoleConfig(validation.value.autoRole, existing?.autoRole || {});
     } else {

@@ -1344,7 +1344,6 @@
     </div>
 
     <div class="topbar-right">
-      <button type="button" class="pill-btn dark" id="resetUnsavedBtn" title="Discard unsaved edits and restore last saved settings" hidden>↺ Reset</button>
       <div style="position:relative;">
         <button type="button" class="user-pill" id="topbarUserPill" style="cursor:pointer;" hidden></button>
         <div id="topbarUserMenu" class="srv-menu" style="right:0;left:auto;width:185px;" hidden>
@@ -2800,7 +2799,6 @@
 
     function setDirty(dirty) {
       isDirty = dirty;
-      document.getElementById('resetUnsavedBtn').hidden = !dirty;
       document.getElementById('unsavedBar').hidden = !dirty;
     }
 
@@ -4605,7 +4603,28 @@
           }).filter(f => f.trigger && f.answer),
           cooldownSeconds: Number(document.getElementById('aiCooldown').value || 5),
           maxRepliesPerUser: Number(document.getElementById('aiMaxReplies').value || 5),
-          memoryEnabled: document.getElementById('aiMemoryEnabled').checked
+          memoryEnabled: document.getElementById('aiMemoryEnabled').checked,
+          preferredLanguages: Array.from(document.getElementById('aiPreferredLanguages')?.selectedOptions || []).map(o => o.value)
+        },
+        antiRaid: {
+          enabled: document.getElementById('antiRaidEnabled')?.checked === true,
+          on: document.getElementById('antiRaidEnabled')?.checked === true,
+          logChannelId: document.getElementById('antiRaidLogChannel')?.value || '',
+          log: document.getElementById('antiRaidLogChannel')?.value || '',
+          bypassRoleIds: Array.from(document.getElementById('antiRaidBypassRoles')?.selectedOptions || []).map(o => o.value),
+          trust_users: (document.getElementById('antiRaidTrustUsers')?.value || '').split(',').map(s => s.trim()).filter(Boolean),
+          bypass: {
+            admin: document.getElementById('arBypassAdmin')?.checked !== false,
+            manage_guild: document.getElementById('arBypassManageGuild')?.checked === true,
+            mods: document.getElementById('arBypassMods')?.checked === true
+          },
+          ...antiRaidModsState
+        },
+        inviteTracker: {
+          enabled: document.getElementById('inviteTrackerEnabled')?.checked === true,
+          channelId: document.getElementById('inviteTrackerChannel')?.value || '',
+          joinMessage: document.getElementById('inviteTrackerJoinMsg')?.value || '',
+          leaveMessage: document.getElementById('inviteTrackerLeaveMsg')?.value || ''
         },
         logChannelId: document.getElementById('logChannelId').value.trim(),
         logging: {
@@ -4640,32 +4659,38 @@
       };
 
       const saveButtons = document.querySelectorAll('.save-btn');
+      const barSaveBtn = document.getElementById('barSaveBtn');
+      const barResetBtn = document.getElementById('barResetBtn');
       saveButtons.forEach(btn => { btn.disabled = true; });
-      showAllSaveNotices('Saving…');
+      if (barResetBtn) barResetBtn.disabled = true;
 
       try {
-        const response = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/settings`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(settings)
-        });
+        await runWithButtonFill(barSaveBtn, async () => {
+          if (barSaveBtn) barSaveBtn.textContent = 'Saving…';
+          const response = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/settings`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(settings)
+          });
 
-        if (response.status === 401) {
-          window.location.assign('/auth/discord?next=dashboard');
-          return;
-        }
-        if (!response.ok) {
-          throw new Error(await readError(response));
-        }
-
-        updateHomeStats();
-        setDirty(false);
-        showAllSaveNotices('Settings saved and synced to Jenny!', 'success');
+          if (response.status === 401) {
+            window.location.assign('/auth/discord?next=dashboard');
+            return;
+          }
+          if (!response.ok) {
+            throw new Error(await readError(response));
+          }
+          const savedData = await response.json().catch(() => ({}));
+          lastSavedSnapshot = JSON.parse(JSON.stringify(savedData.settings || settings));
+          updateHomeStats();
+          setTimeout(() => setDirty(false), 1200);
+        }, { doneText: 'Saved', failText: 'Failed' });
       } catch (error) {
         console.error('Could not save guild settings:', error);
         showAllSaveNotices(error.message || 'Could not save settings.', 'error');
       } finally {
         saveButtons.forEach(btn => { btn.disabled = false; });
+        if (barResetBtn) barResetBtn.disabled = false;
       }
     });
 
@@ -5698,7 +5723,37 @@
     }).catch(() => {});
 
     document.getElementById('barResetBtn').addEventListener('click', () => {
-      document.getElementById('resetUnsavedBtn').click();
+      if (!lastSavedSnapshot) return;
+      const snap = JSON.parse(JSON.stringify(lastSavedSnapshot));
+      const setEl = (id, prop, val) => { const el = document.getElementById(id); if (el) el[prop] = val; };
+
+      // Restore Edit-Bot fields & preview locally
+      setEl('botProfileNickname', 'value', snap.botNickname || '');
+      setEl('botProfileAvatarUrl', 'value', snap.botAvatarUrl || '');
+      setEl('botProfileBio', 'value', snap.botBio || '');
+      updateEditBotPreview();
+
+      // Restore module toggles & Anti-Raid locally
+      setEl('welcomeEnabled', 'checked', snap.welcomeEnabled === true);
+      setEl('navWelcomeToggle', 'checked', snap.welcomeEnabled === true);
+      setEl('loggingEnabled', 'checked', snap.logging?.enabled === true);
+      setEl('navLoggingToggle', 'checked', snap.logging?.enabled === true);
+      setEl('navAiJennyToggle', 'checked', snap.aiJenny?.enabled === true);
+
+      const ar = snap.antiRaid || {};
+      setEl('antiRaidEnabled', 'checked', ar.enabled === true);
+      setEl('navAntiRaidToggle', 'checked', ar.enabled === true);
+      setEl('antiRaidLogChannel', 'value', ar.logChannelId || ar.log || '');
+      setEl('arBypassAdmin', 'checked', ar.bypass?.admin !== false);
+      setEl('arBypassManageGuild', 'checked', ar.bypass?.manage_guild === true);
+      setEl('arBypassMods', 'checked', ar.bypass?.mods === true);
+      setEl('antiRaidTrustUsers', 'value', Array.isArray(ar.trust_users) ? ar.trust_users.join(', ') : '');
+      AR_MODS_META.forEach(m => {
+        antiRaidModsState[m.key] = { ...m.def, ...(ar[m.key] || {}) };
+      });
+      renderAntiRaidModsUI();
+      enhanceSelects();
+      setDirty(false);
     });
     document.getElementById('barSaveBtn').addEventListener('click', () => {
       form.requestSubmit();
