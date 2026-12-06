@@ -1144,16 +1144,7 @@
       transform: translateY(0) scale(0.98);
     }
 
-    @keyframes pulseGlow {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(88, 101, 242, 0.4); }
-      50% { box-shadow: 0 0 0 6px rgba(88, 101, 242, 0); }
-    }
-
-    .save-btn.is-saving, #resetUnsavedBtn.is-resetting {
-      animation: pulseGlow 1s infinite;
-      opacity: 0.85;
-      pointer-events: none;
-    }
+  </style>
 
     .msg-row {
       display: flex;
@@ -4661,35 +4652,41 @@
       const saveButtons = document.querySelectorAll('.save-btn');
       const barSaveBtn = document.getElementById('barSaveBtn');
       const barResetBtn = document.getElementById('barResetBtn');
+      const origBarSaveText = barSaveBtn ? barSaveBtn.textContent : 'Save changes';
       saveButtons.forEach(btn => { btn.disabled = true; });
+      if (barSaveBtn) { barSaveBtn.disabled = true; barSaveBtn.textContent = 'Saving ...'; }
       if (barResetBtn) barResetBtn.disabled = true;
 
       try {
-        await runWithButtonFill(barSaveBtn, async () => {
-          if (barSaveBtn) barSaveBtn.textContent = 'Saving…';
-          const response = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/settings`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(settings)
-          });
+        const response = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/settings`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(settings)
+        });
 
-          if (response.status === 401) {
-            window.location.assign('/auth/discord?next=dashboard');
-            return;
-          }
-          if (!response.ok) {
-            throw new Error(await readError(response));
-          }
-          const savedData = await response.json().catch(() => ({}));
-          lastSavedSnapshot = JSON.parse(JSON.stringify(savedData.settings || settings));
-          updateHomeStats();
-          setTimeout(() => setDirty(false), 1200);
-        }, { doneText: 'Saved', failText: 'Failed' });
+        if (response.status === 401) {
+          window.location.assign('/auth/discord?next=dashboard');
+          return;
+        }
+        if (!response.ok) {
+          throw new Error(await readError(response));
+        }
+        const savedData = await response.json().catch(() => ({}));
+        lastSavedSnapshot = JSON.parse(JSON.stringify(savedData.settings || settings));
+        updateHomeStats();
+        if (barSaveBtn) barSaveBtn.textContent = 'Saved';
+        setTimeout(() => {
+          setDirty(false);
+          if (barSaveBtn) barSaveBtn.textContent = origBarSaveText;
+        }, 900);
+        showAllSaveNotices('Settings saved!', 'success');
       } catch (error) {
         console.error('Could not save guild settings:', error);
+        if (barSaveBtn) barSaveBtn.textContent = origBarSaveText;
         showAllSaveNotices(error.message || 'Could not save settings.', 'error');
       } finally {
         saveButtons.forEach(btn => { btn.disabled = false; });
+        if (barSaveBtn) barSaveBtn.disabled = false;
         if (barResetBtn) barResetBtn.disabled = false;
       }
     });
@@ -5553,16 +5550,7 @@
       }
     }
 
-    document.getElementById('resetUnsavedBtn').addEventListener('click', () => {
-      if (!lastSavedSnapshot) return;
-      editingTriggerIdx = -1;
-      document.getElementById('addTriggerBtn').textContent = '+ Add Trigger';
-      document.getElementById('triggerWordInput').value = '';
-      document.getElementById('triggerReplyInput').value = '';
-      document.getElementById('triggerImageUrl').value = '';
-      const btn = document.getElementById('resetUnsavedBtn');
-      runWithButtonFill(btn, () => loadSettings().then(() => { renderTriggerPreview(); updateEditBotPreview(); }), { doneText: 'Reset', failText: 'Failed' }).catch(() => {});
-    });
+
 
     let canEditBot = false;
     let editBotSupportUrl = 'https://discord.gg/yhntzU39P';
