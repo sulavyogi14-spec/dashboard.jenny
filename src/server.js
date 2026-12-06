@@ -647,31 +647,99 @@ async function fetchSettings(guildId) {
   return merged;
 }
 
-async function fetchEditBotGuildDoc(guildId) {
+function getDocField(doc, ...candidates) {
+  for (const c of candidates) {
+    if (doc[c] !== undefined) return doc[c];
+  }
+  return undefined;
+}
+
+function getDocStringArray(doc, ...candidates) {
+  const val = getDocField(doc, ...candidates);
+  return Array.isArray(val) ? val.map(String).map(s => String(s).trim()) : [];
+}
+
+async function fetchEditBotGuildDoc(guildId, userId) {
+  const gid = String(guildId || '').trim();
+  const uid = String(userId || '').trim();
+  let merged = {};
+
+  // 1. Guild settings from MongoDB guildsettings (primary)
   try {
-    const stored = await GuildSettings.findOne({ guildId: String(guildId).trim() }).lean();
-    if (stored) return stored;
+    const stored = await GuildSettings.findOne({ guildId: gid }).lean();
+    if (stored) merged = { ...stored };
   } catch {}
+
+  // 2. Alias collections / keys used by Jenny-Owner-Panel
+  if (!merged || Object.keys(merged).length === 0) {
+    try {
+      const db = mongoose.connection?.db;
+      if (db) {
+        for (const col of ['guild_settings', 'editbot_access', 'owner_settings']) {
+          const d = await db.collection(col).findOne({ $or: [
+            { guildId: gid }, { guild_id: gid }, { _id: gid }
+          ] }).lean();
+          if (d) { merged = { ...d, _matchedCollection: col }; break; }
+        }
+      }
+    } catch {}
+  }
+
+  // 3. Global / user-level Owner Panel access (edit_bot granted per userId)
+  if (uid) {
+    try {
+      const db = mongoose.connection?.db;
+      if (db) {
+        for (const col of ['user_feature_access', 'featureaccesses', 'editbot_access', 'owner_settings']) {
+          const d = await db.collection(col).findOne({ $or: [
+            { userId: uid }, { discordId: uid }, { id: uid }, { user_id: uid }
+          ] }).lean();
+          if (d) {
+            // Merge global user access into guildDoc
+            if (d.edit_bot === true || d.editBot === true || d.enabled === true) merged.edit_bot = true;
+            const gAllow = getDocStringArray(d, 'editBotAllowedUsers', 'edit_bot_allowed_users', 'allowedUsers', 'allowed_users');
+            if (gAllow.length) {
+              const existing = getDocStringArray(merged, 'editBotAllowedUsers', 'edit_bot_allowed_users', 'allowedUsers', 'allowed_users');
+              merged.editBotAllowedUsers = [...new Set([...existing, ...gAllow])];
+            }
+            const gBlack = getDocStringArray(d, 'editBotBlacklist', 'edit_bot_blacklist', 'blacklistedUsers', 'blacklisted_users');
+            if (gBlack.length) {
+              const existing = getDocStringArray(merged, 'editBotBlacklist', 'edit_bot_blacklist', 'blacklistedUsers', 'blacklisted_users');
+              merged.editBotBlacklist = [...new Set([...existing, ...gBlack])];
+            }
+            merged._matchedGlobalCollection = col;
+            break;
+          }
+        }
+      }
+    } catch {}
+  }
+
+  // 4. Fallback to data.json
   try {
     const { readGuildData } = require('./dataStore');
-    return readGuildData(guildId) || {};
-  } catch {
-    return {};
-  }
+    const fallback = readGuildData(gid);
+    if (fallback && Object.keys(fallback).length) {
+      for (const k of Object.keys(fallback)) {
+        if (merged[k] === undefined) merged[k] = fallback[k];
+      }
+    }
+  } catch {}
+
+  return merged;
 }
 
 function resolveEditBotAccess(guildDoc, userId) {
   const uid = String(userId || '').trim();
   const doc = guildDoc || {};
-  const blacklist = Array.isArray(doc.editBotBlacklist)
-    ? doc.editBotBlacklist.map(String).map(s => String(s).trim())
-    : [];
-  const allowed = Array.isArray(doc.editBotAllowedUsers)
-    ? doc.editBotAllowedUsers.map(String).map(s => String(s).trim())
-    : [];
+  const blacklist = getDocStringArray(doc, 'editBotBlacklist', 'edit_bot_blacklist', 'blacklistedUsers', 'blacklisted_users');
+  const allowed = getDocStringArray(doc, 'editBotAllowedUsers', 'edit_bot_allowed_users', 'allowedUsers', 'allowed_users');
   const isBlacklisted = Boolean(uid && blacklist.includes(uid));
   const isExplicitlyAllowed = Boolean(uid && allowed.includes(uid));
-  const guildWideEnabled = doc.edit_bot === true || doc.canEditBot === true;
+  const guildWideEnabled = Boolean(
+    doc.edit_bot === true || doc.editBot === true ||
+    doc.canEditBot === true || doc.enabled === true
+  );
   const canEditBot = !isBlacklisted && (isExplicitlyAllowed || guildWideEnabled);
   return { canEditBot, isEditBotBlacklisted: isBlacklisted };
 }
@@ -1398,10 +1466,20 @@ app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       : null;
     const g = freshGuild || req.guild;
     const { getMemberStats } = require('./dataStore');
-    const accessDoc = await GuildSettings.findOne({ guildId: req.params.guildId }).lean().catch(() => null) || {};
     const uid = String(req.session?.user?.id || req.session?.user?.userId || '').trim();
+    const accessDoc = await fetchEditBotGuildDoc(req.params.guildId, uid);
     const { canEditBot, isEditBotBlacklisted } = resolveEditBotAccess(accessDoc, uid);
-    console.log('[EditBotAccess]', { guildId: req.params.guildId, userId: uid, foundDoc: Boolean(accessDoc && Object.keys(accessDoc).length), edit_bot: accessDoc?.edit_bot, canEditBot, isBlacklisted: isEditBotBlacklisted });
+    console.log('[EditBotAccess]', {
+      guildId: req.params.guildId,
+      userId: uid,
+      matchedCollection: accessDoc._matchedCollection || accessDoc._matchedGlobalCollection || 'guildsettings',
+      edit_bot: accessDoc.edit_bot,
+      editBot: accessDoc.editBot,
+      editBotAllowedUsers: accessDoc.editBotAllowedUsers,
+      editBotBlacklist: accessDoc.editBotBlacklist,
+      canEditBot,
+      isBlacklisted: isEditBotBlacklisted
+    });
     res.set('Cache-Control', 'no-store');
     res.json({
       user: req.session.user,
@@ -1462,8 +1540,9 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
 
   const editBotFields = ['botBio', 'botNickname', 'botAvatarUrl', 'editBot', 'botProfile', 'botStatus'];
   if (editBotFields.some(field => req.body[field] !== undefined)) {
-    const guildDoc = await fetchEditBotGuildDoc(req.guild.id);
-    const { canEditBot } = resolveEditBotAccess(guildDoc, req.session.user?.id);
+    const uid = String(req.session?.user?.id || req.session?.user?.userId || '').trim();
+    const guildDoc = await fetchEditBotGuildDoc(req.guild.id, uid);
+    const { canEditBot } = resolveEditBotAccess(guildDoc, uid);
     if (!canEditBot) {
       return res.status(403).json({ error: 'Edit-Bot access denied' });
     }
@@ -1952,7 +2031,7 @@ async function requireEditBotAccess(req, res, next) {
   if (isBotOwner(req)) return next();
   const userId = String(req.session?.user?.id || req.session?.user?.userId || '').trim();
   const guildId = String(req.params?.guildId || '').trim();
-  const guildDoc = guildId ? await fetchEditBotGuildDoc(guildId) : null;
+  const guildDoc = guildId ? await fetchEditBotGuildDoc(guildId, userId) : null;
   const { canEditBot } = resolveEditBotAccess(guildDoc, userId);
   if (!canEditBot) {
     return res.status(403).json({ error: 'Edit-Bot access denied' });

@@ -8,12 +8,16 @@ const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js')
 const htmlSrc = fs.readFileSync(path.join(__dirname, '..', 'Public', 'dashboard', 'html', 'server.html'), 'utf8');
 
 function extractResolveEditBotAccess() {
+  const helpers = ['getDocField', 'getDocStringArray'].map(name => {
+    const m = serverSrc.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n\\}`));
+    return m ? m[0] : '';
+  }).join('\n');
   const match = serverSrc.match(/function resolveEditBotAccess\(guildDoc, userId\) \{[\s\S]*?\n\}/);
   assert.ok(match, 'resolveEditBotAccess function not found in server.js');
   const fnBody = match[0]
     .replace(/^function resolveEditBotAccess\(guildDoc, userId\) \{/, '')
     .replace(/\}$/, '');
-  return new Function('guildDoc', 'userId', fnBody);
+  return new Function('guildDoc', 'userId', helpers + '\n' + fnBody);
 }
 const resolveEditBotAccess = extractResolveEditBotAccess();
 
@@ -21,7 +25,9 @@ test('server.js implements resolveEditBotAccess with blacklist priority', () => 
   assert.match(serverSrc, /function resolveEditBotAccess\(guildDoc, userId\)/);
   assert.match(serverSrc, /const isBlacklisted = Boolean\(uid && blacklist\.includes\(uid\)\)/);
   assert.match(serverSrc, /const isExplicitlyAllowed = Boolean\(uid && allowed\.includes\(uid\)\)/);
-  assert.match(serverSrc, /const guildWideEnabled = doc\.edit_bot === true \|\| doc\.canEditBot === true/);
+  assert.match(serverSrc, /const guildWideEnabled = Boolean\(/);
+  assert.match(serverSrc, /doc\.editBot === true/);
+  assert.match(serverSrc, /doc\.enabled === true/);
   assert.match(serverSrc, /const canEditBot = !isBlacklisted && \(isExplicitlyAllowed \|\| guildWideEnabled\)/);
   assert.match(serverSrc, /return \{ canEditBot, isEditBotBlacklisted: isBlacklisted \}/);
 });
@@ -94,6 +100,43 @@ test('resolveEditBotAccess: blacklist wins over guildWideEnabled', () => {
   const result = resolveEditBotAccess(guildDoc, '123456789012345678');
   assert.equal(result.canEditBot, false);
   assert.equal(result.isEditBotBlacklisted, true);
+});
+
+test('resolveEditBotAccess: snake_case fields (editBot, allowedUsers, blacklisted_users)', () => {
+  const guildDoc = {
+    editBot: true,
+    allowedUsers: ['123456789012345678'],
+    blacklisted_users: []
+  };
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, true);
+  assert.equal(result.isEditBotBlacklisted, false);
+});
+
+test('resolveEditBotAccess: enabled === true grants guild-wide access', () => {
+  const guildDoc = { enabled: true, editBotBlacklist: [] };
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, true);
+  assert.equal(result.isEditBotBlacklisted, false);
+});
+
+test('resolveEditBotAccess: snake_case blacklist wins over editBot true', () => {
+  const guildDoc = {
+    editBot: true,
+    edit_bot_blacklist: ['123456789012345678'],
+    edit_bot_allowed_users: ['123456789012345678']
+  };
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, false);
+  assert.equal(result.isEditBotBlacklisted, true);
+});
+
+test('server.html has slide-panel CSS + slidePanel helper for sub-editors', () => {
+  assert.ok(htmlSrc.includes('@keyframes slide-panel-enter'), 'missing slide-panel-enter keyframes');
+  assert.ok(htmlSrc.includes('@keyframes slide-panel-leave'), 'missing slide-panel-leave keyframes');
+  assert.ok(htmlSrc.includes('slide-panel-leave'), 'missing slide-panel-leave class');
+  assert.match(htmlSrc, /function slidePanel\(parentId, panelId, direction\)/);
+  assert.match(htmlSrc, /slidePanel\(parentId, panelId, direction\)/);
 });
 
 test('server.html marks Edit-Bot elements hidden and .editbot-gated by default', () => {
