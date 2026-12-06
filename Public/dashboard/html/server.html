@@ -1538,6 +1538,7 @@
                   <button type="button" class="pill-btn blue" data-series="both">Both</button>
                   <button type="button" class="pill-btn dark" data-series="joins">Joins Only</button>
                   <button type="button" class="pill-btn dark" data-series="leaves">Leaves Only</button>
+                  <button type="button" class="pill-btn dark" data-series="invites">Invites Only</button>
                 </div>
               </div>
               <div class="pill-row" id="memberStatsTabs" style="margin-bottom:12px;">
@@ -1568,8 +1569,9 @@
                 </div>
               </div>
               <div style="height:10px;border-radius:999px;background:#111216;overflow:hidden;display:flex;">
-                <div id="msBarJoin" style="height:100%;background:#34d399;width:50%;transition:width 0.25s ease;"></div>
-                <div id="msBarLeave" style="height:100%;background:#f87171;width:50%;transition:width 0.25s ease;"></div>
+                <div id="msBarJoin" style="height:100%;background:#34d399;width:33.33%;transition:width 0.25s ease;"></div>
+                <div id="msBarLeave" style="height:100%;background:#f87171;width:33.33%;transition:width 0.25s ease;"></div>
+                <div id="msBarInvites" style="height:100%;background:#a78bfa;width:33.33%;transition:width 0.25s ease;"></div>
               </div>
             </div>
           </section>
@@ -2808,10 +2810,10 @@
     let isDirty = false;
     let lastSavedSnapshot = null;
 
-    let editBotUnlocked = false;
+    window.__editBotUnlocked = false;
     function applyEditBotAccessUI(settings) {
       const unlocked = settings?.canEditBot === true && settings?.isEditBotBlacklisted !== true;
-      editBotUnlocked = unlocked;
+      window.__editBotUnlocked = unlocked;
       const gated = document.querySelectorAll('.editbot-gated');
       gated.forEach(el => {
         if (unlocked) {
@@ -2865,7 +2867,7 @@
 
     function switchSection(sectionId) {
       const target = validSections.has(sectionId) ? sectionId : 'home';
-      if (target === 'editBot' && !editBotUnlocked) {
+      if ((target === 'editBot' || target === 'edit-bot') && window.__editBotUnlocked !== true) {
         return;
       }
       const currentVisible = [...document.querySelectorAll('.section-view')].find(el => !el.hidden)?.id?.replace('section-', '');
@@ -4593,7 +4595,7 @@
         switchSection(validSections.has(initialHash) ? initialHash : 'home');
 
         window.addEventListener('hashchange', () => {
-          if ((window.location.hash === '#editBot' || window.location.hash === '#edit-bot' || window.location.hash === '#section-editBot') && !editBotUnlocked) {
+          if ((window.location.hash === '#editBot' || window.location.hash === '#edit-bot' || window.location.hash === '#section-editBot') && window.__editBotUnlocked !== true) {
             window.location.hash = '#home';
           }
         });
@@ -5643,18 +5645,31 @@
 
       const bJ = document.getElementById('msBarJoin');
       const bL = document.getElementById('msBarLeave');
-      if (bJ && bL) {
+      const bI = document.getElementById('msBarInvites');
+      if (bJ && bL && bI) {
         if (series === 'joins') {
           bJ.style.width = j > 0 ? '100%' : '0%';
           bL.style.width = '0%';
+          bI.style.width = '0%';
         } else if (series === 'leaves') {
           bJ.style.width = '0%';
           bL.style.width = l > 0 ? '100%' : '0%';
+          bI.style.width = '0%';
+        } else if (series === 'invites') {
+          bJ.style.width = '0%';
+          bL.style.width = '0%';
+          bI.style.width = inv > 0 ? '100%' : '0%';
         } else {
-          const tot = j + l;
-          const jPct = tot ? Math.round((j / tot) * 100) : 50;
-          bJ.style.width = `${jPct}%`;
-          bL.style.width = `${100 - jPct}%`;
+          const tot = j + l + inv;
+          if (tot > 0) {
+            bJ.style.width = `${Math.round((j / tot) * 100)}%`;
+            bL.style.width = `${Math.round((l / tot) * 100)}%`;
+            bI.style.width = `${Math.round((inv / tot) * 100)}%`;
+          } else {
+            bJ.style.width = '33.33%';
+            bL.style.width = '33.33%';
+            bI.style.width = '33.33%';
+          }
         }
       }
       document.querySelectorAll('#memberStatsTabs button').forEach(b => {
