@@ -4,19 +4,122 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { updateGuildData, readGuildData, recordMemberEvent, getMemberStats, DATA_FILE } = require('../src/dataStore');
 
-test('server.js implements resolveEditBotAccess with blacklist priority and 403 protection', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js'), 'utf8');
-  assert.match(src, /async function resolveEditBotAccess/);
-  assert.match(src, /isEditBotBlacklisted/);
-  assert.match(src, /!isBlacklisted && \(isExplicitlyAllowed \|\| guildWideEnabled\)/);
-  assert.match(src, /requireEditBotAccess/);
+const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js'), 'utf8');
+const htmlSrc = fs.readFileSync(path.join(__dirname, '..', 'Public', 'dashboard', 'html', 'server.html'), 'utf8');
+
+function extractResolveEditBotAccess() {
+  const match = serverSrc.match(/function resolveEditBotAccess\(guildDoc, userId\) \{[\s\S]*?\n\}/);
+  assert.ok(match, 'resolveEditBotAccess function not found in server.js');
+  const fnBody = match[0]
+    .replace(/^function resolveEditBotAccess\(guildDoc, userId\) \{/, '')
+    .replace(/\}$/, '');
+  return new Function('guildDoc', 'userId', fnBody);
+}
+const resolveEditBotAccess = extractResolveEditBotAccess();
+
+test('server.js implements resolveEditBotAccess with blacklist priority', () => {
+  assert.match(serverSrc, /function resolveEditBotAccess\(guildDoc, userId\)/);
+  assert.match(serverSrc, /const isBlacklisted = Boolean\(uid && blacklist\.includes\(uid\)\)/);
+  assert.match(serverSrc, /const isExplicitlyAllowed = Boolean\(uid && allowed\.includes\(uid\)\)/);
+  assert.match(serverSrc, /const guildWideEnabled = doc\.edit_bot === true \|\| doc\.canEditBot === true/);
+  assert.match(serverSrc, /const canEditBot = !isBlacklisted && \(isExplicitlyAllowed \|\| guildWideEnabled\)/);
+  assert.match(serverSrc, /return \{ canEditBot, isEditBotBlacklisted: isBlacklisted \}/);
 });
 
-test('server.html hides .editbot-gated by default and implements applyEditBotAccessUI', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'Public', 'dashboard', 'html', 'server.html'), 'utf8');
-  assert.match(html, /\.editbot-gated:not\(\[data-editbot-unlocked="true"\]\)/);
-  assert.match(html, /function applyEditBotAccessUI/);
-  assert.equal((html.match(/id="homeMemberStatsCard"/g) || []).length, 1);
+test('server.js implements requireEditBotAccess middleware with 403', () => {
+  assert.match(serverSrc, /async function requireEditBotAccess\(req, res, next\)/);
+  assert.match(serverSrc, /return res\.status\(403\)\.json\(\{ error: 'Edit-Bot access denied' \}\)/);
+});
+
+test('server.js applies requireEditBotAccess to bot-profile and bot-status routes', () => {
+  assert.match(serverSrc, /app\.post\('\/api\/guilds\/:guildId\/bot-profile', requireLogin, requireGuildAccess, requireEditBotAccess/);
+  assert.match(serverSrc, /app\.put\('\/api\/bot-status', requireLogin, requireEditBotAccess/);
+});
+
+test('server.js checks edit-bot fields in PUT settings before saving', () => {
+  assert.match(serverSrc, /botBio.*botNickname.*botAvatarUrl.*editBot.*botProfile.*botStatus/);
+  assert.match(serverSrc, /editBotFields\.some\(field => req\.body\[field\] !== undefined\)/);
+});
+
+test('server.js GET settings returns canEditBot and isEditBotBlacklisted', () => {
+  assert.match(serverSrc, /const \{ canEditBot, isEditBotBlacklisted \} = resolveEditBotAccess\(accessDoc, req\.session\.user\?.id\)/);
+  assert.match(serverSrc, /canEditBot,/);
+  assert.match(serverSrc, /isEditBotBlacklisted,/);
+});
+
+test('resolveEditBotAccess: default state returns canEditBot false and isEditBotBlacklisted false', () => {
+  const result = resolveEditBotAccess({}, '123456789012345678');
+  assert.equal(result.canEditBot, false);
+  assert.equal(result.isEditBotBlacklisted, false);
+});
+
+test('resolveEditBotAccess: blacklisted user returns canEditBot false and isEditBotBlacklisted true even with edit_bot true and in allowed list', () => {
+  const guildDoc = { edit_bot: true, editBotBlacklist: ['123456789012345678'], editBotAllowedUsers: ['123456789012345678'] };
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, false);
+  assert.equal(result.isEditBotBlacklisted, true);
+});
+
+test('resolveEditBotAccess: allowed user (not blacklisted) returns canEditBot true', () => {
+  const guildDoc = { editBotAllowedUsers: ['123456789012345678'] };
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, true);
+  assert.equal(result.isEditBotBlacklisted, false);
+});
+
+test('resolveEditBotAccess: guild with edit_bot true (not blacklisted) returns canEditBot true', () => {
+  const guildDoc = { edit_bot: true };
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, true);
+  assert.equal(result.isEditBotBlacklisted, false);
+});
+
+test('resolveEditBotAccess: guild with canEditBot true (not blacklisted) returns canEditBot true', () => {
+  const guildDoc = { canEditBot: true };
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, true);
+  assert.equal(result.isEditBotBlacklisted, false);
+});
+
+test('resolveEditBotAccess: neither edit_bot nor allowedUsers grants access returns false', () => {
+  const guildDoc = {};
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, false);
+  assert.equal(result.isEditBotBlacklisted, false);
+});
+
+test('resolveEditBotAccess: blacklist wins over guildWideEnabled', () => {
+  const guildDoc = { edit_bot: true, editBotBlacklist: ['123456789012345678'] };
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, false);
+  assert.equal(result.isEditBotBlacklisted, true);
+});
+
+test('server.html marks Edit-Bot elements hidden and .editbot-gated by default', () => {
+  assert.ok(htmlSrc.includes('.editbot-gated:not([data-editbot-unlocked="true"]) { display: none !important; }'), 'missing .editbot-gated CSS rule');
+  assert.ok(htmlSrc.includes('class="nav-channel editbot-gated" data-section="editBot" hidden'), 'nav link not hidden/gated');
+  assert.ok(htmlSrc.includes('class="section-view panel editbot-gated" id="section-editBot" hidden'), 'section not hidden/gated');
+});
+
+test('server.html implements applyEditBotAccessUI with boot call and settings call', () => {
+  assert.match(htmlSrc, /function applyEditBotAccessUI\(settings\)/);
+  assert.match(htmlSrc, /settings\?\.canEditBot === true \&\& settings\?\.isEditBotBlacklisted !== true/);
+  assert.match(htmlSrc, /applyEditBotAccessUI\(null\)/);
+  assert.match(htmlSrc, /applyEditBotAccessUI\(data\)/);
+});
+
+test('server.html redirects away from editBot when unauthorized', () => {
+  assert.match(htmlSrc, /window\.location\.hash === '#editBot' \|\| window\.location\.hash === '#edit-bot' \|\| window\.location\.hash === '#section-editBot'/);
+  assert.match(htmlSrc, /switchSection\('home'\)/);
+});
+
+test('server.html switchSection blocks editBot when not unlocked', () => {
+  assert.match(htmlSrc, /if \(target === 'editBot' && !editBotUnlocked\)/);
+});
+
+test('server.html hashchange listener redirects editBot when not unlocked', () => {
+  assert.match(htmlSrc, /window\.addEventListener\('hashchange'/);
+  assert.match(htmlSrc, /window\.location\.hash = '#home'/);
 });
 
 test('dataStore.js tracks 7-bucket memberStats and merges module keys safely', () => {

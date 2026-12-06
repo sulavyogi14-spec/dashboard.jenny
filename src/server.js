@@ -647,6 +647,35 @@ async function fetchSettings(guildId) {
   return merged;
 }
 
+async function fetchEditBotGuildDoc(guildId) {
+  try {
+    const stored = await GuildSettings.findOne({ guildId: String(guildId).trim() }).lean();
+    if (stored) return stored;
+  } catch {}
+  try {
+    const { readGuildData } = require('./dataStore');
+    return readGuildData(guildId) || {};
+  } catch {
+    return {};
+  }
+}
+
+function resolveEditBotAccess(guildDoc, userId) {
+  const uid = String(userId || '').trim();
+  const doc = guildDoc || {};
+  const blacklist = Array.isArray(doc.editBotBlacklist)
+    ? doc.editBotBlacklist.map(String).map(s => String(s).trim())
+    : [];
+  const allowed = Array.isArray(doc.editBotAllowedUsers)
+    ? doc.editBotAllowedUsers.map(String).map(s => String(s).trim())
+    : [];
+  const isBlacklisted = Boolean(uid && blacklist.includes(uid));
+  const isExplicitlyAllowed = Boolean(uid && allowed.includes(uid));
+  const guildWideEnabled = doc.edit_bot === true || doc.canEditBot === true;
+  const canEditBot = !isBlacklisted && (isExplicitlyAllowed || guildWideEnabled);
+  return { canEditBot, isEditBotBlacklisted: isBlacklisted };
+}
+
 async function saveAutoRoleState(guildId, autoRole) {
   await GuildSettings.findOneAndUpdate(
     { guildId },
@@ -1368,17 +1397,14 @@ app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       ? await client.guilds.fetch({ guild: req.params.guildId, force: true }).catch(() => null)
       : null;
     const g = freshGuild || req.guild;
-    const [{ canEditBot, isEditBotBlacklisted }, supportInviteUrl] = await Promise.all([
-      resolveEditBotAccess(req),
-      getSupportInviteUrl()
-    ]);
     const { getMemberStats } = require('./dataStore');
+    const accessDoc = await GuildSettings.findOne({ guildId: req.params.guildId }).lean().catch(() => null) || {};
+    const { canEditBot, isEditBotBlacklisted } = resolveEditBotAccess(accessDoc, req.session.user?.id);
     res.set('Cache-Control', 'no-store');
     res.json({
       user: req.session.user,
       canEditBot,
       isEditBotBlacklisted,
-      supportInviteUrl,
       memberStats: getMemberStats(req.params.guildId),
       guild: {
         id: g.id,
@@ -1432,6 +1458,15 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
     }
   }
 
+  const editBotFields = ['botBio', 'botNickname', 'botAvatarUrl', 'editBot', 'botProfile', 'botStatus'];
+  if (editBotFields.some(field => req.body[field] !== undefined)) {
+    const guildDoc = await fetchEditBotGuildDoc(req.guild.id);
+    const { canEditBot } = resolveEditBotAccess(guildDoc, req.session.user?.id);
+    if (!canEditBot) {
+      return res.status(403).json({ error: 'Edit-Bot access denied' });
+    }
+  }
+
   try {
     const existing = await GuildSettings.findOne({ guildId: req.guild.id }).lean();
     const setPayload = {
@@ -1440,11 +1475,6 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       updatedAt: new Date()
     };
 
-    if (!(await hasEditBotAccess(req))) {
-      delete setPayload.botBio;
-      delete setPayload.botNickname;
-      delete setPayload.botAvatarUrl;
-    }
 
     if (validation.value.autoRole) {
       setPayload.autoRole = sanitizeAutoRoleConfig(validation.value.autoRole, existing?.autoRole || {});
@@ -1916,6 +1946,18 @@ function isBotOwner(req) {
   return !ownerId || req.session?.user?.id === ownerId;
 }
 
+async function requireEditBotAccess(req, res, next) {
+  if (isBotOwner(req)) return next();
+  const userId = String(req.session?.user?.id || '').trim();
+  const guildId = String(req.params?.guildId || '').trim();
+  const guildDoc = guildId ? await fetchEditBotGuildDoc(guildId) : null;
+  const { canEditBot } = resolveEditBotAccess(guildDoc, userId);
+  if (!canEditBot) {
+    return res.status(403).json({ error: 'Edit-Bot access denied' });
+  }
+  next();
+}
+
 app.get('/api/bot-status', requireLogin, async (req, res) => {
   const doc = await GlobalConfig.findOne({ key: 'bot_status' }).lean();
   res.json({
@@ -2012,121 +2054,6 @@ app.delete('/api/guilds/:guildId/autoreact/:panelId', requireLogin, requireGuild
     { upsert: true }
   );
   res.json({ success: true, panels });
-});
-
-const OWNER_ACCESS_FILE = path.join(__dirname, '..', 'owner_access.json');
-function readOwnerAccess() {
-  try {
-    if (!fs.existsSync(OWNER_ACCESS_FILE)) return { editBotUsers: [], blacklistedUsers: [], blacklistedGuilds: [] };
-    const data = JSON.parse(fs.readFileSync(OWNER_ACCESS_FILE, 'utf8'));
-    return {
-      editBotUsers: Array.isArray(data.editBotUsers) ? data.editBotUsers : [],
-      blacklistedUsers: Array.isArray(data.blacklistedUsers) ? data.blacklistedUsers : [],
-      blacklistedGuilds: Array.isArray(data.blacklistedGuilds) ? data.blacklistedGuilds : []
-    };
-  } catch {
-    return { editBotUsers: [], blacklistedUsers: [], blacklistedGuilds: [] };
-  }
-}
-
-async function hasEditBotAccess(req) {
-  const uid = String(req.session?.user?.id || '').trim();
-  if (!uid) return false;
-  const ownerIds = new Set(['1387340841072201880', ...(process.env.OWNER_DISCORD_ID ? [String(process.env.OWNER_DISCORD_ID).trim()] : [])]);
-  if (ownerIds.has(uid)) return true;
-  try {
-    const clientConn = mongoose.connection?.client;
-    const db = clientConn ? clientConn.db('jenny_dashboard') : mongoose.connection?.db;
-    if (db) {
-      for (const colName of ['user_feature_access', 'featureaccesses']) {
-        const doc = await db.collection(colName).findOne({
-          $or: [{ userId: uid }, { discordId: uid }, { id: uid }, { user_id: uid }]
-        }).catch(() => null);
-        if (doc) {
-          console.log('[EditBot Check]', { colName, userId: uid, foundDoc: doc });
-          if (doc.expiresAt && new Date(doc.expiresAt).getTime() <= Date.now()) return false;
-          if (doc.edit_bot === true || doc.editBot === true) return true;
-          if (Array.isArray(doc.features) && doc.features.includes('edit_bot')) return true;
-          if (doc.features && typeof doc.features === 'object' && doc.features.edit_bot === true) return true;
-          if (doc.feature === 'edit_bot' && doc.enabled !== false) return true;
-        }
-      }
-      console.log('[EditBot Check]', { userId: uid, foundDoc: null });
-    }
-  } catch (err) {
-    console.warn('[EditBot Check Error]', err.message);
-  }
-  const gid = String(req.params?.guildId || '').trim();
-  if (gid) {
-    try {
-      const gs = await GuildSettings.findOne({ guildId: gid }).lean().catch(() => null);
-      if (gs) {
-        const gBlack = Array.isArray(gs.editBotBlacklist) ? gs.editBotBlacklist.map(String) : [];
-        const gAllow = Array.isArray(gs.editBotAllowedUsers) ? gs.editBotAllowedUsers.map(String) : [];
-        if (gBlack.includes(uid) && !gAllow.includes(uid)) return false;
-        if (gAllow.includes(uid) || gs.edit_bot === true || gs.canEditBot === true) return true;
-        if (gs.edit_bot === false || gs.canEditBot === false) return false;
-      }
-      const { readGuildData } = require('./dataStore');
-      const gd = readGuildData(gid);
-      const blacklist = Array.isArray(gd.editBotBlacklist) ? gd.editBotBlacklist.map(String) : [];
-      const allowed = Array.isArray(gd.editBotAllowedUsers) ? gd.editBotAllowedUsers.map(String) : [];
-      if (blacklist.includes(uid) && !allowed.includes(uid)) return false;
-      if (allowed.includes(uid) || gd.edit_bot === true || gd.canEditBot === true) return true;
-      if (gd.edit_bot === false || gd.canEditBot === false) return false;
-    } catch {}
-  }
-  const access = readOwnerAccess();
-  return access.editBotUsers.some(u => String(u.id || u).trim() === uid);
-}
-
-async function getSupportInviteUrl() {
-  try {
-    const db = mongoose.connection?.db;
-    if (db) {
-      const cfg = await db.collection('globalconfigs').findOne({}).catch(() => null);
-      if (cfg?.supportInviteUrl) return String(cfg.supportInviteUrl);
-    }
-  } catch {}
-  return process.env.SUPPORT_SERVER_URL || 'https://discord.gg/yhntzU39P';
-}
-
-async function requireEditBotAccess(req, res, next) {
-  if (await hasEditBotAccess(req)) return next();
-  const supportUrl = await getSupportInviteUrl();
-  return res.status(403).json({
-    error: 'Please contact the support team to get access to Edit-Bot.',
-    locked: true,
-    supportUrl
-  });
-}
-
-app.post('/api/owner/edit-bot-access', requireLogin, async (req, res) => {
-  if (!isBotOwner(req)) return res.status(403).json({ error: 'Owner access required.' });
-  const userId = String(req.body?.userId || '').trim();
-  if (!/^\d{17,20}$/.test(userId)) return res.status(400).json({ error: 'Invalid Discord User ID.' });
-  const db = mongoose.connection?.client?.db('jenny_dashboard') || mongoose.connection?.db;
-  if (!db) return res.status(503).json({ error: 'Database unavailable.' });
-  const doc = {
-    userId,
-    edit_bot: true,
-    grantedAt: new Date().toISOString(),
-    grantedBy: String(req.session.user.id),
-    expiresAt: req.body?.expiresAt ? new Date(req.body.expiresAt).toISOString() : null,
-    reason: String(req.body?.reason || '').slice(0, 200)
-  };
-  await db.collection('user_feature_access').updateOne({ userId }, { $set: doc }, { upsert: true });
-  res.json({ success: true, grant: doc });
-});
-
-app.delete('/api/owner/edit-bot-access/:userId', requireLogin, async (req, res) => {
-  if (!isBotOwner(req)) return res.status(403).json({ error: 'Owner access required.' });
-  const userId = String(req.params.userId || '').trim();
-  if (!/^\d{17,20}$/.test(userId)) return res.status(400).json({ error: 'Invalid Discord User ID.' });
-  const db = mongoose.connection?.client?.db('jenny_dashboard') || mongoose.connection?.db;
-  if (!db) return res.status(503).json({ error: 'Database unavailable.' });
-  await db.collection('user_feature_access').updateOne({ userId }, { $set: { edit_bot: false } });
-  res.json({ success: true, userId });
 });
 
 app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, requireEditBotAccess, async (req, res) => {
