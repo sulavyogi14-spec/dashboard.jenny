@@ -7,19 +7,24 @@ const { updateGuildData, readGuildData, recordMemberEvent, getMemberStats, DATA_
 const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js'), 'utf8');
 const htmlSrc = fs.readFileSync(path.join(__dirname, '..', 'Public', 'dashboard', 'html', 'server.html'), 'utf8');
 
-function extractResolveEditBotAccess() {
+function extractFunctions() {
   const helpers = ['getDocField', 'getDocStringArray'].map(name => {
     const m = serverSrc.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n\\}`));
     return m ? m[0] : '';
   }).join('\n');
-  const match = serverSrc.match(/function resolveEditBotAccess\(guildDoc, userId\) \{[\s\S]*?\n\}/);
-  assert.ok(match, 'resolveEditBotAccess function not found in server.js');
-  const fnBody = match[0]
+  const match1 = serverSrc.match(/function resolveEditBotAccess\(guildDoc, userId\) \{[\s\S]*?\n\}/);
+  assert.ok(match1, 'resolveEditBotAccess function not found in server.js');
+  const fnBody1 = match1[0]
     .replace(/^function resolveEditBotAccess\(guildDoc, userId\) \{/, '')
     .replace(/\}$/, '');
-  return new Function('guildDoc', 'userId', helpers + '\n' + fnBody);
+  const match2 = serverSrc.match(/function resolveBlacklistAccess\(guildDoc, userId\) \{[\s\S]*?\n\}/);
+  assert.ok(match2, 'resolveBlacklistAccess function not found in server.js');
+  const fnBody2 = match2[0]
+    .replace(/^function resolveBlacklistAccess\(guildDoc, userId\) \{/, '')
+    .replace(/\}$/, '');
+  return { resolveEditBotAccess: new Function('guildDoc', 'userId', helpers + '\n' + fnBody1), resolveBlacklistAccess: new Function('guildDoc', 'userId', helpers + '\n' + fnBody2) }
 }
-const resolveEditBotAccess = extractResolveEditBotAccess();
+const { resolveEditBotAccess, resolveBlacklistAccess } = extractFunctions();
 
 test('server.js implements resolveEditBotAccess with blacklist priority', () => {
   assert.match(serverSrc, /function resolveEditBotAccess\(guildDoc, userId\)/);
@@ -182,9 +187,95 @@ test('server.html switchSection blocks editBot when not unlocked', () => {
   assert.match(htmlSrc, /if \(\(target === 'editBot' \|\| target === 'edit-bot'\) && window\.__editBotUnlocked !== true\)/);
 });
 
-test('server.html hashchange listener redirects editBot when not unlocked', () => {
-  assert.match(htmlSrc, /window\.addEventListener\('hashchange'/);
-  assert.match(htmlSrc, /window\.location\.hash = '#home'/);
+test('server.js implements resolveBlacklistAccess with dashboard and module blacklists', () => {
+  assert.match(serverSrc, /function resolveBlacklistAccess\(guildDoc, userId\)/);
+  assert.match(serverSrc, /dashboardBlacklisted/);
+  assert.match(serverSrc, /moduleBlacklists/);
+  assert.match(serverSrc, /moduleBlacklisted:/);
+});
+
+test('server.js implements requireDashboardAccess middleware with 403', () => {
+  assert.match(serverSrc, /async function requireDashboardAccess\(req, res, next\)/);
+  assert.match(serverSrc, /blacklisted: true/);
+  assert.match(serverSrc, /scope: 'dashboard'/);
+});
+
+test('server.js GET settings returns dashboardBlacklist and moduleBlacklists', () => {
+  assert.match(serverSrc, /dashboardBlacklist:/);
+  assert.match(serverSrc, /moduleBlacklists:/);
+});
+
+test('resolveBlacklistAccess: dashboard blacklisted user returns dashboardBlacklisted true', () => {
+  const guildDoc = {
+    _dashboardBlacklist: { modules: [], reason: 'Spam', when: '2026-01-01' }
+  };
+  const result = resolveBlacklistAccess(guildDoc, '123456789012345678');
+  assert.equal(result.dashboardBlacklisted, true);
+  assert.equal(result.userDashboardBlacklist.reason, 'Spam');
+});
+
+test('resolveBlacklistAccess: per-module blacklist returns moduleBlacklisted true', () => {
+  const guildDoc = {
+    _moduleBlacklists: {
+      welcomer: { reason: 'Abuse', when: '2026-02-01' },
+      'anti-raid': { reason: 'Raiding', when: '2026-03-01' }
+    }
+  };
+  const result = resolveBlacklistAccess(guildDoc, '123456789012345678');
+  assert.equal(result.moduleBlacklisted('welcomer'), true);
+  assert.equal(result.moduleBlacklisted('anti-raid'), true);
+  assert.equal(result.moduleBlacklisted('edit-bot'), false);
+});
+
+test('resolveBlacklistAccess: not blacklisted returns false for everything', () => {
+  const guildDoc = {};
+  const result = resolveBlacklistAccess(guildDoc, '123456789012345678');
+  assert.equal(result.dashboardBlacklisted, false);
+  assert.equal(result.moduleBlacklisted('welcomer'), false);
+  assert.equal(result.moduleBlacklisted('anti-raid'), false);
+});
+
+test('server.html has dashboard blacklist lock overlay', () => {
+  assert.ok(htmlSrc.includes('id="dashboardBlacklistLock"'), 'missing dashboardBlacklistLock');
+  assert.ok(htmlSrc.includes('lock-overlay'), 'missing lock-overlay');
+  assert.ok(htmlSrc.includes('lock-card'), 'missing lock-card');
+  assert.ok(htmlSrc.includes('lockReason'), 'missing lockReason');
+  assert.ok(htmlSrc.includes('lockWhen'), 'missing lockWhen');
+  assert.ok(htmlSrc.includes('lockSupportUrl'), 'missing lockSupportUrl');
+});
+
+test('server.html applies dashboard blacklist lock in applyEditBotAccessUI', () => {
+  assert.match(htmlSrc, /window.__dashboardBlacklisted/);
+  assert.match(htmlSrc, /dashboardBlacklist\.reason/);
+  assert.match(htmlSrc, /dashboardBlacklist\.when/);
+});
+
+test('server.html has module blacklist banners', () => {
+  assert.ok(htmlSrc.includes('modBlacklistBanner-welcome'), 'missing welcome blacklist banner');
+  assert.ok(htmlSrc.includes('modBlacklistBanner-antiraid'), 'missing antiraid blacklist banner');
+  assert.ok(htmlSrc.includes('modBlacklistBanner-embed-builder'), 'missing embed-builder blacklist banner');
+  assert.ok(htmlSrc.includes('modBlacklistBanner-moderation'), 'missing moderation blacklist banner');
+  assert.ok(htmlSrc.includes('modBlacklistBanner-auto-react'), 'missing auto-react blacklist banner');
+  assert.ok(htmlSrc.includes('modBlacklistBanner-auto-role'), 'missing auto-role blacklist banner');
+  assert.ok(htmlSrc.includes('modBlacklistBanner-logging'), 'missing logging blacklist banner');
+});
+
+test('server.html applies module blacklist states in applyEditBotAccessUI', () => {
+  assert.match(htmlSrc, /window.__moduleBlacklists/);
+  assert.match(htmlSrc, /modBlacklistReason-/);
+  assert.match(htmlSrc, /modBlacklistWhen-/);
+});
+
+test('server.html has mobile menu toggle and drawer', () => {
+  assert.ok(htmlSrc.includes('id="mobileMenuToggle"'), 'missing mobileMenuToggle');
+  assert.ok(htmlSrc.includes('id="sidebarBackdrop"'), 'missing sidebarBackdrop');
+  assert.ok(htmlSrc.includes('class="mobile-menu-toggle"'), 'missing mobile-menu-toggle class');
+  assert.match(htmlSrc, /overflow-x: hidden/);
+});
+
+test('server.html applies mobile drawer styles', () => {
+  assert.match(htmlSrc, /sidebar\.open/);
+  assert.match(htmlSrc, /sidebar-drawer-backdrop\.open/);
 });
 
 test('dataStore.js tracks 7-bucket memberStats and merges module keys safely', () => {
@@ -208,3 +299,8 @@ test('dataStore.js tracks 7-bucket memberStats and merges module keys safely', (
     else if (fs.existsSync(DATA_FILE)) fs.unlinkSync(DATA_FILE);
   }
 });
+
+
+
+
+

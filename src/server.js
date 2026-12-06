@@ -727,7 +727,81 @@ async function fetchEditBotGuildDoc(guildId, userId) {
     } catch {}
   }
 
-  // 4. Fallback to data.json
+  // 4. Dashboard blacklist collection (full dashboard + per-module blacklists)
+  try {
+    const db = mongoose.connection?.db;
+    if (db) {
+      if (uid) {
+        const userBlacklist = await db.collection('dashboard_blacklists').findOne({
+          $or: [
+            { scope: 'dashboard', userId: uid },
+            { scope: 'dashboard', discordId: uid },
+            { scope: 'dashboard', id: uid },
+            { scope: 'dashboard', user_id: uid }
+          ]
+        }).lean();
+        if (userBlacklist) {
+          merged._dashboardBlacklist = {
+            scope: userBlacklist.scope || 'dashboard',
+            reason: userBlacklist.reason || 'You have been blacklisted from the dashboard.',
+            when: userBlacklist.when || userBlacklist.createdAt || userBlacklist.updatedAt || null,
+            supportInviteUrl: userBlacklist.supportInviteUrl || process.env.SUPPORT_SERVER_URL || 'https://discord.gg/support',
+            blacklistedBy: userBlacklist.blacklistedBy || null,
+            blacklistedAt: userBlacklist.blacklistedAt || userBlacklist.when || null,
+            modules: Array.isArray(userBlacklist.modules) ? userBlacklist.modules : []
+          };
+        }
+      }
+      if (gid) {
+        const guildBlacklist = await db.collection('dashboard_blacklists').findOne({
+          $or: [
+            { scope: 'dashboard', guildId: gid },
+            { scope: 'dashboard', guild_id: gid },
+            { scope: 'dashboard', _id: gid }
+          ]
+        }).lean();
+        if (guildBlacklist) {
+          merged._guildDashboardBlacklist = {
+            scope: guildBlacklist.scope || 'dashboard',
+            reason: guildBlacklist.reason || 'This server has been blacklisted from the dashboard.',
+            when: guildBlacklist.when || guildBlacklist.createdAt || guildBlacklist.updatedAt || null,
+            supportInviteUrl: guildBlacklist.supportInviteUrl || process.env.SUPPORT_SERVER_URL || 'https://discord.gg/support',
+            blacklistedBy: guildBlacklist.blacklistedBy || null,
+            blacklistedAt: guildBlacklist.blacklistedAt || guildBlacklist.when || null,
+            modules: Array.isArray(guildBlacklist.modules) ? guildBlacklist.modules : []
+          };
+        }
+      }
+      const moduleBlacklists = {};
+      const moduleKeys = ['welcomer', 'anti-raid', 'edit-bot', 'embed-builder', 'auto-react', 'auto-role', 'moderation', 'logging'];
+      if (uid || gid) {
+        for (const modKey of moduleKeys) {
+          const modBlacklist = await db.collection('dashboard_blacklists').findOne({
+            scope: modKey,
+            $or: [
+              ...(uid ? [{ userId: uid }, { discordId: uid }, { id: uid }, { user_id: uid }] : []),
+              ...(gid ? [{ guildId: gid }, { guild_id: gid }, { _id: gid }] : [])
+            ]
+          }).lean();
+          if (modBlacklist) {
+            moduleBlacklists[modKey] = {
+              scope: modBlacklist.scope || modKey,
+              reason: modBlacklist.reason || `You have been blacklisted from the ${modKey} module.`,
+              when: modBlacklist.when || modBlacklist.createdAt || modBlacklist.updatedAt || null,
+              supportInviteUrl: modBlacklist.supportInviteUrl || process.env.SUPPORT_SERVER_URL || 'https://discord.gg/support',
+              blacklistedBy: modBlacklist.blacklistedBy || null,
+              blacklistedAt: modBlacklist.blacklistedAt || modBlacklist.when || null
+            };
+          }
+        }
+      }
+      if (Object.keys(moduleBlacklists).length > 0) {
+        merged._moduleBlacklists = moduleBlacklists;
+      }
+    }
+  } catch {}
+
+  // 5. Fallback to data.json
   try {
     const { readGuildData } = require('./dataStore');
     const fallback = readGuildData(gid);
@@ -753,6 +827,48 @@ function resolveEditBotAccess(guildDoc, userId) {
   );
   const canEditBot = !isBlacklisted && (isExplicitlyAllowed || guildWideEnabled);
   return { canEditBot, isEditBotBlacklisted: isBlacklisted };
+}
+
+function resolveBlacklistAccess(guildDoc, userId) {
+  const uid = String(userId || '').trim();
+  const doc = guildDoc || {};
+
+  // Full dashboard blacklist check
+  const userDashboardBlacklist = doc._dashboardBlacklist;
+  const guildDashboardBlacklist = doc._guildDashboardBlacklist;
+  const dashboardBlacklisted = Boolean(
+    (userDashboardBlacklist && userDashboardBlacklist.modules.length === 0) ||
+    (guildDashboardBlacklist && guildDashboardBlacklist.modules.length === 0)
+  );
+
+  // Per-module blacklists
+  const moduleBlacklists = doc._moduleBlacklists || {};
+
+  return {
+    dashboardBlacklisted,
+    userDashboardBlacklist,
+    guildDashboardBlacklist,
+    moduleBlacklists,
+    moduleBlacklisted: (modKey) => Boolean(moduleBlacklists[modKey])
+  };
+}
+
+async function requireDashboardAccess(req, res, next) {
+  const uid = String(req.session?.user?.id || req.session?.user?.userId || '').trim();
+  const gid = String(req.params?.guildId || '').trim();
+  const accessDoc = gid ? await fetchEditBotGuildDoc(gid, uid) : null;
+  const bl = resolveBlacklistAccess(accessDoc, uid);
+  if (bl.dashboardBlacklisted) {
+    const blInfo = bl.userDashboardBlacklist || bl.guildDashboardBlacklist || {};
+    return res.status(403).json({
+      blacklisted: true,
+      scope: 'dashboard',
+      reason: blInfo.reason || 'You have been blacklisted from the dashboard.',
+      when: blInfo.when || null,
+      supportInviteUrl: blInfo.supportInviteUrl || process.env.SUPPORT_SERVER_URL || 'https://discord.gg/support'
+    });
+  }
+  next();
 }
 
 async function saveAutoRoleState(guildId, autoRole) {
@@ -1479,6 +1595,23 @@ app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
     const { getMemberStats } = require('./dataStore');
     const uid = String(req.session?.user?.id || req.session?.user?.userId || '').trim();
     const accessDoc = await fetchEditBotGuildDoc(req.params.guildId, uid);
+    const bl = resolveBlacklistAccess(accessDoc, uid);
+    if (bl.dashboardBlacklisted) {
+      const blInfo = bl.userDashboardBlacklist || bl.guildDashboardBlacklist || {};
+      console.log('[EditBotAccess] DASHBOARD BLACKLISTED', {
+        sessionUserId: uid,
+        guildId: req.params.guildId,
+        reason: blInfo.reason,
+        when: blInfo.when
+      });
+      return res.status(403).json({
+        blacklisted: true,
+        scope: 'dashboard',
+        reason: blInfo.reason || 'You have been blacklisted from the dashboard.',
+        when: blInfo.when || null,
+        supportInviteUrl: blInfo.supportInviteUrl || process.env.SUPPORT_SERVER_URL || 'https://discord.gg/support'
+      });
+    }
     const { canEditBot, isEditBotBlacklisted } = resolveEditBotAccess(accessDoc, uid);
     console.log('[EditBotAccess]', {
       sessionUserId: uid,
@@ -1494,13 +1627,17 @@ app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       editBotAllowedUsers: accessDoc.editBotAllowedUsers,
       editBotBlacklist: accessDoc.editBotBlacklist,
       canEditBot,
-      isBlacklisted: isEditBotBlacklisted
+      isBlacklisted: isEditBotBlacklisted,
+      dashboardBlacklist: bl.userDashboardBlacklist || bl.guildDashboardBlacklist || null,
+      moduleBlacklists: bl.moduleBlacklists || {}
     });
     res.set('Cache-Control', 'no-store');
     res.json({
       user: req.session.user,
       canEditBot,
       isEditBotBlacklisted,
+      dashboardBlacklist: bl.userDashboardBlacklist || bl.guildDashboardBlacklist || null,
+      moduleBlacklists: bl.moduleBlacklists || {},
       memberStats: getMemberStats(req.params.guildId),
       guild: {
         id: g.id,
@@ -1558,9 +1695,49 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
   if (editBotFields.some(field => req.body[field] !== undefined)) {
     const uid = String(req.session?.user?.id || req.session?.user?.userId || '').trim();
     const guildDoc = await fetchEditBotGuildDoc(req.guild.id, uid);
+    const bl = resolveBlacklistAccess(guildDoc, uid);
     const { canEditBot } = resolveEditBotAccess(guildDoc, uid);
-    if (!canEditBot) {
-      return res.status(403).json({ error: 'Edit-Bot access denied' });
+    if (!canEditBot || bl.moduleBlacklisted('edit-bot')) {
+      const modBl = bl.moduleBlacklists['edit-bot'];
+      return res.status(403).json({
+        blacklisted: true,
+        scope: 'edit-bot',
+        reason: modBl?.reason || 'Edit-Bot access denied',
+        when: modBl?.when || null,
+        supportInviteUrl: modBl?.supportInviteUrl || process.env.SUPPORT_SERVER_URL || 'https://discord.gg/support'
+      });
+    }
+  }
+
+  // Per-module blacklist checks for write routes
+  const moduleWriteMap = {
+    welcome: ['welcomeEnabled', 'welcomeChannelId', 'welcomeMessage', 'welcomeEvents'],
+    'anti-raid': ['moderationEnabled', 'automodLinksEnabled'],
+    'embed-builder': ['welcomeEmbed'],
+    'auto-react': ['autoReactPanels'],
+    'auto-role': ['autoRole'],
+    moderation: ['moderationEnabled', 'automodLinksEnabled'],
+    logging: ['logChannelId', 'logging']
+  };
+  const writeMods = Object.keys(moduleWriteMap).filter(mod =>
+    moduleWriteMap[mod].some(field => req.body[field] !== undefined)
+  );
+  if (writeMods.length > 0) {
+    const uid = String(req.session?.user?.id || req.session?.user?.userId || '').trim();
+    const gid = String(req.guild.id);
+    const guildDoc = await fetchEditBotGuildDoc(gid, uid);
+    const bl = resolveBlacklistAccess(guildDoc, uid);
+    for (const mod of writeMods) {
+      if (bl.moduleBlacklisted(mod)) {
+        const modBl = bl.moduleBlacklists[mod];
+        return res.status(403).json({
+          blacklisted: true,
+          scope: mod,
+          reason: modBl?.reason || `You have been blacklisted from the ${mod} module.`,
+          when: modBl?.when || null,
+          supportInviteUrl: modBl?.supportInviteUrl || process.env.SUPPORT_SERVER_URL || 'https://discord.gg/support'
+        });
+      }
     }
   }
 
