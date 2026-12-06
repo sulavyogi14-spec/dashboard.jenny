@@ -10,6 +10,8 @@ function defaultAiJennyConfig() {
     replyMode: 'mention', // 'mention' | 'channels' | 'both'
     modPaused: false,
     personality: 'Friendly, helpful, and concise Discord assistant named Jenny.',
+    preferredLanguages: ['English'],
+    channels: [],
     ownerInfo: '',
     fallbackMessage: 'Sorry, I am having trouble reaching my AI brain right now.',
     unknownChannelMessage: 'I could not find a matching public channel for that.',
@@ -82,6 +84,18 @@ const cooldowns = new Map(); // `${guildId}:${userId}` -> timestamp
 
 function resetGuildMemory(guildId) {
   guildMemory.delete(guildId);
+}
+
+function buildLanguageInstruction(langs) {
+  const list = Array.isArray(langs) && langs.length ? langs : ['English'];
+  if (list.some(l => /any language/i.test(l))) {
+    return 'Detect the language the user is speaking and reply naturally in that same language, defaulting to English when ambiguous.';
+  }
+  if (list.length === 1) {
+    const lang = list[0];
+    return `Your primary and default language for this server is ${lang}. Always reply in ${lang}. If a user writes in another language, you can still understand their message completely, but respond mainly in ${lang} (unless they explicitly ask for a translation).`;
+  }
+  return `This server's preferred languages are: ${list.join(' and ')}. Communicate primarily in these configured languages—matching whichever of these languages the user is speaking (including natural Romanized Nepali / Neplish if they write Nepali in Latin script, or Devanagari if they use Devanagari). If someone writes in an unconfigured third language, understand them fully, reply clearly while favoring the server's preferred languages (${list.join('/')}), and stay natural and helpful.`;
 }
 
 function registerAiJennyHandlers(client, fetchSettings) {
