@@ -1417,7 +1417,7 @@
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>anti-raid</span></span>
             <label class="switch compact" onclick="event.stopPropagation()"><input id="navAntiRaidToggle" type="checkbox"><span class="slider"></span></label>
           </button>
-          <button type="button" class="nav-channel" data-section="editBot">
+          <button type="button" class="nav-channel editbot-gated" data-section="editBot" hidden>
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>Edit-Bot</span></span>
             <span id="editBotNavLock" hidden style="margin-left:auto;font-size:12px;">🔒</span>
           </button>
@@ -4370,6 +4370,21 @@
           window._memberStats = data.memberStats;
           renderMemberStats('today');
         }
+        if (!sessionStorage.getItem('jenny_signed_in_modal_seen')) {
+          const modal = document.getElementById('signedInModal');
+          const supBtn = document.getElementById('signedInSupportBtn');
+          if (supBtn && data.supportInviteUrl) supBtn.href = data.supportInviteUrl;
+          if (modal) {
+            modal.hidden = false;
+            const closeModal = () => {
+              modal.hidden = true;
+              sessionStorage.setItem('jenny_signed_in_modal_seen', '1');
+            };
+            document.getElementById('signedInCloseBtn').onclick = closeModal;
+            document.getElementById('signedInLaterBtn').onclick = closeModal;
+            modal.onclick = e => { if (e.target === modal) closeModal(); };
+          }
+        }
         applyEditBotLockState(data.canEditBot === true, data.supportInviteUrl);
 
         // Topbar signed-in user pill
@@ -5882,6 +5897,24 @@
 
     loadSettings();
   </script>
+  <div id="signedInModal" hidden style="position:fixed;inset:0;z-index:95;background:rgba(0,0,0,0.72);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div style="position:relative;max-width:420px;width:100%;background:linear-gradient(180deg,#1a1724 0%,#121018 100%);border:1px solid rgba(255,255,255,0.12);border-radius:20px;padding:28px 24px 24px;box-shadow:0 24px 64px rgba(0,0,0,0.65);text-align:center;">
+      <button type="button" id="signedInCloseBtn" aria-label="Close" style="position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.06);color:#aaa4b2;cursor:pointer;font-size:16px;">×</button>
+      <div style="width:54px;height:54px;margin:0 auto 14px;border-radius:16px;background:linear-gradient(135deg,#5865f2,#8b5cf6);display:grid;place-items:center;font-size:26px;box-shadow:0 10px 24px rgba(88,101,242,0.35);">💬</div>
+      <h3 style="margin:0 0 8px;font-size:22px;color:#fff;">You're signed in</h3>
+      <p style="margin:0 0 18px;font-size:13.5px;color:#aaa4b2;line-height:1.5;">Join the Jenny support server to get help with setup, hear about new features first and share your ideas.</p>
+      <div style="display:grid;gap:8px;margin-bottom:18px;text-align:left;">
+        <div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);font-size:13px;color:#e5e7eb;">🛟 Quick help from the team</div>
+        <div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);font-size:13px;color:#e5e7eb;">✨ Updates and new features</div>
+        <div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);font-size:13px;color:#e5e7eb;">💡 Suggest what comes next</div>
+      </div>
+      <div style="display:grid;gap:8px;">
+        <a id="signedInSupportBtn" href="https://discord.gg/yhntzU39P" target="_blank" rel="noopener" class="pill-btn blue" style="justify-content:center;min-height:42px;text-decoration:none;background:linear-gradient(135deg,#5865f2,#8b5cf6);">Join the support server</a>
+        <button type="button" id="signedInLaterBtn" class="pill-btn dark" style="justify-content:center;min-height:40px;">Maybe later</button>
+      </div>
+    </div>
+  </div>
+
   <div id="viewTransitionLoader" aria-hidden="true">
     <div class="vt-spinner"></div>
     <div class="vt-label">Loading...</div>
