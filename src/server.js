@@ -649,7 +649,18 @@ async function fetchSettings(guildId) {
 
 function getDocField(doc, ...candidates) {
   for (const c of candidates) {
-    if (doc[c] !== undefined) return doc[c];
+    // Support dot-notation for nested paths like 'features.edit_bot', 'access.edit_bot', 'permissions.edit_bot'
+    if (c.includes('.')) {
+      const parts = c.split('.');
+      let val = doc;
+      for (const p of parts) {
+        if (val == null || typeof val !== 'object') { val = undefined; break; }
+        val = val[p];
+      }
+      if (val !== undefined) return val;
+    } else if (doc[c] !== undefined) {
+      return doc[c];
+    }
   }
   return undefined;
 }
@@ -695,14 +706,15 @@ async function fetchEditBotGuildDoc(guildId, userId) {
             { userId: uid }, { discordId: uid }, { id: uid }, { user_id: uid }
           ] }).lean();
           if (d) {
-            // Merge global user access into guildDoc
-            if (d.edit_bot === true || d.editBot === true || d.enabled === true) merged.edit_bot = true;
-            const gAllow = getDocStringArray(d, 'editBotAllowedUsers', 'edit_bot_allowed_users', 'allowedUsers', 'allowed_users');
+            // Merge global user access into guildDoc (check top-level and nested paths)
+            const editBotVal = getDocField(d, 'edit_bot', 'editBot', 'enabled', 'features.edit_bot', 'access.edit_bot', 'permissions.edit_bot', 'editBotAccess.edit_bot');
+            if (editBotVal === true) merged.edit_bot = true;
+            const gAllow = getDocStringArray(d, 'editBotAllowedUsers', 'edit_bot_allowed_users', 'allowedUsers', 'allowed_users', 'features.allowedUsers', 'access.allowedUsers');
             if (gAllow.length) {
               const existing = getDocStringArray(merged, 'editBotAllowedUsers', 'edit_bot_allowed_users', 'allowedUsers', 'allowed_users');
               merged.editBotAllowedUsers = [...new Set([...existing, ...gAllow])];
             }
-            const gBlack = getDocStringArray(d, 'editBotBlacklist', 'edit_bot_blacklist', 'blacklistedUsers', 'blacklisted_users');
+            const gBlack = getDocStringArray(d, 'editBotBlacklist', 'edit_bot_blacklist', 'blacklistedUsers', 'blacklisted_users', 'features.blacklistedUsers', 'access.blacklistedUsers');
             if (gBlack.length) {
               const existing = getDocStringArray(merged, 'editBotBlacklist', 'edit_bot_blacklist', 'blacklistedUsers', 'blacklisted_users');
               merged.editBotBlacklist = [...new Set([...existing, ...gBlack])];
@@ -737,8 +749,7 @@ function resolveEditBotAccess(guildDoc, userId) {
   const isBlacklisted = Boolean(uid && blacklist.includes(uid));
   const isExplicitlyAllowed = Boolean(uid && allowed.includes(uid));
   const guildWideEnabled = Boolean(
-    doc.edit_bot === true || doc.editBot === true ||
-    doc.canEditBot === true || doc.enabled === true
+    getDocField(doc, 'edit_bot', 'editBot', 'canEditBot', 'enabled', 'features.edit_bot', 'access.edit_bot', 'permissions.edit_bot', 'editBotAccess.edit_bot') === true
   );
   const canEditBot = !isBlacklisted && (isExplicitlyAllowed || guildWideEnabled);
   return { canEditBot, isEditBotBlacklisted: isBlacklisted };
@@ -1470,11 +1481,16 @@ app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
     const accessDoc = await fetchEditBotGuildDoc(req.params.guildId, uid);
     const { canEditBot, isEditBotBlacklisted } = resolveEditBotAccess(accessDoc, uid);
     console.log('[EditBotAccess]', {
+      sessionUserId: uid,
       guildId: req.params.guildId,
-      userId: uid,
       matchedCollection: accessDoc._matchedCollection || accessDoc._matchedGlobalCollection || 'guildsettings',
+      hasDoc: Boolean(accessDoc && Object.keys(accessDoc).length > 0),
       edit_bot: accessDoc.edit_bot,
       editBot: accessDoc.editBot,
+      enabled: accessDoc.enabled,
+      featuresEditBot: accessDoc.features?.edit_bot,
+      accessEditBot: accessDoc.access?.edit_bot,
+      permissionsEditBot: accessDoc.permissions?.edit_bot,
       editBotAllowedUsers: accessDoc.editBotAllowedUsers,
       editBotBlacklist: accessDoc.editBotBlacklist,
       canEditBot,

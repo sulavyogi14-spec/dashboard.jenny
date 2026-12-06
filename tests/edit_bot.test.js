@@ -26,8 +26,7 @@ test('server.js implements resolveEditBotAccess with blacklist priority', () => 
   assert.match(serverSrc, /const isBlacklisted = Boolean\(uid && blacklist\.includes\(uid\)\)/);
   assert.match(serverSrc, /const isExplicitlyAllowed = Boolean\(uid && allowed\.includes\(uid\)\)/);
   assert.match(serverSrc, /const guildWideEnabled = Boolean\(/);
-  assert.match(serverSrc, /doc\.editBot === true/);
-  assert.match(serverSrc, /doc\.enabled === true/);
+  assert.match(serverSrc, /getDocField\(doc.*edit_bot.*editBot.*features\.edit_bot.*access\.edit_bot.*permissions\.edit_bot/);
   assert.match(serverSrc, /const canEditBot = !isBlacklisted && \(isExplicitlyAllowed \|\| guildWideEnabled\)/);
   assert.match(serverSrc, /return \{ canEditBot, isEditBotBlacklisted: isBlacklisted \}/);
 });
@@ -129,6 +128,27 @@ test('resolveEditBotAccess: snake_case blacklist wins over editBot true', () => 
   const result = resolveEditBotAccess(guildDoc, '123456789012345678');
   assert.equal(result.canEditBot, false);
   assert.equal(result.isEditBotBlacklisted, true);
+});
+
+test('resolveEditBotAccess: nested features.edit_bot grants access', () => {
+  const guildDoc = { features: { edit_bot: true } };
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, true);
+  assert.equal(result.isEditBotBlacklisted, false);
+});
+
+test('resolveEditBotAccess: nested access.edit_bot grants access', () => {
+  const guildDoc = { access: { edit_bot: true } };
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, true);
+  assert.equal(result.isEditBotBlacklisted, false);
+});
+
+test('resolveEditBotAccess: nested permissions.edit_bot grants access', () => {
+  const guildDoc = { permissions: { edit_bot: true } };
+  const result = resolveEditBotAccess(guildDoc, '123456789012345678');
+  assert.equal(result.canEditBot, true);
+  assert.equal(result.isEditBotBlacklisted, false);
 });
 
 test('server.html has slide-panel CSS + slidePanel helper for sub-editors', () => {
