@@ -4,17 +4,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { updateGuildData, readGuildData, recordMemberEvent, getMemberStats, DATA_FILE } = require('../src/dataStore');
 
-test('server.js enforces edit_bot access, blacklist, expiresAt, and member-stats', () => {
+test('server.js enforces edit_bot access, guildsettings, blacklist, and member-stats', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js'), 'utf8');
   assert.match(src, /requireEditBotAccess/);
   assert.match(src, /editBotBlacklist/);
+  assert.match(src, /editBotAllowedUsers/);
   assert.match(src, /\/api\/guilds\/:guildId\/member-stats/);
 });
 
-test('server.html implements #editBotLockBanner and applyEditBotLockState', () => {
+test('server.html implements #editBotLockBanner, applyEditBotLockState, and #homeMemberStatsCard', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'Public', 'dashboard', 'html', 'server.html'), 'utf8');
   assert.match(html, /id="editBotLockBanner"/);
   assert.match(html, /function applyEditBotLockState/);
+  assert.match(html, /id="homeMemberStatsCard"/);
+  assert.match(html, /function renderMemberStats/);
 });
 
 test('dataStore.js tracks 7-bucket memberStats and merges module keys safely', () => {
