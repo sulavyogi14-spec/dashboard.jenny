@@ -1312,6 +1312,7 @@
       transition: background-color 0.15s ease, border-color 0.15s ease;
     }
     .back-modules-btn:hover { background: #27272a; border-color: #3f3f46; }
+    .editbot-gated:not([data-editbot-unlocked="true"]) { display: none !important; }
   </style>
 </head>
 
@@ -2316,7 +2317,7 @@
               </div>
             </section>
 
-            <section class="section-view panel" id="section-editBot" hidden>
+            <section class="section-view panel editbot-gated" id="section-editBot" hidden>
               <h2>Edit-Bot</h2>
               <p class="panel-description">
                 Customize Jenny's per-server nickname, per-server avatar, <code>/about-bot</code> bio, and rotating 60-second status.
@@ -4343,7 +4344,7 @@
             modal.onclick = e => { if (e.target === modal) closeModal(); };
           }
         }
-        applyEditBotLockState(data.canEditBot === true, data.supportInviteUrl);
+        applyEditBotAccessUI(data);
 
         // Topbar signed-in user pill
         const userPill = document.getElementById('topbarUserPill');
@@ -5680,32 +5681,24 @@
       b.addEventListener('click', () => renderMemberStats(activeMsTf, b.dataset.series));
     });
 
-    function applyEditBotLockState(nextCanEditBot) {
-      canEditBot = nextCanEditBot === true;
-      const editBotSec = document.getElementById('section-editBot');
-      const editBotNavBtn = document.querySelector('.nav-channel[data-section="editBot"]');
-      if (editBotNavBtn) {
-        editBotNavBtn.hidden = !canEditBot;
-        editBotNavBtn.style.display = canEditBot ? '' : 'none';
-      }
-      if (editBotSec) {
-        editBotSec.classList.toggle('is-locked', !canEditBot);
-        if (!canEditBot) {
-          editBotSec.hidden = true;
-          editBotSec.style.setProperty('display', 'none', 'important');
-          if (window.location.hash === '#editBot') switchSection('home');
+    function applyEditBotAccessUI(settings) {
+      const unlocked = settings?.canEditBot === true && settings?.isEditBotBlacklisted !== true;
+      canEditBot = unlocked;
+      document.querySelectorAll('.editbot-gated').forEach(el => {
+        if (unlocked) {
+          el.setAttribute('data-editbot-unlocked', 'true');
+          if (!el.classList.contains('section-view')) el.hidden = false;
         } else {
-          editBotSec.style.removeProperty('display');
-        }
-      }
-      editBotSec?.querySelectorAll('input, textarea, select, button, [contenteditable="true"]').forEach(control => {
-        control.disabled = !canEditBot;
-        if ('readOnly' in control && control.type !== 'file' && control.tagName !== 'SELECT' && control.tagName !== 'BUTTON') {
-          control.readOnly = !canEditBot;
+          el.removeAttribute('data-editbot-unlocked');
+          el.hidden = true;
         }
       });
-      if (!canEditBot) setDirty(false);
+      if (!unlocked && (window.location.hash === '#editBot' || window.location.hash === '#edit-bot')) {
+        switchSection('home');
+      }
+      if (!unlocked) setDirty(false);
     }
+    applyEditBotAccessUI({ canEditBot: false });
 
     const editBotSectionGuard = document.getElementById('section-editBot');
     if (editBotSectionGuard) {
