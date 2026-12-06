@@ -1219,24 +1219,7 @@
       transition: opacity 0.2s ease, transform 0.2s ease;
     }
 
-    #section-editBot.is-locked input,
-    #section-editBot.is-locked textarea,
-    #section-editBot.is-locked select,
-    #section-editBot.is-locked button,
-    #section-editBot.is-locked [contenteditable="true"] {
-      pointer-events: none !important;
-      user-select: none !important;
-      filter: grayscale(0.25);
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
 
-    #section-editBot.is-locked #editBotLockBanner,
-    #section-editBot.is-locked #editBotSupportLink {
-      pointer-events: auto !important;
-      user-select: auto;
-      cursor: pointer;
-    }
 
     @media (prefers-reduced-motion: reduce) {
       .save-btn::before, #resetUnsavedBtn::before, .section-view, .unsaved-bar {
@@ -1313,6 +1296,7 @@
     }
     .back-modules-btn:hover { background: #27272a; border-color: #3f3f46; }
     .editbot-gated:not([data-editbot-unlocked="true"]) { display: none !important; }
+
   </style>
 </head>
 
@@ -1420,7 +1404,6 @@
           </button>
           <button type="button" class="nav-channel editbot-gated" data-section="editBot" hidden>
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>Edit-Bot</span></span>
-            <span id="editBotNavLock" hidden style="margin-left:auto;font-size:12px;">🔒</span>
           </button>
         </nav>
 
@@ -2825,6 +2808,26 @@
     let isDirty = false;
     let lastSavedSnapshot = null;
 
+    let editBotUnlocked = false;
+    function applyEditBotAccessUI(settings) {
+      const unlocked = settings?.canEditBot === true && settings?.isEditBotBlacklisted !== true;
+      editBotUnlocked = unlocked;
+      const gated = document.querySelectorAll('.editbot-gated');
+      gated.forEach(el => {
+        if (unlocked) {
+          el.setAttribute('data-editbot-unlocked', 'true');
+          if (!el.classList.contains('section-view')) el.hidden = false;
+        } else {
+          el.removeAttribute('data-editbot-unlocked');
+          el.hidden = true;
+        }
+      });
+      if (!unlocked && (window.location.hash === '#editBot' || window.location.hash === '#edit-bot' || window.location.hash === '#section-editBot')) {
+        switchSection('home');
+      }
+    }
+    applyEditBotAccessUI(null);
+
     function setDirty(dirty) {
       isDirty = dirty;
       document.getElementById('unsavedBar').hidden = !dirty;
@@ -2854,24 +2857,17 @@
     });
 
     form.addEventListener('input', e => {
-      if (!canEditBot && isEditBotLockedTarget(e.target)) {
-        applyEditBotLockState(false, editBotSupportUrl);
-        setDirty(false);
-        return;
-      }
       setDirty(true);
     });
     form.addEventListener('change', e => {
-      if (!canEditBot && isEditBotLockedTarget(e.target)) {
-        applyEditBotLockState(false, editBotSupportUrl);
-        setDirty(false);
-        return;
-      }
       setDirty(true);
     });
 
     function switchSection(sectionId) {
       const target = validSections.has(sectionId) ? sectionId : 'home';
+      if (target === 'editBot' && !editBotUnlocked) {
+        return;
+      }
       const currentVisible = [...document.querySelectorAll('.section-view')].find(el => !el.hidden)?.id?.replace('section-', '');
       if (isDirty && currentVisible && currentVisible !== target) {
         const bar = document.getElementById('unsavedBar');
@@ -4322,6 +4318,7 @@
 
         const settings = data.settings || {};
         const guildName = data.guild?.name || 'Server dashboard';
+        applyEditBotAccessUI(data);
 
         if (data.memberStats) {
           window._memberStats = data.memberStats;
@@ -4344,8 +4341,6 @@
             modal.onclick = e => { if (e.target === modal) closeModal(); };
           }
         }
-        applyEditBotAccessUI(data);
-
         // Topbar signed-in user pill
         const userPill = document.getElementById('topbarUserPill');
         if (data.user) {
@@ -4596,6 +4591,12 @@
 
         const initialHash = window.location.hash.replace('#', '');
         switchSection(validSections.has(initialHash) ? initialHash : 'home');
+
+        window.addEventListener('hashchange', () => {
+          if ((window.location.hash === '#editBot' || window.location.hash === '#edit-bot' || window.location.hash === '#section-editBot') && !editBotUnlocked) {
+            window.location.hash = '#home';
+          }
+        });
 
         loading.hidden = true;
         page.hidden = false;
@@ -5610,17 +5611,6 @@
 
 
 
-    let canEditBot = false;
-    let editBotSupportUrl = 'https://discord.gg/yhntzU39P';
-
-    function isEditBotLockedTarget(target) {
-      const section = document.getElementById('section-editBot');
-      return Boolean(
-        section?.classList.contains('is-locked') &&
-        target?.closest?.('#section-editBot')
-      );
-    }
-
     let activeMsTf = 'today';
     let activeMsSeries = 'both';
     function renderMemberStats(tf = activeMsTf, series = activeMsSeries) {
@@ -5681,39 +5671,6 @@
       b.addEventListener('click', () => renderMemberStats(activeMsTf, b.dataset.series));
     });
 
-    function applyEditBotAccessUI(settings) {
-      const unlocked = settings?.canEditBot === true && settings?.isEditBotBlacklisted !== true;
-      canEditBot = unlocked;
-      document.querySelectorAll('.editbot-gated').forEach(el => {
-        if (unlocked) {
-          el.setAttribute('data-editbot-unlocked', 'true');
-          if (!el.classList.contains('section-view')) el.hidden = false;
-        } else {
-          el.removeAttribute('data-editbot-unlocked');
-          el.hidden = true;
-        }
-      });
-      if (!unlocked && (window.location.hash === '#editBot' || window.location.hash === '#edit-bot')) {
-        switchSection('home');
-      }
-      if (!unlocked) setDirty(false);
-    }
-    applyEditBotAccessUI({ canEditBot: false });
-
-    const editBotSectionGuard = document.getElementById('section-editBot');
-    if (editBotSectionGuard) {
-      for (const evt of ['paste', 'drop', 'submit']) {
-        editBotSectionGuard.addEventListener(evt, e => {
-          if (!canEditBot || isEditBotLockedTarget(e.target)) {
-            e.preventDefault();
-            e.stopPropagation();
-            applyEditBotLockState(false, editBotSupportUrl);
-            setDirty(false);
-          }
-        }, true);
-      }
-    }
-
     for (const navToggleId of ['navWelcomeToggle', 'navAiJennyToggle', 'navAutoRoleToggle', 'navLoggingToggle', 'navAntiRaidToggle']) {
       document.getElementById(navToggleId)?.addEventListener('change', () => setDirty(true));
     }
@@ -5742,19 +5699,9 @@
     });
 
     form.addEventListener('input', e => {
-      if (!canEditBot && isEditBotLockedTarget(e.target)) {
-        applyEditBotLockState(false, editBotSupportUrl);
-        setDirty(false);
-        return;
-      }
       setDirty(true);
     });
     form.addEventListener('change', e => {
-      if (!canEditBot && isEditBotLockedTarget(e.target)) {
-        applyEditBotLockState(false, editBotSupportUrl);
-        setDirty(false);
-        return;
-      }
       setDirty(true);
     });
 
