@@ -965,7 +965,7 @@ client.on(Events.GuildMemberAdd, async member => {
 client.on(Events.GuildMemberRemove, async member => {
   try {
     const { recordMemberEvent } = require('./dataStore');
-    recordMemberEvent(member.guild.id, 'join');
+    recordMemberEvent(member.guild.id, 'leave');
     const settings = await fetchSettings(member.guild.id);
     await dispatchEventMessages(member.guild, member, 'leave', settings);
     await sendLog(member.guild, settings, 'Member Left', `${member.user?.tag || member.id} left the server.`, '#ffaaaa');
@@ -1399,7 +1399,9 @@ app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
     const g = freshGuild || req.guild;
     const { getMemberStats } = require('./dataStore');
     const accessDoc = await GuildSettings.findOne({ guildId: req.params.guildId }).lean().catch(() => null) || {};
-    const { canEditBot, isEditBotBlacklisted } = resolveEditBotAccess(accessDoc, req.session.user?.id);
+    const uid = String(req.session?.user?.id || req.session?.user?.userId || '').trim();
+    const { canEditBot, isEditBotBlacklisted } = resolveEditBotAccess(accessDoc, uid);
+    console.log('[EditBotAccess]', { guildId: req.params.guildId, userId: uid, foundDoc: Boolean(accessDoc && Object.keys(accessDoc).length), edit_bot: accessDoc?.edit_bot, canEditBot, isBlacklisted: isEditBotBlacklisted });
     res.set('Cache-Control', 'no-store');
     res.json({
       user: req.session.user,
@@ -1948,7 +1950,7 @@ function isBotOwner(req) {
 
 async function requireEditBotAccess(req, res, next) {
   if (isBotOwner(req)) return next();
-  const userId = String(req.session?.user?.id || '').trim();
+  const userId = String(req.session?.user?.id || req.session?.user?.userId || '').trim();
   const guildId = String(req.params?.guildId || '').trim();
   const guildDoc = guildId ? await fetchEditBotGuildDoc(guildId) : null;
   const { canEditBot } = resolveEditBotAccess(guildDoc, userId);

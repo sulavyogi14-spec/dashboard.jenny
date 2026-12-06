@@ -42,7 +42,8 @@ test('server.js checks edit-bot fields in PUT settings before saving', () => {
 });
 
 test('server.js GET settings returns canEditBot and isEditBotBlacklisted', () => {
-  assert.match(serverSrc, /const \{ canEditBot, isEditBotBlacklisted \} = resolveEditBotAccess\(accessDoc, req\.session\.user\?.id\)/);
+  assert.match(serverSrc, /const \{ canEditBot, isEditBotBlacklisted \} = resolveEditBotAccess\(accessDoc, uid\)/);
+  assert.ok(serverSrc.includes("console.log('[EditBotAccess]'"), 'missing [EditBotAccess] log line');
   assert.match(serverSrc, /canEditBot,/);
   assert.match(serverSrc, /isEditBotBlacklisted,/);
 });
@@ -114,7 +115,8 @@ test('server.html redirects away from editBot when unauthorized', () => {
 });
 
 test('server.html switchSection blocks editBot when not unlocked', () => {
-  assert.match(htmlSrc, /if \(target === 'editBot' && !editBotUnlocked\)/);
+  assert.match(htmlSrc, /window\.__editBotUnlocked !== true/);
+  assert.match(htmlSrc, /if \(\(target === 'editBot' \|\| target === 'edit-bot'\) && window\.__editBotUnlocked !== true\)/);
 });
 
 test('server.html hashchange listener redirects editBot when not unlocked', () => {
