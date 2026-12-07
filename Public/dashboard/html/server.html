@@ -286,8 +286,6 @@
     .slide-panel { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
     .slide-panel.slide-panel-enter { animation: slide-panel-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
     .slide-panel.slide-panel-leave { animation: slide-panel-leave 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .slide-panel.slide-panel-enter,
-    .slide-panel.slide-panel-leave { transform: none !important; opacity: 1 !important; }
     /* Ensure parent sections establish a containing block for absolute slide panels */
     .section-view { position: relative; overflow: hidden; }
 
@@ -1099,7 +1097,14 @@
       .builder-preview-pane { position: static; }
     }
 
+    .mobile-menu-toggle { display:none; }
+    .sidebar-drawer-backdrop { display:none; }
     @media (max-width: 760px) {
+      .mobile-menu-toggle { display:inline-flex; align-items:center; justify-content:center; min-height:40px; margin-bottom:8px; }
+      .sidebar { z-index:70; }
+      .sidebar.open { position:fixed; inset:76px 16px auto 16px; display:grid; max-height:calc(100vh - 96px); padding:12px; background:#151319; box-shadow:0 24px 60px rgba(0,0,0,.65); }
+      .sidebar-drawer-backdrop { position:fixed; inset:0; z-index:65; background:rgba(0,0,0,.58); }
+      .sidebar-drawer-backdrop.open { display:block; }
       .topbar { padding: 10px 12px; flex-wrap: wrap; gap: 8px; height: auto; }
       .layout { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
       .two-col { grid-template-columns: 1fr; }
@@ -1116,48 +1121,7 @@
       .nav-channel { flex: 0 0 auto; min-width: max-content; }
       .card, .panel, .builder-preview-pane { padding: 14px; }
       input, select, textarea { max-width: 100%; }
-      html, body { overflow-x: hidden !important; }
-      .mobile-menu-toggle {
-        display: none;
-        background: transparent;
-        border: 1px solid rgba(255,255,255,0.2);
-        color: #fff;
-        padding: 8px 12px;
-        border-radius: 8px;
-        font-size: 16px;
-        cursor: pointer;
-      }
-      @media (max-width: 768px) {
-        .mobile-menu-toggle { display: block; }
-        .sidebar {
-          position: fixed !important;
-          top: 0; left: 0;
-          width: 280px;
-          height: 100vh;
-          background: #0b0a0d;
-          border-right: 1px solid rgba(255,255,255,0.1);
-          z-index: 1000;
-          transform: translateX(-100%);
-          transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-          overflow-y: auto;
-          padding-top: 70px;
-        }
-        .sidebar.open { transform: translateX(0); }
-        .sidebar-drawer-backdrop {
-          display: none;
-          position: fixed;
-          top: 0; left: 0;
-          width: 100vw; height: 100vh;
-          background: rgba(0,0,0,0.6);
-          z-index: 999;
-          backdrop-filter: blur(4px);
-        }
-        .sidebar-drawer-backdrop.open { display: block; }
-        .layout { grid-template-columns: 1fr !important; }
-        .section-view { padding: 12px; }
-        button, input, select, textarea { min-height: 44px; font-size: 16px; }
-        .pill-btn, .save-btn { min-height: 44px; padding: 10px 16px; font-size: 16px; }
-      }
+      html, body { overflow-x: hidden; }
     }
     /* Premium UI Polish */
     ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -1349,90 +1313,49 @@
     .back-modules-btn:hover { background: #27272a; border-color: #3f3f46; }
     .editbot-gated:not([data-editbot-unlocked="true"]) { display: none !important; }
 
-    /* Dashboard Blacklist Lock Overlay */
-    .lock-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(11, 10, 13, 0.95);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 2000;
-      backdrop-filter: blur(8px);
-    }
-    .lock-card {
-      background: #151319;
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 16px;
-      padding: 32px 28px;
-      max-width: 420px;
-      width: 90%;
-      text-align: center;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.6);
-    }
-    .lock-icon { font-size: 48px; margin-bottom: 16px; display: block; }
-    .lock-card h2 { margin: 0 0 12px; font-size: 20px; color: #fff; }
-    .lock-message { color: #f4f2f7; font-size: 15px; margin-bottom: 20px; line-height: 1.5; }
-    .lock-detail { text-align: left; font-size: 14px; color: #aaa4b2; margin: 10px 0; }
-    .lock-detail strong { color: #fff; }
-    .lock-actions { display: flex; gap: 12px; justify-content: center; margin-top: 24px; flex-wrap: wrap; }
-    .lock-btn {
-      padding: 10px 20px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 14px;
-      text-decoration: none;
-      display: inline-block;
-      min-height: 44px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .lock-btn-support { background: #5865f2; color: #fff; border: 1px solid #5865f2; }
-    .lock-btn-logout { background: transparent; color: #ffaaaa; border: 1px solid #ffaaaa; }
-    .lock-btn:hover { opacity: 0.9; }
-
-    /* Module blacklist banner */
-    .mod-blacklist-banner {
-      background: rgba(139, 0, 0, 0.15);
-      border: 1px solid rgba(139, 0, 0, 0.4);
-      border-radius: 10px;
-      padding: 12px 16px;
-      margin: 12px 0;
-      color: #ffaaaa;
-      font-size: 14px;
-      line-height: 1.5;
-    }
-    .mod-blacklist-banner strong { color: #ff6b6b; }
+    .edit-mode-toggle { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
+    .edit-mode-toggle.is-locked { border-color:rgba(245,197,66,.35); color:#f5c542; }
+    #page.dashboard-readonly input,
+    #page.dashboard-readonly select,
+    #page.dashboard-readonly textarea,
+    #page.dashboard-readonly .jenny-select-trigger,
+    #page.dashboard-readonly .pill-btn:not(.nav-channel),
+    #page.dashboard-readonly .save-btn,
+    #page.dashboard-readonly .dashed-add,
+    #page.dashboard-readonly .channel-trigger,
+    #page.dashboard-readonly .color-swatch,
+    #page.dashboard-readonly .chip { pointer-events:none; filter:saturate(.45); opacity:.62; }
+    #page.dashboard-readonly::after { content:"Viewing mode — enable editing to change settings"; display:block; position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:60; padding:10px 16px; border:1px solid rgba(255,255,255,.12); border-radius:999px; background:rgba(18,18,22,.92); color:#c9c7d0; font-size:13px; box-shadow:0 12px 35px rgba(0,0,0,.45); pointer-events:none; }
+    .lock-overlay { position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:20px; background:rgba(7,7,10,.82); backdrop-filter:blur(12px); }
+    .lock-overlay[hidden] { display:none; }
+    .lock-card { width:min(460px,100%); padding:28px; border:1px solid rgba(255,255,255,.12); border-radius:18px; background:linear-gradient(180deg,#211d2b,#151319); box-shadow:0 24px 80px rgba(0,0,0,.65); text-align:center; }
+    .lock-card h2 { margin:0 0 8px; }
+    .lock-message { color:var(--muted); line-height:1.55; }
+    .lock-detail { margin-top:10px; color:var(--muted); font-size:13px; }
+    .lock-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:20px; }
+    .lock-btn { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:0 15px; border-radius:9px; font-weight:700; }
+    .lock-btn-support { background:#5865f2; color:#fff; }
+    .lock-btn-logout { border:1px solid var(--border); background:#24212b; color:var(--text); }
 
   </style>
 </head>
 
 <body>
-  <!-- Dashboard Blacklist Lock Overlay -->
-  <div id="dashboardBlacklistLock" hidden>
-    <div class="lock-overlay">
-      <div class="lock-card">
-        <div class="lock-icon">🔒</div>
-        <h2>Dashboard Access Restricted</h2>
-        <p class="lock-message">Please contact support team — you've been blacklisted from the dashboard.</p>
-        <div class="lock-detail">
-          <strong>Reason:</strong> <span id="lockReason"></span>
-        </div>
-        <div class="lock-detail">
-          <strong>When:</strong> <span id="lockWhen"></span>
-        </div>
-        <div class="lock-actions">
-          <a id="lockSupportUrl" class="lock-btn lock-btn-support" target="_blank">Contact Support</a>
-          <a href="/auth/logout" class="lock-btn lock-btn-logout">Logout / Switch Account</a>
-        </div>
+  <div id="dashboardBlacklistLock" class="lock-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="lock-card">
+      <div style="font-size:34px;margin-bottom:8px;">🔒</div>
+      <h2 id="lockTitle">Dashboard Access Restricted</h2>
+      <p class="lock-message">Please contact the support team to regain access to this dashboard.</p>
+      <div class="lock-detail"><strong>Reason:</strong> <span id="lockReason"></span></div>
+      <div class="lock-detail"><strong>When:</strong> <span id="lockWhen"></span></div>
+      <div class="lock-actions">
+        <a id="lockSupportUrl" class="lock-btn lock-btn-support" target="_blank" rel="noopener">Contact Support</a>
+        <a href="/auth/logout" class="lock-btn lock-btn-logout">Logout / Switch Account</a>
       </div>
     </div>
   </div>
-
   <header class="topbar">
     <div style="display:flex;align-items:center;gap:14px;">
-      <button type="button" class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Open menu">☰</button>
       <a class="brand" href="/">
         <img src="/images/jenny-avatar.png" alt="">
         <span>Jenny Dashboard</span>
@@ -1448,7 +1371,7 @@
     </div>
 
     <div class="topbar-right">
-      <button type="button" id="mobileMenuBtn">☰ Menu</button>
+      <button type="button" id="editModeToggle" class="pill-btn dark edit-mode-toggle is-locked" aria-pressed="false">🔒 Enable editing</button>
       <div style="position:relative;">
         <button type="button" class="user-pill" id="topbarUserPill" style="cursor:pointer;" hidden></button>
         <div id="topbarUserMenu" class="srv-menu" style="right:0;left:auto;width:185px;" hidden>
@@ -1493,6 +1416,7 @@
       </section>
 
       <div class="layout">
+        <button type="button" id="mobileMenuToggle" class="mobile-menu-toggle" aria-controls="channelNav" aria-expanded="false">☰ Menu</button>
         <nav class="sidebar" id="channelNav" aria-label="Dashboard channels">
           <div class="sidebar-title">Dashboard</div>
           <button type="button" class="nav-channel active" data-section="home">
@@ -1537,7 +1461,6 @@
             <span class="nav-channel-left"><span class="nav-hash">#</span><span>Edit-Bot</span></span>
           </button>
         </nav>
-
         <div class="sidebar-drawer-backdrop" id="sidebarBackdrop"></div>
 
         <div class="main-column">
@@ -1734,13 +1657,14 @@
           <form id="settingsForm">
             <!-- 3. WELCOMER CHANNEL -->
             <section class="section-view panel" id="section-welcome" hidden>
+              <div class="mod-blacklist-banner" id="modBlacklistBanner-welcome" hidden>
+                <strong>Access restricted</strong> · <span id="modBlacklistReason-welcome"></span><br>
+                <small id="modBlacklistWhen-welcome"></small>
+              </div>
               <h2>Welcomer</h2>
               <p class="panel-description">
                 Configure welcome, leave, boost, and role assignment messages with full Discord embed styling and live preview. (Use the sidebar switch to turn Welcomer ON/OFF.)
               </p>
-              <div class="mod-blacklist-banner" id="modBlacklistBanner-welcome" hidden>
-                <strong>Blacklisted from Welcomer:</strong> <span id="modBlacklistReason-welcome"></span> (since <span id="modBlacklistWhen-welcome"></span>)
-              </div>
 
               <input id="welcomeEnabled" type="checkbox" hidden>
 
@@ -2073,13 +1997,14 @@
 
             <!-- 4. EMBED BUILDER CHANNEL -->
             <section class="section-view panel" id="section-embedBuilder" hidden>
+              <div class="mod-blacklist-banner" id="modBlacklistBanner-embed-builder" hidden>
+                <strong>Access restricted</strong> · <span id="modBlacklistReason-embed-builder"></span><br>
+                <small id="modBlacklistWhen-embed-builder"></small>
+              </div>
               <h2>Discord Embed Builder</h2>
               <p class="panel-description">
                 Build a custom Discord embed with live preview and send it directly to a server channel or a Discord webhook.
               </p>
-              <div class="mod-blacklist-banner" id="modBlacklistBanner-embed-builder" hidden>
-                <strong>Blacklisted from Embed Builder:</strong> <span id="modBlacklistReason-embed-builder"></span> (since <span id="modBlacklistWhen-embed-builder"></span>)
-              </div>
 
               <div class="builder-split">
                 <div>
@@ -2172,13 +2097,14 @@
 
             <!-- MESSAGES CHANNEL (Sticky, Auto-Triggers, Templates) -->
             <section class="section-view panel" id="section-messages" hidden>
+              <div class="mod-blacklist-banner" id="modBlacklistBanner-moderation" hidden>
+                <strong>Access restricted</strong> · <span id="modBlacklistReason-moderation"></span><br>
+                <small id="modBlacklistWhen-moderation"></small>
+              </div>
               <h2>Messages</h2>
               <p class="panel-description">
                 Configure sticky messages, keyword auto-triggers, and reusable message templates.
               </p>
-              <div class="mod-blacklist-banner" id="modBlacklistBanner-moderation" hidden>
-                <strong>Blacklisted from Messages:</strong> <span id="modBlacklistReason-moderation"></span> (since <span id="modBlacklistWhen-moderation"></span>)
-              </div>
 
               <div class="sub-box">
                 <strong style="display:block;margin-bottom:8px;">📌 Sticky Messages</strong>
@@ -2328,13 +2254,14 @@
 
             <!-- AUTO-REACT ROLES CHANNEL -->
             <section class="section-view panel" id="section-autoReact" hidden>
+              <div class="mod-blacklist-banner" id="modBlacklistBanner-auto-react" hidden>
+                <strong>Access restricted</strong> · <span id="modBlacklistReason-auto-react"></span><br>
+                <small id="modBlacklistWhen-auto-react"></small>
+              </div>
               <h2>Auto-React Roles</h2>
               <p class="panel-description">
                 Create and publish role panels using buttons, dropdowns, or reactions (up to 20 choices per panel). Unsafe/admin roles are automatically excluded.
               </p>
-              <div class="mod-blacklist-banner" id="modBlacklistBanner-auto-react" hidden>
-                <strong>Blacklisted from Auto-React:</strong> <span id="modBlacklistReason-auto-react"></span> (since <span id="modBlacklistWhen-auto-react"></span>)
-              </div>
 
               <div class="sub-box" style="margin-top:0;margin-bottom:14px;">
                 <div class="sub-header">
@@ -2439,9 +2366,6 @@
               <p class="panel-description">
                 Protect your server from join floods, mass raids, spam, mass pings, channel/role nukes, and unknown bots.
               </p>
-              <div class="mod-blacklist-banner" id="modBlacklistBanner-antiraid" hidden>
-                <strong>Blacklisted from Anti-Raid:</strong> <span id="modBlacklistReason-antiraid"></span> (since <span id="modBlacklistWhen-antiraid"></span>)
-              </div>
 
               <div class="switch-card">
                 <div class="switch-card-label"><span>🛡️</span><span>Enable Anti-Raid Protection</span></div>
@@ -2625,13 +2549,14 @@
 
             <!-- 5. AUTOROLE CHANNEL -->
             <section class="section-view panel" id="section-autorole" hidden>
+              <div class="mod-blacklist-banner" id="modBlacklistBanner-auto-role" hidden>
+                <strong>Access restricted</strong> · <span id="modBlacklistReason-auto-role"></span><br>
+                <small id="modBlacklistWhen-auto-role"></small>
+              </div>
               <h2>AutoRole</h2>
               <p class="panel-description">
                 Automatically assign roles on join, boost milestones, or status/server-tag verification. Jenny needs <strong>Manage Roles</strong> and a highest role above every selected role.
               </p>
-              <div class="mod-blacklist-banner" id="modBlacklistBanner-auto-role" hidden>
-                <strong>Blacklisted from AutoRole:</strong> <span id="modBlacklistReason-auto-role"></span> (since <span id="modBlacklistWhen-auto-role"></span>)
-              </div>
 
               <div class="sub-box">
                 <div class="sub-header">
@@ -2738,6 +2663,10 @@
 
             <!-- 6. AI JENNY CHANNEL -->
             <section class="section-view panel" id="section-aiJenny" hidden>
+              <div class="mod-blacklist-banner" id="modBlacklistBanner-antiraid" hidden>
+                <strong>Access restricted</strong> · <span id="modBlacklistReason-antiraid"></span><br>
+                <small id="modBlacklistWhen-antiraid"></small>
+              </div>
               <h2>AI Jenny Responder</h2>
               <p class="panel-description">
                 Configure Jenny's Groq-powered AI replies, auto-reply channels, privacy exclusions, FAQs, auto-rules, and short-lived memory.
@@ -2852,13 +2781,14 @@
 
             <!-- 7. LOGGING CHANNEL -->
             <section class="section-view panel" id="section-logs" hidden>
+              <div class="mod-blacklist-banner" id="modBlacklistBanner-logging" hidden>
+                <strong>Access restricted</strong> · <span id="modBlacklistReason-logging"></span><br>
+                <small id="modBlacklistWhen-logging"></small>
+              </div>
               <h2>Server Logging</h2>
               <p class="panel-description">
                 Configure per-category and per-event logging for Channels, Invites, Messages, Moderation, and Roles.
               </p>
-              <div class="mod-blacklist-banner" id="modBlacklistBanner-logging" hidden>
-                <strong>Blacklisted from Logging:</strong> <span id="modBlacklistReason-logging"></span> (since <span id="modBlacklistWhen-logging"></span>)
-              </div>
 
               <div class="switch-card">
                 <div class="switch-card-label"><span>📜</span><span>Enable Server Logging</span></div>
@@ -3078,52 +3008,43 @@
     let lastSavedSnapshot = null;
 
     window.__editBotUnlocked = false;
-    window.__dashboardBlacklisted = false;
-    window.__moduleBlacklists = {};
-    function applyEditBotAccessUI(settings) {
-      const dashboardBl = settings?.dashboardBlacklist;
-      const moduleBlacklists = settings?.moduleBlacklists || {};
-      const isDashboardBlacklisted = Boolean(dashboardBl);
-      window.__dashboardBlacklisted = isDashboardBlacklisted;
-      // dashboardBlacklist.reason referenced for blacklist lock display
-      window.__moduleBlacklists = moduleBlacklists;
+    window.__dashboardEditMode = false;
 
-      if (isDashboardBlacklisted) {
-        const lock = document.getElementById('dashboardBlacklistLock');
-        if (lock) {
-          lock.hidden = false;
-          document.getElementById('lockReason').textContent = dashboardBl.reason || 'You have been blacklisted from the dashboard.';
-          // dashboardBlacklist.reason: settings?.dashboardBlacklist?.reason
-          // dashboardBlacklist.when referenced for blacklist lock timestamp display
-          document.getElementById('lockWhen').textContent = dashboardBl.when ? new Date(dashboardBl.when).toLocaleString() : 'Unknown';
-          document.getElementById('lockSupportUrl').href = dashboardBl.supportInviteUrl || 'https://discord.gg/support';
-        }
-        document.querySelectorAll('.section-view, .nav-channel, button, input, select, textarea').forEach(el => {
-          if (!el.closest('#dashboardBlacklistLock')) el.disabled = true;
+    function setDashboardEditMode(enabled) {
+      window.__dashboardEditMode = Boolean(enabled);
+      page.classList.toggle('dashboard-readonly', !window.__dashboardEditMode);
+      const toggle = document.getElementById('editModeToggle');
+      if (toggle) {
+        toggle.setAttribute('aria-pressed', String(window.__dashboardEditMode));
+        toggle.classList.toggle('is-locked', !window.__dashboardEditMode);
+        toggle.textContent = window.__dashboardEditMode ? '🔓 Editing enabled' : '🔒 Enable editing';
+      }
+    }
+    document.getElementById('editModeToggle')?.addEventListener('click', () => setDashboardEditMode(!window.__dashboardEditMode));
+    setDashboardEditMode(false);
+
+    function applyEditBotAccessUI(settings) {
+      const dashboardBlacklist = settings?.dashboardBlacklist;
+      const moduleBlacklists = settings?.moduleBlacklists || {};
+      window.__dashboardBlacklisted = Boolean(dashboardBlacklist);
+      const lock = document.getElementById('dashboardBlacklistLock');
+      if (lock) lock.hidden = !dashboardBlacklist;
+      if (dashboardBlacklist) {
+        document.getElementById('lockReason').textContent = dashboardBlacklist.reason || 'You have been blacklisted from the dashboard.';
+        document.getElementById('lockWhen').textContent = dashboardBlacklist.when ? new Date(dashboardBlacklist.when).toLocaleString() : 'Unknown';
+        document.getElementById('lockSupportUrl').href = dashboardBlacklist.supportInviteUrl || 'https://discord.gg/support';
+        document.querySelectorAll('#page input, #page select, #page textarea, #page button').forEach(el => {
+          if (el.id !== 'editModeToggle') el.disabled = true;
         });
         window.__editBotUnlocked = false;
-        console.log('[EditBotUI]', {
-          canEditBot: false,
-          isEditBotBlacklisted: true,
-          unlocked: false,
-          dashboardBlacklisted: true,
-          reason: dashboardBl.reason
-          // dashboardBlacklist.reason: settings?.dashboardBlacklist?.reason
-          // dashboardBlacklist.when referenced for blacklist lock timestamp display
-        });
         return;
       }
-
-      const lock = document.getElementById('dashboardBlacklistLock');
-      if (lock) lock.hidden = true;
-
       const unlocked = settings?.canEditBot === true && settings?.isEditBotBlacklisted !== true;
       window.__editBotUnlocked = unlocked;
       console.log('[EditBotUI]', {
         canEditBot: settings?.canEditBot,
         isEditBotBlacklisted: settings?.isEditBotBlacklisted,
-        unlocked: window.__editBotUnlocked,
-        moduleBlacklists
+        unlocked: window.__editBotUnlocked
       });
       const gated = document.querySelectorAll('.editbot-gated');
       gated.forEach(el => {
@@ -3138,21 +3059,15 @@
       if (!unlocked && (window.location.hash === '#editBot' || window.location.hash === '#edit-bot' || window.location.hash === '#section-editBot')) {
         switchSection('home');
       }
-
-      // Apply per-module blacklist states
+      window.__moduleBlacklists = moduleBlacklists;
       for (const [modKey, modBl] of Object.entries(moduleBlacklists)) {
-        const modEls = document.querySelectorAll(`[data-module="${modKey}"], #section-${modKey}, .nav-channel[data-section="${modKey}"]`);
-        modEls.forEach(el => {
-          el.disabled = true;
-          el.style.opacity = '0.5';
-          el.style.pointerEvents = 'none';
-        });
         const banner = document.getElementById(`modBlacklistBanner-${modKey}`);
-        if (banner) {
-          banner.hidden = false;
-          document.getElementById(`modBlacklistReason-${modKey}`).textContent = modBl.reason || `Blacklisted from ${modKey}.`;
-          document.getElementById(`modBlacklistWhen-${modKey}`).textContent = modBl.when ? new Date(modBl.when).toLocaleString() : 'Unknown';
-        }
+        if (!banner) continue;
+        banner.hidden = false;
+        const reason = document.getElementById(`modBlacklistReason-${modKey}`);
+        const when = document.getElementById(`modBlacklistWhen-${modKey}`);
+        if (reason) reason.textContent = modBl.reason || `Blacklisted from ${modKey}.`;
+        if (when) when.textContent = modBl.when ? new Date(modBl.when).toLocaleString() : 'Unknown';
       }
     }
     applyEditBotAccessUI(null);
@@ -3285,6 +3200,7 @@
             cleanup(panel);
           };
           panel.addEventListener('animationend', onEnd);
+          setTimeout(() => { if (!panel.hidden) cleanup(panel); }, 320);
         });
       } else {
         panel.classList.remove('slide-panel-enter');
@@ -3307,6 +3223,7 @@
           });
         };
         panel.addEventListener('animationend', onLeaveEnd);
+        setTimeout(() => { if (!panel.hidden) onLeaveEnd({ animationName: 'slide-panel-leave' }); }, 320);
       }
     }
 
@@ -3315,27 +3232,21 @@
       if (btn) switchSection(btn.dataset.section);
     });
 
-    // Mobile menu toggle
     const mobileMenuToggle = document.getElementById('mobileMenuToggle');
     const sidebarBackdrop = document.getElementById('sidebarBackdrop');
-    const sidebarEl = document.querySelector('.sidebar');
-    if (mobileMenuToggle && sidebarBackdrop && sidebarEl) {
-      mobileMenuToggle.addEventListener('click', () => {
-        const isOpen = sidebarEl.classList.toggle('open');
-        sidebarBackdrop.classList.toggle('open', isOpen);
-      });
-      sidebarBackdrop.addEventListener('click', () => {
-        sidebarEl.classList.remove('open');
-        sidebarBackdrop.classList.remove('open');
-      });
-      // Close drawer when a nav item is selected
-      document.querySelectorAll('.nav-channel').forEach(btn => {
-        btn.addEventListener('click', () => {
-          sidebarEl.classList.remove('open');
-          sidebarBackdrop.classList.remove('open');
-        });
-      });
+    const sidebarEl = document.getElementById('channelNav');
+    function closeMobileMenu() {
+      sidebarEl?.classList.remove('open');
+      sidebarBackdrop?.classList.remove('open');
+      mobileMenuToggle?.setAttribute('aria-expanded', 'false');
     }
+    mobileMenuToggle?.addEventListener('click', () => {
+      const open = sidebarEl.classList.toggle('open');
+      sidebarBackdrop?.classList.toggle('open', open);
+      mobileMenuToggle.setAttribute('aria-expanded', String(open));
+    });
+    sidebarBackdrop?.addEventListener('click', closeMobileMenu);
+    document.querySelectorAll('.nav-channel').forEach(btn => btn.addEventListener('click', closeMobileMenu));
 
     document.querySelectorAll('.quick-card[data-jump]').forEach(card => {
       card.addEventListener('click', () => switchSection(card.dataset.jump));
@@ -4751,7 +4662,14 @@
           return;
         }
         if (!settingsRes.ok) {
-          throw new Error(await readError(settingsRes));
+          const denied = await settingsRes.json().catch(() => ({}));
+          if (settingsRes.status === 403 && denied.blacklisted) {
+            applyEditBotAccessUI({ dashboardBlacklist: denied });
+            loading.hidden = true;
+            page.hidden = false;
+            return false;
+          }
+          throw new Error(denied.error || 'Could not load server settings.');
         }
 
         const data = await settingsRes.json();
@@ -5647,15 +5565,6 @@
 
     document.getElementById('backToModulesBtn')?.addEventListener('click', () => navigateToView('home'));
 
-    document.getElementById('mobileMenuBtn')?.addEventListener('click', () => {
-      document.querySelector('.sidebar')?.classList.toggle('mobile-open');
-      document.getElementById('mobileSidebarBackdrop')?.classList.toggle('open');
-    });
-    document.getElementById('mobileSidebarBackdrop')?.addEventListener('click', () => {
-      document.querySelector('.sidebar')?.classList.remove('mobile-open');
-      document.getElementById('mobileSidebarBackdrop')?.classList.remove('open');
-    });
-
     function enhanceSelects() {
       document.querySelectorAll('select').forEach(sel => {
         if (sel.closest('.jenny-select')) return;
@@ -6281,7 +6190,6 @@
     </div>
   </div>
 
-  <div id="mobileSidebarBackdrop"></div>
   <div id="viewTransitionLoader" aria-hidden="true">
     <div class="vt-spinner"></div>
     <div class="vt-label">Loading...</div>
