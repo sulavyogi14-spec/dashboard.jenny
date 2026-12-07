@@ -3128,10 +3128,10 @@
         el.style.opacity = '';
       };
       if (currentEl && currentEl !== targetEl) {
-        currentEl.classList.add('slide-panel-leave');
-        const onLeaveEnd = (e) => {
-          if (e.animationName !== 'slide-panel-leave') return;
-          currentEl.removeEventListener('animationend', onLeaveEnd);
+        let switched = false;
+        const finishSwitch = () => {
+          if (switched) return;
+          switched = true;
           document.querySelectorAll('.section-view').forEach(el => {
             el.hidden = el.id !== `section-${target}`;
             cleanupSlide(el);
@@ -3139,10 +3139,14 @@
           if (targetEl) {
             targetEl.hidden = false;
             targetEl.classList.add('slide-panel-enter');
-            const onEnterEnd = (ev) => {
-              if (ev.animationName !== 'slide-panel-enter') return;
-              targetEl.removeEventListener('animationend', onEnterEnd);
-              cleanupSlide(targetEl);
+            const finishEnter = () => cleanupSlide(targetEl);
+            targetEl.addEventListener('animationend', finishEnter, { once: true });
+            setTimeout(finishEnter, 240);
+          }
+        };
+        currentEl.classList.add('slide-panel-leave');
+        currentEl.addEventListener('animationend', finishSwitch, { once: true });
+        setTimeout(finishSwitch, 180);
             };
             targetEl.addEventListener('animationend', onEnterEnd);
           }
