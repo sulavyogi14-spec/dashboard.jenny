@@ -670,6 +670,12 @@ function getDocStringArray(doc, ...candidates) {
   return Array.isArray(val) ? val.map(String).map(s => String(s).trim()) : [];
 }
 
+function isEnabledAccessValue(value) {
+  if (value === true) return true;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return value.enabled === true || value.allowed === true || value.granted === true || value.value === true;
+}
+
 async function fetchEditBotGuildDoc(guildId, userId) {
   const gid = String(guildId || '').trim();
   const uid = String(userId || '').trim();
@@ -708,7 +714,7 @@ async function fetchEditBotGuildDoc(guildId, userId) {
           if (d) {
             // Merge global user access into guildDoc (check top-level and nested paths)
             const editBotVal = getDocField(d, 'edit_bot', 'editBot', 'enabled', 'features.edit_bot', 'access.edit_bot', 'permissions.edit_bot', 'editBotAccess.edit_bot');
-            if (editBotVal === true) merged.edit_bot = true;
+            if (isEnabledAccessValue(editBotVal)) merged.edit_bot = true;
             const gAllow = getDocStringArray(d, 'editBotAllowedUsers', 'edit_bot_allowed_users', 'allowedUsers', 'allowed_users', 'features.allowedUsers', 'access.allowedUsers');
             if (gAllow.length) {
               const existing = getDocStringArray(merged, 'editBotAllowedUsers', 'edit_bot_allowed_users', 'allowedUsers', 'allowed_users');
@@ -822,8 +828,11 @@ function resolveEditBotAccess(guildDoc, userId) {
   const allowed = getDocStringArray(doc, 'editBotAllowedUsers', 'edit_bot_allowed_users', 'allowedUsers', 'allowed_users');
   const isBlacklisted = Boolean(uid && blacklist.includes(uid));
   const isExplicitlyAllowed = Boolean(uid && allowed.includes(uid));
+  const accessValue = getDocField(doc, 'edit_bot', 'editBot', 'canEditBot', 'enabled', 'features.edit_bot', 'access.edit_bot', 'permissions.edit_bot', 'editBotAccess.edit_bot');
   const guildWideEnabled = Boolean(
-    getDocField(doc, 'edit_bot', 'editBot', 'canEditBot', 'enabled', 'features.edit_bot', 'access.edit_bot', 'permissions.edit_bot', 'editBotAccess.edit_bot') === true
+    accessValue === true ||
+    (accessValue && typeof accessValue === 'object' && !Array.isArray(accessValue) &&
+      (accessValue.enabled === true || accessValue.allowed === true || accessValue.granted === true || accessValue.value === true))
   );
   const canEditBot = !isBlacklisted && (isExplicitlyAllowed || guildWideEnabled);
   return { canEditBot, isEditBotBlacklisted: isBlacklisted };
