@@ -4,6 +4,7 @@ require('dotenv').config({
 
 const path = require('node:path');
 const fs = require('node:fs/promises');
+const fsSync = require('node:fs');
 const crypto = require('node:crypto');
 const express = require('express');
 const session = require('express-session');
@@ -51,6 +52,13 @@ const {
   registerAiJennyHandlers
 } = require('./ai_jenny');
 const { registerAntiRaidHandlers } = require('./antiraid');
+let buildWelcomeBanner = null;
+try {
+  ({ buildWelcomeBanner } = require('./welcomeBanner'));
+  console.log('[WelcomeBanner] PNG banner module loaded.');
+} catch (err) {
+  console.error('[WelcomeBanner] Could not load ./welcomeBanner (run: npm i @napi-rs/canvas):', err.message);
+}
 
 const requiredEnv = [
   'DISCORD_BOT_TOKEN',
@@ -110,6 +118,14 @@ const welcomeMessageItemSchema = new mongoose.Schema({
   showAvatar: { type: Boolean, default: true },
   showRing: { type: Boolean, default: true },
   mediaUrl: { type: String, default: '' },
+  bannerTitle: { type: String, default: 'WELCOME' },
+  bannerName: { type: String, default: '{user}' },
+  bannerBgUrl: { type: String, default: '' },
+  bannerHeight: { type: Number, default: 420 },
+  bgZoom: { type: Number, default: 100 },
+  bgPosX: { type: Number, default: 50 },
+  bgPosY: { type: Number, default: 50 },
+  bannerLayout: { type: mongoose.Schema.Types.Mixed, default: {} },
   roleAction: { type: String, enum: ['both', 'added', 'removed'], default: 'both' },
   roleFilterId: { type: String, default: '' },
   embed: {
@@ -323,6 +339,28 @@ async function requireGuildAccess(req, res, next) {
 
 // normalizeUrl imported from ./utils
 
+function clampNum(v, min, max, def) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+}
+
+function sanitizeBannerLayout(raw) {
+  const out = {};
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const limits = { avatar: [40, 420], title: [16, 180], name: [12, 140], sub: [10, 100] };
+  for (const key of Object.keys(limits)) {
+    const l = src[key];
+    if (!l || typeof l !== 'object') continue;
+    out[key] = {
+      x: clampNum(l.x, 0, 100, 50),
+      y: clampNum(l.y, 0, 100, 50),
+      size: clampNum(l.size, limits[key][0], limits[key][1], limits[key][0]),
+      color: HEX_COLOR_PATTERN.test(String(l.color || '')) ? String(l.color) : ''
+    };
+  }
+  return out;
+}
+
 function sanitizeMessageItem(raw) {
   const item = raw && typeof raw === 'object' ? raw : {};
   const rawEmbed = item.embed && typeof item.embed === 'object' ? item.embed : {};
@@ -347,9 +385,19 @@ function sanitizeMessageItem(raw) {
     visualMode: ['banner', 'media', 'none'].includes(item.visualMode) ? item.visualMode : 'banner',
     color: HEX_COLOR_PATTERN.test(String(item.color || '')) ? String(item.color) : '#00e5ff',
     theme: String(item.theme || 'default').slice(0, 32),
+    showAvatar: item.showAvatar !== false,
+    showRing: item.showRing !== false,
     textContent: String(item.textContent ?? 'Welcome {mention} to {server}!').slice(0, 2000),
     bannerText: String(item.bannerText || '').slice(0, 120),
     mediaUrl: normalizeUrl(item.mediaUrl),
+    bannerTitle: String(item.bannerTitle || '').slice(0, 40),
+    bannerName: String(item.bannerName || '').slice(0, 60),
+    bannerBgUrl: normalizeUrl(item.bannerBgUrl),
+    bannerHeight: clampNum(item.bannerHeight, 200, 700, 420),
+    bgZoom: clampNum(item.bgZoom, 100, 300, 100),
+    bgPosX: clampNum(item.bgPosX, 0, 100, 50),
+    bgPosY: clampNum(item.bgPosY, 0, 100, 50),
+    bannerLayout: sanitizeBannerLayout(item.bannerLayout),
     roleAction: ['both', 'added', 'removed'].includes(item.roleAction) ? item.roleAction : 'both',
     roleFilterId: ID_PATTERN.test(roleFilterId) ? roleFilterId : '',
     embed: {
@@ -695,7 +743,7 @@ async function fetchEditBotGuildDoc(guildId, userId) {
         for (const col of ['guild_settings', 'editbot_access', 'owner_settings']) {
           const d = await db.collection(col).findOne({ $or: [
             { guildId: gid }, { guild_id: gid }, { _id: gid }
-          ] }).lean();
+          ] });
           if (d) { merged = { ...d, _matchedCollection: col }; break; }
         }
       }
@@ -710,7 +758,7 @@ async function fetchEditBotGuildDoc(guildId, userId) {
         for (const col of ['user_feature_access', 'featureaccesses', 'editbot_access', 'owner_settings']) {
           const d = await db.collection(col).findOne({ $or: [
             { userId: uid }, { discordId: uid }, { id: uid }, { user_id: uid }
-          ] }).lean();
+          ] });
           if (d) {
             // Merge global user access into guildDoc (check top-level and nested paths)
             const editBotVal = getDocField(d, 'edit_bot', 'editBot', 'enabled', 'features.edit_bot', 'access.edit_bot', 'permissions.edit_bot', 'editBotAccess.edit_bot');
@@ -745,7 +793,7 @@ async function fetchEditBotGuildDoc(guildId, userId) {
             { scope: 'dashboard', id: uid },
             { scope: 'dashboard', user_id: uid }
           ]
-        }).lean();
+        });
         if (userBlacklist) {
           merged._dashboardBlacklist = {
             scope: userBlacklist.scope || 'dashboard',
@@ -765,7 +813,7 @@ async function fetchEditBotGuildDoc(guildId, userId) {
             { scope: 'dashboard', guild_id: gid },
             { scope: 'dashboard', _id: gid }
           ]
-        }).lean();
+        });
         if (guildBlacklist) {
           merged._guildDashboardBlacklist = {
             scope: guildBlacklist.scope || 'dashboard',
@@ -788,7 +836,7 @@ async function fetchEditBotGuildDoc(guildId, userId) {
               ...(uid ? [{ userId: uid }, { discordId: uid }, { id: uid }, { user_id: uid }] : []),
               ...(gid ? [{ guildId: gid }, { guild_id: gid }, { _id: gid }] : [])
             ]
-          }).lean();
+          });
           if (modBlacklist) {
             moduleBlacklists[modKey] = {
               scope: modBlacklist.scope || modKey,
@@ -893,7 +941,7 @@ function resolveMediaAttachment(rawMedia) {
   if (!val) return null;
   if (val.startsWith('/uploads/')) {
     const localPath = path.join(uploadFolder, path.basename(val));
-    if (fs.existsSync(localPath)) {
+    if (fsSync.existsSync(localPath)) {
       return { attachment: localPath, name: path.basename(val), isLocal: true };
     }
     return null;
@@ -902,26 +950,20 @@ function resolveMediaAttachment(rawMedia) {
   return url ? { attachment: url, name: 'welcome-media.png', isLocal: false } : null;
 }
 
-function buildWelcomeBannerSvg(item, member, extra = {}) {
-  const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const title = esc(interpolate(item.bannerText || 'Welcome {username}!', member, extra));
-  const sub = esc(member?.guild?.name || extra.guildName || 'Discord Server');
-  const count = esc(`Member #${member?.guild?.memberCount ?? extra.memberCount ?? 1}`);
-  const color = /^#[0-9a-fA-F]{6}$/.test(item.color || '') ? item.color : '#c6b0fa';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300">
-    <defs>
-      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#111015"/>
-        <stop offset="100%" stop-color="#1e1b29"/>
-      </linearGradient>
-    </defs>
-    <rect width="900" height="300" rx="20" fill="url(#bg)"/>
-    <rect x="0" y="0" width="12" height="300" fill="${color}"/>
-    <text x="56" y="130" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="42" font-weight="700">${title}</text>
-    <text x="56" y="185" fill="${color}" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="600">${sub}</text>
-    <text x="56" y="230" fill="#aaa4b2" font-family="Segoe UI, Arial, sans-serif" font-size="18">${count}</text>
-  </svg>`;
-  return { attachment: Buffer.from(svg, 'utf8'), name: 'welcome-banner.svg' };
+// Returns a discord.js AttachmentBuilder (PNG) or null if the banner could not be drawn.
+async function makeBannerFile(item, member) {
+  if (typeof buildWelcomeBanner !== 'function') return null;
+  try {
+    return await buildWelcomeBanner({
+      member,
+      guild: member?.guild,
+      item,
+      uploadsDir: uploadFolder
+    });
+  } catch (err) {
+    console.error('[WelcomeBanner] Failed to build banner:', err);
+    return null;
+  }
 }
 
 async function sendItemPayload(target, item, member, extra = {}) {
@@ -933,7 +975,8 @@ async function sendItemPayload(target, item, member, extra = {}) {
       const resolved = resolveMediaAttachment(item.mediaUrl);
       if (resolved) files.push(resolved.isLocal ? { attachment: resolved.attachment, name: resolved.name } : resolved.attachment);
     } else if (item.visualMode === 'banner') {
-      files.push(buildWelcomeBannerSvg(item, member, extra));
+      const bannerFile = await makeBannerFile(item, member);
+      if (bannerFile) files.push(bannerFile);
     }
     return target.send({
       content: plainText || `Welcome ${member.user?.username || 'member'}!`,
@@ -955,7 +998,13 @@ async function sendItemPayload(target, item, member, extra = {}) {
 
   const embed = buildEmbedFromItem(item, member, extra);
   const files = [];
-  if (item.visualMode !== 'none') {
+  if (item.visualMode === 'banner' && !item.embed?.imageUrl) {
+    const bannerFile = await makeBannerFile(item, member);
+    if (bannerFile) {
+      files.push(bannerFile);
+      embed.setImage('attachment://welcome-banner.png');
+    }
+  } else if (item.visualMode !== 'none') {
     const resolved = resolveMediaAttachment(item.mediaUrl || item.embed?.imageUrl);
     if (resolved) {
       if (resolved.isLocal) {
@@ -964,10 +1013,6 @@ async function sendItemPayload(target, item, member, extra = {}) {
       } else {
         embed.setImage(resolved.attachment);
       }
-    } else if (item.visualMode === 'banner') {
-      const bannerFile = buildWelcomeBannerSvg(item, member, extra);
-      files.push(bannerFile);
-      embed.setImage(`attachment://${bannerFile.name}`);
     }
   }
 
@@ -1882,7 +1927,8 @@ app.post(
 app.post('/api/guilds/:guildId/welcome/test', requireLogin, requireGuildAccess, async (req, res) => {
   try {
     const settings = await fetchSettings(req.guild.id);
-    const fakeMember = {
+    const realMember = await req.guild.members.fetch(req.session.user.id).catch(() => null);
+    const fakeMember = realMember || {
       id: req.session.user.id,
       user: { username: req.session.user.username },
       guild: req.guild
@@ -2062,7 +2108,7 @@ async function sendStickyMessage(channel, sticky) {
   let fileArg = '';
   if (rawImg.startsWith('/uploads/')) {
     const localPath = path.join(uploadFolder, path.basename(rawImg));
-    if (fs.existsSync(localPath)) fileArg = localPath;
+    if (fsSync.existsSync(localPath)) fileArg = localPath;
   } else if (rawImg) {
     fileArg = normalizeUrl(rawImg);
   }
@@ -2101,7 +2147,7 @@ client.on(Events.MessageCreate, async message => {
         let fileArg = '';
         if (rawImg.startsWith('/uploads/')) {
           const localPath = path.join(uploadFolder, path.basename(rawImg));
-          if (fs.existsSync(localPath)) fileArg = localPath;
+          if (fsSync.existsSync(localPath)) fileArg = localPath;
         } else {
           fileArg = normalizeUrl(rawImg);
         }
