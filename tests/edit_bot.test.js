@@ -304,3 +304,16 @@ test('dataStore.js tracks 7-bucket memberStats and merges module keys safely', (
 
 
 
+
+test('server.html switches section visibility synchronously before animation cleanup', () => {
+  assert.match(htmlSrc, /Change layout state synchronously/);
+  assert.match(htmlSrc, /el\.hidden = !isTarget/);
+  assert.match(htmlSrc, /targetEl\.classList\.add\('slide-panel-enter'\)/);
+});
+
+test('server.html keeps animation decorative rather than gating navigation', () => {
+  const router = htmlSrc.match(/function switchSection\(sectionId\) \{[\s\S]*?\n    \}\n\n    function slidePanel/)?.[0] || '';
+  assert.ok(router, 'switchSection router not found');
+  assert.doesNotMatch(router, /addEventListener\('animationend', onLeaveEnd\)/);
+  assert.match(router, /history\.replaceState/);
+});
