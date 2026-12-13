@@ -52,9 +52,13 @@ function drawText(ctx, text, { x, y, size, weight, color, spacing }, maxWidth) {
   try { ctx.letterSpacing = '0px'; } catch { /* ignore */ }
 }
 
-function resolveImageSource(raw, uploadsDir) {
+function resolveImageSource(raw, uploadsDir, resolveLocal) {
   const val = String(raw || '').trim();
   if (!val) return null;
+  // Our own dashboard uploads are read straight from disk (no HTTP round trip)
+  if (typeof resolveLocal === 'function') {
+    try { const local = resolveLocal(val); if (local) return local; } catch { /* fall through */ }
+  }
   if (/^https?:\/\//i.test(val)) return val;
   if (val.startsWith('/uploads/') && uploadsDir) return path.join(uploadsDir, path.basename(val));
   return null;
@@ -84,7 +88,7 @@ function getAvatarUrl(member) {
   return DEFAULT_AVATAR;
 }
 
-async function buildWelcomeBanner({ member, guild, item, uploadsDir }) {
+async function buildWelcomeBanner({ member, guild, item, uploadsDir, resolveLocal }) {
   const g = guild || member?.guild || {};
   const W = 1000;
   const H = Math.round(num(item.bannerHeight, 420, 200, 700));
@@ -94,7 +98,7 @@ async function buildWelcomeBanner({ member, guild, item, uploadsDir }) {
   ctx.fillStyle = bgColor; ctx.fillRect(0, 0, W, H);
 
   // Background image: the dashboard's "Banner Background Image URL" (falls back to the old media URL)
-  const bgSrc = resolveImageSource(item.bannerBgUrl, uploadsDir) || resolveImageSource(item.mediaUrl, uploadsDir);
+  const bgSrc = resolveImageSource(item.bannerBgUrl, uploadsDir, resolveLocal) || resolveImageSource(item.mediaUrl, uploadsDir, resolveLocal);
   if (bgSrc) {
     try {
       const img = await loadImage(bgSrc);
