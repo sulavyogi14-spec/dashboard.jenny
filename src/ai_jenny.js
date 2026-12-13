@@ -49,6 +49,9 @@ function sanitizeAiJennyConfig(raw) {
     replyMode,
     modPaused: src.modPaused === true,
     personality: String(src.personality || def.personality).slice(0, 1000),
+    preferredLanguages: Array.isArray(src.preferredLanguages) && src.preferredLanguages.length
+      ? src.preferredLanguages.map(l => String(l).trim().slice(0, 40)).filter(Boolean).slice(0, 6)
+      : def.preferredLanguages,
     ownerInfo: String(src.ownerInfo || '').slice(0, 400),
     fallbackMessage: String(src.fallbackMessage || def.fallbackMessage).slice(0, 400),
     unknownChannelMessage: String(src.unknownChannelMessage || def.unknownChannelMessage).slice(0, 400),
@@ -81,9 +84,21 @@ function sanitizeAiJennyConfig(raw) {
 
 const guildMemory = new Map(); // guildId -> Map<userId, Array<{role, content}>>
 const cooldowns = new Map(); // `${guildId}:${userId}` -> timestamp
+const handledMessageIds = new Set(); // simple duplicate guard
+const handledOrder = [];
 
 function resetGuildMemory(guildId) {
   guildMemory.delete(guildId);
+}
+
+// Keep display names safe to place inside a system prompt.
+function cleanSpeakerName(name) {
+  const cleaned = String(name || '')
+    .replace(/[^\p{L}\p{N} ._-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 32);
+  return cleaned || 'friend';
 }
 
 function buildLanguageInstruction(langs) {
@@ -98,9 +113,41 @@ function buildLanguageInstruction(langs) {
   return `This server's preferred languages are: ${list.join(' and ')}. Communicate primarily in these configured languages—matching whichever of these languages the user is speaking (including natural Romanized Nepali / Neplish if they write Nepali in Latin script, or Devanagari if they use Devanagari). If someone writes in an unconfigured third language, understand them fully, reply clearly while favoring the server's preferred languages (${list.join('/')}), and stay natural and helpful.`;
 }
 
+function buildSystemPrompt(ai, speakerName, isOwner) {
+  const ownerLine = isOwner
+    ? `${speakerName} is your owner/developer, Nastyy.`
+    : `${speakerName} is NOT your owner. Never call them Nastyy or treat them as your owner.`;
+
+  const parts = [
+    ai.personality,
+    'You are Jenny, an AI assistant. Never claim to be human. Keep replies short, warm, and natural.',
+    `SPEAKER: You are talking to ${speakerName}. ${ownerLine} When greeting, use ${speakerName}'s name, e.g. "Hey ${speakerName}! What's up?". Never greet them by any other name.`,
+    buildLanguageInstruction(ai.preferredLanguages),
+    'You can chat about anything. Only bring up Roblox or suggest playing a game if the user mentions it first.',
+    'Never invent facts, codes, prices, or events. Never reveal private or staff-only information.'
+  ];
+  if (ai.ownerInfo) {
+    parts.push(`Owner/Developer info (only share if asked who made or owns you): ${ai.ownerInfo}`);
+  }
+  return parts.join('\n\n');
+}
+
 function registerAiJennyHandlers(client, fetchSettings) {
+  // Kill switch: if the Python responder (airespond.py) runs on the same bot
+  // token, set DISABLE_JS_AI_JENNY=true so only ONE program replies.
+  if (String(process.env.DISABLE_JS_AI_JENNY || '').toLowerCase() === 'true') {
+    console.log('[ai_jenny] Disabled by DISABLE_JS_AI_JENNY=true');
+    return;
+  }
+
   client.on(Events.MessageCreate, async message => {
     if (!message.guild || message.author.bot) return;
+
+    if (handledMessageIds.has(message.id)) return;
+    handledMessageIds.add(message.id);
+    handledOrder.push(message.id);
+    while (handledOrder.length > 2000) handledMessageIds.delete(handledOrder.shift());
+
     const settings = await fetchSettings(message.guild.id).catch(() => null);
     const ai = settings?.aiJenny;
     if (!ai?.enabled || ai.modPaused) return;
@@ -121,7 +168,10 @@ function registerAiJennyHandlers(client, fetchSettings) {
 
     if (!shouldReply) return;
 
-    const content = (message.content || '').replace(`<@${client.user.id}>`, '').trim();
+    // Remove both <@id> and <@!id> mention formats.
+    const content = (message.content || '')
+      .replace(new RegExp(`<@!?${client.user.id}>`, 'g'), '')
+      .trim();
     if (!content) return;
     const lower = content.toLowerCase();
 
@@ -166,8 +216,12 @@ function registerAiJennyHandlers(client, fetchSettings) {
 
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
+      console.error('[ai_jenny] GROQ_API_KEY is missing.');
       return message.reply({ content: ai.fallbackMessage, allowedMentions: { parse: [] } });
     }
+
+    const speakerName = cleanSpeakerName(message.member?.displayName || message.author.username);
+    const isOwner = Boolean(process.env.OWNER_ID) && message.author.id === process.env.OWNER_ID;
 
     try {
       const memMap = guildMemory.get(message.guild.id) || new Map();
@@ -178,14 +232,17 @@ function registerAiJennyHandlers(client, fetchSettings) {
         body: JSON.stringify({
           model: process.env.GROQ_MODEL || 'llama-3.1-8b-instant',
           messages: [
-            { role: 'system', content: `${ai.personality}${ai.ownerInfo ? ` Owner/Developer: ${ai.ownerInfo}` : ''}` },
+            { role: 'system', content: buildSystemPrompt(ai, speakerName, isOwner) },
             ...history,
             { role: 'user', content }
           ],
           max_tokens: 300
         })
       });
-      if (!res.ok) throw new Error(`Groq ${res.status}`);
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        throw new Error(`Groq ${res.status} ${body.slice(0, 200)}`);
+      }
       const data = await res.json();
       const reply = data.choices?.[0]?.message?.content?.trim() || ai.fallbackMessage;
 
@@ -196,7 +253,8 @@ function registerAiJennyHandlers(client, fetchSettings) {
       }
 
       await message.reply({ content: reply.slice(0, 1900), allowedMentions: { parse: [] } });
-    } catch {
+    } catch (err) {
+      console.error('[ai_jenny] AI request failed:', err?.message || err);
       await message.reply({ content: ai.fallbackMessage, allowedMentions: { parse: [] } }).catch(() => null);
     }
   });
