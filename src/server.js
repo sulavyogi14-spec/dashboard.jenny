@@ -121,6 +121,8 @@ const welcomeMessageItemSchema = new mongoose.Schema({
   bannerTitle: { type: String, default: 'WELCOME' },
   bannerName: { type: String, default: '{user}' },
   bannerBgUrl: { type: String, default: '' },
+  bannerBgColor: { type: String, default: '#111216' },
+  bgDim: { type: Number, default: 25 },
   bannerHeight: { type: Number, default: 420 },
   bgZoom: { type: Number, default: 100 },
   bgPosX: { type: Number, default: 50 },
@@ -197,6 +199,8 @@ const settingsSchema = new mongoose.Schema({
   autoReactPanels: { type: [mongoose.Schema.Types.Mixed], default: [] },
   botBio: { type: String, default: '' },
   aiJenny: { type: mongoose.Schema.Types.Mixed, default: () => defaultAiJennyConfig() },
+  customCommands: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  commandPrefix: { type: String, default: '!' },
   antiRaid: { type: mongoose.Schema.Types.Mixed, default: () => ({ enabled: false, joinLimit: 5, timeWindowSec: 10, minAccountAgeDays: 3, action: 'kick', logChannelId: '', bypassRoleIds: [] }) },
   inviteTracker: { type: mongoose.Schema.Types.Mixed, default: () => ({ enabled: false, channelId: '', joinMessage: '{user} joined! Invited by {inviter} ({invites} invites).', leaveMessage: '{user} left. Invited by {inviter} ({invites} invites).' }) },
   messagesConfig: { type: mongoose.Schema.Types.Mixed, default: () => ({ sticky: [], triggers: [], templates: [] }) },
@@ -393,6 +397,8 @@ function sanitizeMessageItem(raw) {
     bannerTitle: String(item.bannerTitle || '').slice(0, 40),
     bannerName: String(item.bannerName || '').slice(0, 60),
     bannerBgUrl: normalizeUrl(item.bannerBgUrl),
+    bannerBgColor: HEX_COLOR_PATTERN.test(String(item.bannerBgColor || '')) ? String(item.bannerBgColor) : '#111216',
+    bgDim: clampNum(item.bgDim, 0, 80, 25),
     bannerHeight: clampNum(item.bannerHeight, 200, 700, 420),
     bgZoom: clampNum(item.bgZoom, 100, 300, 100),
     bgPosX: clampNum(item.bgPosX, 0, 100, 50),
@@ -848,6 +854,42 @@ async function fetchEditBotGuildDoc(guildId, userId) {
             };
           }
         }
+      }
+      // Owner panel entries: match ANY field holding this user/guild id, then read the modules from that entry
+      try {
+        const normMod = m => {
+          const s = String(m || '').toLowerCase().trim().replace(/[\s_]+/g, '-');
+          return moduleKeys.find(k => k.replace(/-/g, '') === s.replace(/-/g, '')) || s;
+        };
+        const all = await db.collection('dashboard_blacklists').find({}).limit(1000).toArray();
+        const mine = all.filter(d => Object.values(d).some(v => v !== '' && v !== null && typeof v !== 'object' && (String(v) === uid || String(v) === gid)));
+        for (const d of mine) {
+          const raw = [];
+          for (const key of ['modules', 'scope', 'scopes', 'module', 'moduleKey', 'moduleKeys']) {
+            const v = d[key];
+            if (Array.isArray(v)) raw.push(...v); else if (typeof v === 'string') raw.push(v);
+          }
+          for (const m of raw) {
+            const k = normMod(m);
+            if (!moduleKeys.includes(k) || moduleBlacklists[k]) continue;
+            moduleBlacklists[k] = {
+              scope: k,
+              reason: d.reason || `You have been blacklisted from the ${k} module.`,
+              when: d.when || d.createdAt || d.updatedAt || null,
+              supportInviteUrl: d.supportInviteUrl || process.env.SUPPORT_SERVER_URL || 'https://discord.gg/support',
+              blacklistedBy: d.blacklistedBy || null,
+              blacklistedAt: d.blacklistedAt || d.when || null
+            };
+          }
+        }
+        global.__blDebug = global.__blDebug || new Set();
+        const dk = `${uid}:${gid}`;
+        if (!global.__blDebug.has(dk)) {
+          global.__blDebug.add(dk);
+          console.log('[Blacklist] entries in collection:', all.length, '| matched this user/guild:', mine.length, mine[0] ? JSON.stringify(mine[0]) : '');
+        }
+      } catch (err) {
+        console.error('[Blacklist] module lookup failed:', err.message);
       }
       if (Object.keys(moduleBlacklists).length > 0) {
         merged._moduleBlacklists = moduleBlacklists;
@@ -1621,10 +1663,14 @@ app.get('/api/guilds/:guildId/channels', requireLogin, requireGuildAccess, async
 app.get('/api/guilds/:guildId/roles', requireLogin, requireGuildAccess, async (req, res) => {
   try {
     const roles = await req.guild.roles.fetch();
+    const me = req.guild.members.me || await req.guild.members.fetchMe().catch(() => null);
+    const botTop = me ? me.roles.highest.position : -1;
+    const canManageRoles = Boolean(me && me.permissions.has(PermissionsBitField.Flags.ManageRoles));
+    // Same order as Discord: highest role first. botCanAssign is false for roles at/above the bot's top role.
     const list = roles
       .filter(role => role.id !== req.guild.id && !role.managed)
-      .map(role => ({ id: role.id, name: role.name, color: role.hexColor }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .map(role => ({ id: role.id, name: role.name, color: role.hexColor, position: role.position, botCanAssign: canManageRoles && role.position < botTop }))
+      .sort((a, b) => b.position - a.position);
 
     res.set('Cache-Control', 'no-store');
     res.json({ roles: list });
@@ -1763,10 +1809,11 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
     }
   }
 
-  // Per-module blacklist checks for write routes
+  // Per-module blacklist: settings that belong to a module this user is blacklisted from are ignored
+  // (the stored values are kept), so the user can still save the modules they are allowed to use.
   const moduleWriteMap = {
-    welcome: ['welcomeEnabled', 'welcomeChannelId', 'welcomeMessage', 'welcomeEvents'],
-    'anti-raid': ['moderationEnabled', 'automodLinksEnabled'],
+    welcomer: ['welcomeEnabled', 'welcomeChannelId', 'welcomeMessage', 'welcomeEvents'],
+    'anti-raid': ['antiRaid'],
     'embed-builder': ['welcomeEmbed'],
     'auto-react': ['autoReactPanels'],
     'auto-role': ['autoRole'],
@@ -1776,22 +1823,18 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
   const writeMods = Object.keys(moduleWriteMap).filter(mod =>
     moduleWriteMap[mod].some(field => req.body[field] !== undefined)
   );
+  const blockedModules = [];
   if (writeMods.length > 0) {
     const uid = String(req.session?.user?.id || req.session?.user?.userId || '').trim();
-    const gid = String(req.guild.id);
-    const guildDoc = await fetchEditBotGuildDoc(gid, uid);
+    const guildDoc = await fetchEditBotGuildDoc(String(req.guild.id), uid);
     const bl = resolveBlacklistAccess(guildDoc, uid);
     for (const mod of writeMods) {
-      if (bl.moduleBlacklisted(mod)) {
-        const modBl = bl.moduleBlacklists[mod];
-        return res.status(403).json({
-          blacklisted: true,
-          scope: mod,
-          reason: modBl?.reason || `You have been blacklisted from the ${mod} module.`,
-          when: modBl?.when || null,
-          supportInviteUrl: modBl?.supportInviteUrl || process.env.SUPPORT_SERVER_URL || 'https://discord.gg/support'
-        });
-      }
+      if (!bl.moduleBlacklisted(mod)) continue;
+      blockedModules.push(mod);
+      for (const field of moduleWriteMap[mod]) delete validation.value[field];
+    }
+    if (blockedModules.length > 0) {
+      console.log(`[Blacklist] Ignored changes to blocked modules for user ${uid}: ${blockedModules.join(', ')}`);
     }
   }
 
@@ -2220,7 +2263,313 @@ app.get('/api/commands', async (_req, res) => {
         { name: '/ai-responder-config', description: 'View AI Jenny status', global: true, isNew: true },
         { name: '/jenny-memory-reset', description: 'Reset AI Jenny memory', global: true, isNew: true }
       ];
-  res.json({ commands: cmds });
+  res.json({ commands: [...cmds, { name: '<prefix>customcommands', description: 'Show the custom commands this server has built.', global: false, isNew: true }] });
+});
+
+// =====================================================================
+// Custom commands (created in the dashboard: Commands > Custom Commands)
+// =====================================================================
+const CC_LIMIT = 50;
+const CC_NAME = /^[a-z0-9_-]{1,32}$/;
+const CC_ACTION_TYPES = ['send_message', 'send_channel_message', 'dm_user', 'add_roles', 'remove_roles', 'toggle_roles'];
+const CC_PERMS = {
+  Administrator: PermissionsBitField.Flags.Administrator,
+  ManageGuild: PermissionsBitField.Flags.ManageGuild,
+  ManageRoles: PermissionsBitField.Flags.ManageRoles,
+  ManageChannels: PermissionsBitField.Flags.ManageChannels,
+  ManageMessages: PermissionsBitField.Flags.ManageMessages,
+  KickMembers: PermissionsBitField.Flags.KickMembers,
+  BanMembers: PermissionsBitField.Flags.BanMembers,
+  ModerateMembers: PermissionsBitField.Flags.ModerateMembers
+};
+const ccCache = new Map();
+const ccCooldowns = new Map();
+
+const ccIds = (arr, max = 25) =>
+  Array.isArray(arr) ? [...new Set(arr.map(String).filter(id => ID_PATTERN.test(id)))].slice(0, max) : [];
+
+function sanitizeCustomCommands(list) {
+  const used = new Set();
+  const out = [];
+  for (const raw of Array.isArray(list) ? list : []) {
+    if (out.length >= CC_LIMIT) break;
+    const c = raw && typeof raw === 'object' ? raw : {};
+    const name = String(c.name || '').toLowerCase().trim();
+    if (!CC_NAME.test(name) || used.has(name)) continue;
+    used.add(name);
+
+    const aliases = [];
+    for (const a of Array.isArray(c.aliases) ? c.aliases : []) {
+      const alias = String(a || '').toLowerCase().trim();
+      if (CC_NAME.test(alias) && !used.has(alias) && aliases.length < 10) { used.add(alias); aliases.push(alias); }
+    }
+
+    const slashName = String(c.slash?.name || name).toLowerCase().trim();
+    const actions = [];
+    for (const a of Array.isArray(c.actions) ? c.actions : []) {
+      if (!a || !CC_ACTION_TYPES.includes(a.type) || actions.length >= 10) continue;
+      actions.push({
+        type: a.type,
+        content: String(a.content || '').slice(0, 2000),
+        channelId: ID_PATTERN.test(String(a.channelId || '')) ? String(a.channelId) : '',
+        roleIds: ccIds(a.roleIds, 10)
+      });
+    }
+
+    out.push({
+      id: String(c.id || crypto.randomUUID()).slice(0, 64),
+      name,
+      enabled: c.enabled !== false,
+      prefixEnabled: c.prefixEnabled !== false,
+      slash: {
+        enabled: c.slash?.enabled === true && CC_NAME.test(slashName),
+        name: CC_NAME.test(slashName) ? slashName : name,
+        description: String(c.slash?.description || 'Custom command').trim().slice(0, 100) || 'Custom command',
+        ephemeral: c.slash?.ephemeral === true
+      },
+      slashId: /^\d{5,25}$/.test(String(c.slashId || '')) ? String(c.slashId) : '',
+      actions,
+      aliases,
+      permissions: {
+        roleIds: ccIds(c.permissions?.roleIds),
+        channelIds: ccIds(c.permissions?.channelIds),
+        discordPerms: (Array.isArray(c.permissions?.discordPerms) ? c.permissions.discordPerms : []).filter(p => CC_PERMS[p]).slice(0, 8)
+      },
+      autoDelete: c.autoDelete === true,
+      autoReply: c.autoReply === true,
+      cooldownSec: Math.max(0, Math.min(3600, Math.round(Number(c.cooldownSec) || 0)))
+    });
+  }
+  return out;
+}
+
+async function getCustomCommands(guildId) {
+  const hit = ccCache.get(guildId);
+  if (hit && Date.now() - hit.at < 30000) return hit;
+  const doc = await GuildSettings.findOne({ guildId }).select('customCommands commandPrefix').lean();
+  const val = {
+    at: Date.now(),
+    prefix: String(doc?.commandPrefix || '!').slice(0, 5) || '!',
+    commands: Array.isArray(doc?.customCommands) ? doc.customCommands : []
+  };
+  ccCache.set(guildId, val);
+  return val;
+}
+
+async function syncCustomSlash(guild, commands, previous) {
+  const existing = await guild.commands.fetch().catch(() => null);
+  const keepIds = new Set(commands.map(c => c.id));
+  for (const old of previous) {
+    if (old.slashId && !keepIds.has(old.id)) await guild.commands.delete(old.slashId).catch(() => {});
+  }
+  for (const c of commands) {
+    if (c.enabled && c.slash.enabled) {
+      const data = { name: c.slash.name, description: c.slash.description };
+      try {
+        if (c.slashId && existing?.get(c.slashId)) {
+          await guild.commands.edit(c.slashId, data);
+        } else {
+          const created = await guild.commands.create(data);
+          c.slashId = created.id;
+        }
+      } catch (err) {
+        console.error('[CustomCommands] slash sync failed:', err.message);
+        c.slash.enabled = false;
+        c.slashError = err.message;
+      }
+    } else if (c.slashId) {
+      await guild.commands.delete(c.slashId).catch(() => {});
+      c.slashId = '';
+    }
+  }
+  return commands;
+}
+
+app.get('/api/guilds/:guildId/custom-commands', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    ccCache.delete(req.guild.id);
+    const { prefix, commands } = await getCustomCommands(req.guild.id);
+    res.set('Cache-Control', 'no-store');
+    res.json({ commands, prefix, limit: CC_LIMIT });
+  } catch (err) {
+    console.error('[CustomCommands] read failed:', err);
+    res.status(500).json({ error: 'Could not load custom commands.' });
+  }
+});
+
+app.put('/api/guilds/:guildId/custom-commands', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const commands = sanitizeCustomCommands(req.body?.commands);
+    const prefix = String(req.body?.prefix || '!').trim().slice(0, 5) || '!';
+    ccCache.delete(req.guild.id);
+    const previous = (await getCustomCommands(req.guild.id)).commands;
+    await syncCustomSlash(req.guild, commands, previous);
+    await GuildSettings.findOneAndUpdate(
+      { guildId: req.guild.id },
+      { $set: { customCommands: commands, commandPrefix: prefix, updatedAt: new Date() } },
+      { upsert: true }
+    );
+    ccCache.delete(req.guild.id);
+    res.json({ commands, prefix, limit: CC_LIMIT });
+  } catch (err) {
+    console.error('[CustomCommands] save failed:', err);
+    res.status(500).json({ error: 'Could not save custom commands.' });
+  }
+});
+
+client.on('messageCreate', async message => {
+  try {
+    if (!message.guild || message.author.bot) return;
+    const { prefix, commands } = await getCustomCommands(message.guild.id);
+    if (message.content.trim().toLowerCase() !== `${prefix}customcommands`.toLowerCase()) return;
+    const lines = commands.map(c => `${c.enabled ? '' : '(off) '}**${prefix}${c.name}**${c.slash?.enabled ? ` | /${c.slash.name}` : ''}`);
+    await message.reply({
+      embeds: [{
+        title: 'Custom commands',
+        description: lines.length ? lines.join('\n').slice(0, 3900) : 'No custom commands have been created yet.',
+        color: 0x2b2d31,
+        footer: { text: `${commands.length}/${CC_LIMIT} used` }
+      }],
+      allowedMentions: { repliedUser: false }
+    });
+  } catch (err) {
+    console.error('[CustomCommands] list failed:', err.message);
+  }
+});
+
+function ccCheck(cmd, member, channelId) {
+  if (member.permissions.has(PermissionsBitField.Flags.Administrator)) return true;
+  const p = cmd.permissions || {};
+  if (p.channelIds?.length && !p.channelIds.includes(channelId)) return false;
+  if (p.roleIds?.length && !p.roleIds.some(id => member.roles.cache.has(id))) return false;
+  if (p.discordPerms?.length && !p.discordPerms.every(k => CC_PERMS[k] && member.permissions.has(CC_PERMS[k]))) return false;
+  return true;
+}
+
+function ccCooldownLeft(cmd, guildId, userId) {
+  if (!cmd.cooldownSec) return 0;
+  const key = `${guildId}:${cmd.id}:${userId}`;
+  const now = Date.now();
+  const until = ccCooldowns.get(key) || 0;
+  if (until > now) return Math.ceil((until - now) / 1000);
+  ccCooldowns.set(key, now + cmd.cooldownSec * 1000);
+  return 0;
+}
+
+function ccRoleProblem(guild, id) {
+  const role = guild.roles.cache.get(id);
+  if (!role) return `a selected role (${id}) no longer exists`;
+  const me = guild.members.me;
+  if (!me || !me.permissions.has(PermissionsBitField.Flags.ManageRoles)) return 'I need the Manage Roles permission to give roles';
+  if (role.managed) return `"${role.name}" is managed by an integration, so I cannot give it`;
+  if (role.position >= me.roles.highest.position) return `I can't give "${role.name}" because it is above my highest role. Move my role above it in Server Settings > Roles`;
+  return '';
+}
+
+async function ccRun(cmd, ctx) {
+  const { guild, member, user, channel, message, interaction } = ctx;
+  let replied = false;
+  const errors = [];
+  const fill = text => String(text || '')
+    .replace(/\{mention\}/gi, `<@${user.id}>`)
+    .replace(/\{user\}/gi, member.displayName || user.username)
+    .replace(/\{server\}/gi, guild.name)
+    .replace(/\{channel\}/gi, `<#${channel.id}>`)
+    .replace(/\{count\}/gi, String(guild.memberCount ?? ''));
+
+  const say = async content => {
+    if (!content) return;
+    if (interaction) {
+      const opts = { content, ephemeral: cmd.slash?.ephemeral === true, allowedMentions: { parse: ['users'] } };
+      if (!replied) { await interaction.reply(opts); replied = true; } else await interaction.followUp(opts);
+    } else if (cmd.autoReply) {
+      await message.reply({ content, allowedMentions: { parse: ['users'], repliedUser: false } });
+    } else {
+      await channel.send({ content, allowedMentions: { parse: ['users'] } });
+    }
+  };
+
+  for (const a of cmd.actions || []) {
+    try {
+      if (a.type === 'send_message') {
+        await say(fill(a.content));
+      } else if (a.type === 'send_channel_message') {
+        const ch = await guild.channels.fetch(a.channelId).catch(() => null);
+        if (ch?.isTextBased() && ch.isSendable()) await ch.send({ content: fill(a.content), allowedMentions: { parse: ['users'] } });
+        else errors.push('target channel unavailable');
+      } else if (a.type === 'dm_user') {
+        await user.send(fill(a.content)).catch(() => errors.push('could not DM the user'));
+      } else if (['add_roles', 'remove_roles', 'toggle_roles'].includes(a.type)) {
+        const ids = [];
+        for (const rid of (a.roleIds || [])) {
+          const problem = ccRoleProblem(guild, rid);
+          if (problem) errors.push(problem); else ids.push(rid);
+        }
+        if (!ids.length) continue;
+        if (a.type === 'add_roles') await member.roles.add(ids, 'Custom command');
+        else if (a.type === 'remove_roles') await member.roles.remove(ids, 'Custom command');
+        else {
+          const meTop = guild.members.me?.roles.highest;
+          const okIds = ids.filter(id => {
+            const r = guild.roles.cache.get(id);
+            const ok = Boolean(r && meTop && r.position < meTop.position);
+            if (!ok) errors.push(`I can't give "${r?.name || id}" because it is above my highest role.`);
+            return ok;
+          });
+          const add = okIds.filter(id => !member.roles.cache.has(id));
+          const remove = okIds.filter(id => member.roles.cache.has(id));
+          if (add.length) await member.roles.add(add, 'Custom command');
+          if (remove.length) await member.roles.remove(remove, 'Custom command');
+        }
+      }
+    } catch (err) {
+      errors.push(err.message);
+    }
+  }
+
+  if (interaction && !replied) {
+    await interaction.reply({ content: errors.length ? `⚠️ Done with problems: ${errors[0]}` : '✅ Done.', ephemeral: true }).catch(() => {});
+  } else if (errors.length) {
+    console.error(`[CustomCommands] ${cmd.name} had problems in ${guild.id}:`, errors.join('; '));
+    if (message) await channel.send({ content: `⚠️ ${errors[0]}.`, allowedMentions: { parse: [] } }).catch(() => {});
+  }
+  if (cmd.autoDelete && message) message.delete().catch(() => {});
+}
+
+client.on(Events.MessageCreate, async message => {
+  try {
+    if (!message.guild || message.author.bot || !message.content) return;
+    const { prefix, commands } = await getCustomCommands(message.guild.id);
+    if (!commands.length || !message.content.startsWith(prefix)) return;
+    const token = message.content.slice(prefix.length).trim().split(/\s+/)[0]?.toLowerCase();
+    if (!token) return;
+    const cmd = commands.find(c => c.enabled && c.prefixEnabled !== false && (c.name === token || (c.aliases || []).includes(token)));
+    if (!cmd) return;
+    const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
+    if (!member || !ccCheck(cmd, member, message.channel.id)) return;
+    if (ccCooldownLeft(cmd, message.guild.id, message.author.id)) { message.react('⏳').catch(() => {}); return; }
+    await ccRun(cmd, { guild: message.guild, member, user: message.author, channel: message.channel, message });
+  } catch (err) {
+    console.error('[CustomCommands] prefix handler error:', err);
+  }
+});
+
+client.on(Events.InteractionCreate, async interaction => {
+  try {
+    if (!interaction.isChatInputCommand() || !interaction.guild) return;
+    const { commands } = await getCustomCommands(interaction.guild.id);
+    const cmd = commands.find(c => c.enabled && c.slash?.enabled && c.slash.name === interaction.commandName && (!c.slashId || c.slashId === interaction.commandId));
+    if (!cmd) return;
+    const member = interaction.member?.roles?.cache ? interaction.member : await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+    if (!member || !ccCheck(cmd, member, interaction.channelId)) {
+      return interaction.reply({ content: "You can't use this command here.", ephemeral: true });
+    }
+    const wait = ccCooldownLeft(cmd, interaction.guild.id, interaction.user.id);
+    if (wait) return interaction.reply({ content: `Please wait ${wait}s before using this again.`, ephemeral: true });
+    await ccRun(cmd, { guild: interaction.guild, member, user: interaction.user, channel: interaction.channel, interaction });
+  } catch (err) {
+    console.error('[CustomCommands] slash handler error:', err);
+  }
 });
 
 app.get('/api/guilds/:guildId/audit-logs', requireLogin, requireGuildAccess, async (req, res) => {

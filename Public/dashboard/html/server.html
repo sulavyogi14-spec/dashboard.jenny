@@ -270,6 +270,109 @@
       box-shadow: inset 3px 0 0 var(--sky);
     }
 
+    /* ---- sidebar icons ---- */
+    .nav-channel-left { display: flex; align-items: center; gap: 10px; }
+    .nav-svg { width: 18px; height: 18px; flex: 0 0 18px; transition: transform .22s cubic-bezier(.2,.8,.2,1), color .2s; }
+    .nav-channel:hover .nav-svg { transform: translateX(2px) scale(1.08); }
+    .nav-channel.active .nav-svg { color: var(--sky); }
+
+    /* ---- commands page: tabs + panes ---- */
+    .cmd-tabs { display: flex; gap: 6px; margin: 4px 0 16px; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .cmd-tab {
+      position: relative; background: none; border: none; color: var(--muted); font: inherit; font-weight: 600;
+      padding: 10px 14px; cursor: pointer; border-radius: 10px 10px 0 0; transition: color .2s, background .2s;
+    }
+    .cmd-tab:hover { color: #fff; background: rgba(255,255,255,.04); }
+    .cmd-tab::after {
+      content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px;
+      background: var(--sky); transform: scaleX(0); transition: transform .28s cubic-bezier(.2,.8,.2,1);
+    }
+    .cmd-tab.active { color: #fff; }
+    .cmd-tab.active::after { transform: scaleX(1); }
+    .cmd-count { margin-left: 6px; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(88,101,242,.25); color: #c9ceff; }
+    .cmd-pane[hidden] { display: none !important; }
+
+    /* ---- custom commands manager ---- */
+    .cc-note { font-size: 13px; color: var(--muted); margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .cc-note input { width: 54px; text-align: center; padding: 4px 6px; }
+    .cc-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    .cc-toolbar .cc-search { flex: 1 1 220px; }
+    .cc-toolbar .cc-search input { width: 100%; }
+    .cc-subbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; color: var(--muted); font-size: 13px; }
+    .cc-subbar select { max-width: 170px; }
+    .cc-massbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; background: rgba(88,101,242,.14); border: 1px solid rgba(88,101,242,.35); animation: ccDrop .25s ease; }
+    .cc-massbar[hidden] { display: none; }
+    .cc-list { display: flex; flex-direction: column; gap: 8px; }
+    .cc-row {
+      display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px;
+      background: #1b1c22; border: 1px solid rgba(255,255,255,.07);
+      transition: border-color .2s, background .2s, transform .2s;
+    }
+    .cc-row:hover { border-color: rgba(30,167,255,.45); background: #1f2027; transform: translateX(2px); }
+    .cc-row.is-off { opacity: .55; }
+    .cc-name { font-weight: 700; color: #fff; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cc-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-left: 6px; background: rgba(255,255,255,.08); color: #c7cad1; }
+    .cc-badge.slash { background: rgba(30,167,255,.18); color: #8fd3ff; }
+    .cc-badge.warn { background: rgba(250,166,26,.18); color: #ffd28a; }
+    .cc-icon-btn {
+      width: 34px; height: 34px; min-height: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px;
+      background: transparent; border: 1px solid transparent; color: #b5bac1; cursor: pointer; transition: background .15s, color .15s, transform .15s;
+    }
+    .cc-icon-btn:hover { background: rgba(255,255,255,.08); color: #fff; transform: scale(1.06); }
+    .cc-icon-btn.danger:hover { background: rgba(237,66,69,.2); color: #ff8a8c; }
+    .cc-icon-btn svg, .cc-menu svg { width: 17px; height: 17px; }
+    .cc-empty { padding: 28px; text-align: center; color: var(--muted); border: 1px dashed rgba(255,255,255,.14); border-radius: 12px; animation: ccRowIn .3s ease both; }
+    .cc-check { width: 18px; height: 18px; accent-color: #5865f2; }
+    @keyframes ccRowIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes ccDrop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+    .cc-menu {
+      position: fixed; z-index: 260; min-width: 230px; padding: 6px; border-radius: 12px; background: #18191e;
+      border: 1px solid rgba(255,255,255,.12); box-shadow: 0 18px 44px rgba(0,0,0,.65); animation: ccPop .16s ease;
+    }
+    .cc-menu button {
+      width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: none; background: none; color: #d7d9de;
+      font: inherit; font-size: 13.5px; text-align: left; border-radius: 8px; cursor: pointer; transition: background .12s, padding-left .12s;
+    }
+    .cc-menu button:hover { background: rgba(88,101,242,.22); color: #fff; padding-left: 14px; }
+    .cc-menu .on { color: #57f287; }
+    .cc-menu .sep { height: 1px; margin: 5px 4px; background: rgba(255,255,255,.08); }
+    .cc-menu .state { margin-left: auto; font-size: 11px; opacity: .75; }
+    @keyframes ccPop { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+
+    .cc-backdrop {
+      position: fixed; inset: 0; z-index: 250; display: flex; align-items: center; justify-content: center; padding: 16px;
+      background: rgba(5,6,10,.68); backdrop-filter: blur(3px); opacity: 0; transition: opacity .2s ease;
+    }
+    .cc-backdrop.show { opacity: 1; }
+    .cc-dialog {
+      width: min(540px, 100%); max-height: 88vh; overflow: auto; border-radius: 16px; background: #16171c;
+      border: 1px solid rgba(255,255,255,.1); box-shadow: 0 30px 80px rgba(0,0,0,.7); padding: 20px 22px;
+      transform: translateY(22px) scale(.97); opacity: 0; transition: transform .26s cubic-bezier(.2,.8,.2,1), opacity .22s ease;
+    }
+    .cc-backdrop.show .cc-dialog { transform: none; opacity: 1; }
+    .cc-dialog h3 { margin: 0 0 4px; font-size: 18px; color: #fff; }
+    .cc-dialog .cc-sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .cc-dialog label.cc-label { display: block; margin: 12px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #9aa0aa; }
+    .cc-dialog input[type=text], .cc-dialog input[type=number], .cc-dialog textarea, .cc-dialog select {
+      width: 100%; padding: 9px 11px; border-radius: 10px; background: #0f1014; border: 1px solid rgba(255,255,255,.12); color: #fff; font: inherit; font-size: 14px;
+    }
+    .cc-dialog textarea { min-height: 76px; resize: vertical; }
+    .cc-dialog input:focus, .cc-dialog textarea:focus, .cc-dialog select:focus { outline: none; border-color: #5865f2; box-shadow: 0 0 0 3px rgba(88,101,242,.2); }
+    .cc-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+    .cc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .cc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: rgba(88,101,242,.22); color: #dfe3ff; font-size: 13px; animation: ccPop .18s ease; }
+    .cc-chip button { padding: 0; min-height: 0; border: none; background: rgba(255,255,255,.12); color: #fff; width: 18px; height: 18px; border-radius: 50%; cursor: pointer; line-height: 1; }
+    .cc-chip button:hover { background: rgba(237,66,69,.7); }
+    .cc-action { padding: 12px; margin-bottom: 10px; border-radius: 12px; background: #1b1c22; border: 1px solid rgba(255,255,255,.08); animation: ccRowIn .25s ease both; }
+    .cc-action-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-weight: 700; color: #fff; }
+    .cc-switchrow { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; }
+    .cc-hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .cc-perm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .cc-perm-grid label { display: flex; gap: 8px; align-items: center; font-size: 13px; color: #d7d9de; }
+    @media (max-width: 560px) { .cc-perm-grid { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { .cc-row, .cc-dialog, .cc-menu, .cc-chip, .cc-action, .cc-massbar { animation: none !important; transition: none !important; } }
+
     .nav-hash {
       color: var(--muted);
       font-weight: 700;
@@ -1376,6 +1479,11 @@
 
     /* Custom Discord-style Searchable Select & Multi-Select Pill Picker */
     .jenny-select { position: relative; width: 100%; }
+    /* keep an open dropdown above everything that comes after it */
+    .section-view :has(.jenny-select.open) { position: relative; z-index: 50; }
+    .jenny-select.open .jenny-select-menu { opacity: 1; }
+    .mod-blacklist-banner.auto { margin: 10px 0 14px; padding: 12px 14px; border-radius: 12px; background: rgba(237,66,69,.12); border: 1px solid rgba(237,66,69,.45); color: #ffb4b6; font-size: 13px; }
+    .module-blocked > :not(h2):not(h3):not(.panel-description):not(.mod-blacklist-banner) { opacity: .4; filter: grayscale(.6); user-select: none; }
     .jenny-select-trigger {
       width: 100%; min-height: 40px; padding: 6px 12px; border-radius: 10px;
       background: #111216; border: 1px solid rgba(255,255,255,0.1); color: var(--text);
@@ -1413,6 +1521,8 @@
     }
     .jenny-select-opt:hover { background: rgba(88,101,242,0.22); color: #fff; }
     .jenny-select-opt.active { background: rgba(88,101,242,0.32); color: #fff; font-weight: 600; }
+    .jenny-select-opt.locked { opacity: .4; cursor: not-allowed; }
+    .jenny-select-opt.locked:hover { background: rgba(237,66,69,0.14); color: #dcddde; }
 
     /* Global View-Transition Loader & Unified Module Header */
     #viewTransitionLoader {
@@ -1668,6 +1778,9 @@
     .sg-pane-head span { color:var(--muted); font-size:13px; }
     .sg-pane .two-col { margin-top:10px; }
     .sg-pane input[type="url"], .sg-pane input[type="text"] { background:#0b0b0e; }
+      [hidden] { display: none !important; }
+    .cc-row { cursor: pointer; }
+    .cc-edit-btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
   </style>
 </head>
 
@@ -1750,45 +1863,45 @@
         <nav class="sidebar" id="channelNav" aria-label="Dashboard channels">
           <div class="sidebar-title">Dashboard</div>
           <button type="button" class="nav-channel active" data-section="home">
-            <span class="nav-channel-left"><span class="nav-hash">#</span><span>home</span></span>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></span>
           </button>
           <button type="button" class="nav-channel" data-section="overview">
-            <span class="nav-channel-left"><span class="nav-hash">#</span><span>overview-commands</span></span>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6-6-6 M12 19h8"/></svg><span>Commands</span></span>
           </button>
 
           <div class="sidebar-title">Modules</div>
           <button type="button" class="nav-channel" data-section="welcome">
-            <span class="nav-channel-left"><span class="nav-hash">#</span><span>welcomer</span></span>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 8v6 M22 11h-6"/></svg><span>Welcomer</span></span>
             <label class="switch compact" onclick="event.stopPropagation()"><input id="navWelcomeToggle" type="checkbox"><span class="slider"></span></label>
           </button>
           <button type="button" class="nav-channel" data-section="embedBuilder">
-            <span class="nav-channel-left"><span class="nav-hash">#</span><span>embed-builder</span></span>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3z M3 9h18 M9 21V9"/></svg><span>Embed Builder</span></span>
           </button>
           <button type="button" class="nav-channel" data-section="messages">
-            <span class="nav-channel-left"><span class="nav-hash">#</span><span>messages</span></span>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Messages</span></span>
           </button>
           <button type="button" class="nav-channel" data-section="autoReact">
-            <span class="nav-channel-left"><span class="nav-hash">#</span><span>auto-react-roles</span></span>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M8 14s1.5 2 4 2 4-2 4-2 M9 9h.01 M15 9h.01"/></svg><span>Auto React Roles</span></span>
             <label class="switch compact" onclick="event.stopPropagation()"><input id="navAutoReactToggle" type="checkbox" checked><span class="slider"></span></label>
           </button>
           <button type="button" class="nav-channel" data-section="autorole">
-            <span class="nav-channel-left"><span class="nav-hash">#</span><span>autorole</span></span>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M16 11l2 2 4-4"/></svg><span>Auto Role</span></span>
             <label class="switch compact" onclick="event.stopPropagation()"><input id="navAutoRoleToggle" type="checkbox"><span class="slider"></span></label>
           </button>
           <button type="button" class="nav-channel" data-section="aiJenny">
-            <span class="nav-channel-left"><span class="nav-hash">#</span><span>ai-jenny</span></span>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg><span>AI Jenny</span></span>
             <label class="switch compact" onclick="event.stopPropagation()"><input id="navAiJennyToggle" type="checkbox"><span class="slider"></span></label>
           </button>
           <button type="button" class="nav-channel" data-section="logs">
-            <span class="nav-channel-left"><span class="nav-hash">#</span><span>logging</span></span>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h8"/></svg><span>Logging</span></span>
             <label class="switch compact" onclick="event.stopPropagation()"><input id="navLoggingToggle" type="checkbox"><span class="slider"></span></label>
           </button>
           <button type="button" class="nav-channel" data-section="antiraid">
-            <span class="nav-channel-left"><span class="nav-hash">#</span><span>anti-raid</span></span>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Anti-Raid</span></span>
             <label class="switch compact" onclick="event.stopPropagation()"><input id="navAntiRaidToggle" type="checkbox"><span class="slider"></span></label>
           </button>
           <button type="button" class="nav-channel editbot-gated" data-section="editBot" hidden>
-            <span class="nav-channel-left"><span class="nav-hash">#</span><span>Edit-Bot</span></span>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Edit Bot</span></span>
           </button>
         </nav>
         <div class="sidebar-drawer-backdrop" id="sidebarBackdrop"></div>
@@ -1965,24 +2078,61 @@
 
           <!-- 2. OVERVIEW & COMMANDS CHANNEL -->
           <section class="section-view panel" id="section-overview" hidden>
-            <h2>Overview &amp; All Commands</h2>
+            <h2>Commands</h2>
             <p class="panel-description">
-              Jenny is connected to <strong id="overviewGuildName">this server</strong>. Browse all Jenny commands and event automations below.
+              Jenny is connected to <strong id="overviewGuildName">this server</strong>. Build your own commands, or browse everything Jenny can do.
             </p>
 
-            <div class="cmd-toolbar">
-              <input id="cmdSearchInput" type="text" placeholder="Search commands or features (e.g. welcome, link, embed)…">
-              <select id="cmdCategoryFilter" style="max-width:190px;">
-                <option value="all">All categories</option>
-                <option value="Welcomer">Welcomer</option>
-                <option value="Embeds">Embeds</option>
-                <option value="Moderation">Moderation</option>
-                <option value="Logging">Logging</option>
-                <option value="General">General</option>
-              </select>
+            <div class="cmd-tabs" id="cmdTabs" role="tablist">
+              <button type="button" class="cmd-tab active" data-tab="custom" role="tab">Custom Commands <span class="cmd-count" id="ccCount">0</span></button>
+              <button type="button" class="cmd-tab" data-tab="all" role="tab">All Commands</button>
             </div>
 
-            <div class="cmd-grid" id="commandsGrid"></div>
+            <div class="cmd-pane" id="cmdPaneCustom">
+              <div class="cc-note">
+                <span>Prefix</span><input id="ccPrefix" type="text" maxlength="5" value="!" aria-label="Command prefix">
+                <span>Use the ⋮ menu on a command to edit its actions, aliases, permissions, slash registration and more. Changes save instantly.</span>
+              </div>
+              <div class="cc-toolbar">
+                <div class="cc-search"><input id="ccSearch" type="text" placeholder="Search your commands…"></div>
+                <button type="button" class="pill-btn blue" id="ccCreateBtn">Create new command</button>
+                <button type="button" class="pill-btn dark" id="ccMassBtn">Mass edit</button>
+              </div>
+              <div class="cc-subbar">
+                <span id="ccLimit">0 / 50</span>
+                <select id="ccFilter">
+                  <option value="all">Filter by: all</option>
+                  <option value="enabled">Enabled</option>
+                  <option value="disabled">Disabled</option>
+                  <option value="slash">Slash commands</option>
+                  <option value="prefix">Prefix commands</option>
+                </select>
+              </div>
+              <div class="cc-massbar" id="ccMassBar" hidden>
+                <strong id="ccMassCount">0 selected</strong>
+                <button type="button" class="pill-btn dark" id="ccMassAll">Select all</button>
+                <button type="button" class="pill-btn dark" id="ccMassEnable">Enable</button>
+                <button type="button" class="pill-btn dark" id="ccMassDisable">Disable</button>
+                <button type="button" class="pill-btn danger" id="ccMassDelete">Delete</button>
+                <button type="button" class="pill-btn dark" id="ccMassDone">Done</button>
+              </div>
+              <div class="cc-list" id="ccList"></div>
+            </div>
+
+            <div class="cmd-pane" id="cmdPaneAll" hidden>
+              <div class="cmd-toolbar">
+                <input id="cmdSearchInput" type="text" placeholder="Search commands or features (e.g. welcome, link, embed)…">
+                <select id="cmdCategoryFilter" style="max-width:190px;">
+                  <option value="all">All categories</option>
+                  <option value="Welcomer">Welcomer</option>
+                  <option value="Embeds">Embeds</option>
+                  <option value="Moderation">Moderation</option>
+                  <option value="Logging">Logging</option>
+                  <option value="General">General</option>
+                </select>
+              </div>
+              <div class="cmd-grid" id="commandsGrid"></div>
+            </div>
           </section>
 
           <form id="settingsForm">
@@ -2209,6 +2359,12 @@
                           <small style="color:var(--muted);">The image fills the banner behind the text. Wide images (around 1000×400) look best.</small>
                         </div>
 
+                        <div class="field">
+                          <label for="msgBannerBgColor">Banner Background Colour</label>
+                          <input id="msgBannerBgColor" type="color" value="#111216">
+                          <small style="color:var(--muted);">Used when there is no image, and behind transparent images.</small>
+                        </div>
+
                         <div class="field banner-editor">
                           <label>Banner Editor</label>
                           <small style="color:var(--muted);">Drag the avatar or any text to move it. Select an item and drag its blue corner square to resize it.</small>
@@ -2257,6 +2413,10 @@
                         <div class="field size-slider">
                           <label for="msgBgPosY">Background position up / down <span class="size-val" id="msgBgPosYVal">50%</span></label>
                           <input id="msgBgPosY" type="range" min="0" max="100" step="1" value="50">
+                        </div>
+                        <div class="field size-slider">
+                          <label for="msgBgDim">Background image darkness <span class="size-val" id="msgBgDimVal">25%</span></label>
+                          <input id="msgBgDim" type="range" min="0" max="80" step="1" value="25">
                         </div>
                         <div class="field">
                           <button type="button" class="pill-btn dark" id="resetBannerSizesBtn">↺ Reset height &amp; background</button>
@@ -2452,7 +2612,7 @@
                       <button type="button" class="pill-btn" style="padding:0;width:28px;min-height:28px;background:#ff6b6b" data-eb-color="#ff6b6b"></button>
                       <input id="ebColor" type="color" value="#1ea7ff">
                       <input id="ebColorHex" type="text" value="#1ea7ff" style="width:105px" maxlength="7">
-                      <input id="ebHueSlider" type="range" min="0" max="360" value="200" title="Rainbow Hue" style="width:120px;accent-color:#fff;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);height:10px;border-radius:999px;">Number(n).toString(16).padStart(2,'0')).join(''); d.remove(); setEbColor('#'+rgb);">
+                      <input id="ebHueSlider" type="range" min="0" max="360" value="200" title="Rainbow Hue" style="width:120px;accent-color:#fff;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);height:10px;border-radius:999px;">
                     </div>
                   </div>
 
@@ -2496,6 +2656,24 @@
                     <button type="button" class="pill-btn blue" id="ebModeChannel" style="min-height:42px;padding:0 18px;">Send to Server Channel</button>
                     <button type="button" class="pill-btn dark" id="ebModeWebhook" style="min-height:42px;padding:0 18px;">Send via Webhook URL</button>
                     <div id="embedSendNotice" class="notice"></div>
+                  </div>
+
+                  <div class="field" id="ebShareWrap">
+                    <label>Copy &amp; Paste Embed</label>
+                    <small style="color:var(--muted);">Copy this embed as text to keep it or share it. Anyone can paste it into the Embed Builder to load it exactly as it was.</small>
+                    <div class="pill-row" style="margin-top:8px;">
+                      <button type="button" class="pill-btn blue" id="ebCopyCodeBtn">📋 Copy embed code</button>
+                      <button type="button" class="pill-btn dark" id="ebCopyTextBtn">📄 Copy as plain text</button>
+                      <button type="button" class="pill-btn dark" id="ebImportToggleBtn">📥 Paste embed code</button>
+                    </div>
+                    <div id="ebImportBox" hidden style="margin-top:10px;">
+                      <textarea id="ebImportText" rows="8" placeholder="Paste embed code here..." style="width:100%;"></textarea>
+                      <div class="pill-row" style="margin-top:8px;">
+                        <button type="button" class="pill-btn blue" id="ebImportApplyBtn">Load embed</button>
+                        <button type="button" class="pill-btn dark" id="ebImportCancelBtn">Cancel</button>
+                      </div>
+                    </div>
+                    <div id="ebShareNotice" class="notice"></div>
                   </div>
                 </div>
 
@@ -3009,19 +3187,19 @@
               <div id="autoroleMainView">
                 <div class="event-list">
                   <button type="button" class="event-card" onclick="openSectionSubView('autoroleMainView','autoroleSubView','autoroleCrumb','Join Role'); document.querySelectorAll('.ar-subcard').forEach(c=>c.hidden=c.id!=='arCard-join')">
-                    <span class="event-card-left"><span>👋</span><span><span class="event-card-title">Join Role</span><span class="event-card-sub">Assign a role automatically when a member joins.</span></span></span>
+                    <span class="event-card-left"><span><span class="event-card-title">Join Role</span><span class="event-card-sub">Assign a role automatically when a member joins.</span></span></span>
                     <span class="event-card-right">Configure ›</span>
                   </button>
                   <button type="button" class="event-card" onclick="openSectionSubView('autoroleMainView','autoroleSubView','autoroleCrumb','Boost Milestone Role'); document.querySelectorAll('.ar-subcard').forEach(c=>c.hidden=c.id!=='arCard-boost')">
-                    <span class="event-card-left"><span>🚀</span><span><span class="event-card-title">Boost Milestone Role</span><span class="event-card-sub">Reward boosters at 1–5 boosts.</span></span></span>
+                    <span class="event-card-left"><span><span class="event-card-title">Boost Milestone Role</span><span class="event-card-sub">Reward boosters at 1–5 boosts.</span></span></span>
                     <span class="event-card-right">Configure ›</span>
                   </button>
                   <button type="button" class="event-card" onclick="openSectionSubView('autoroleMainView','autoroleSubView','autoroleCrumb','Verification Role'); document.querySelectorAll('.ar-subcard').forEach(c=>c.hidden=c.id!=='arCard-verify')">
-                    <span class="event-card-left"><span>✅</span><span><span class="event-card-title">Status / Server-Tag Verification</span><span class="event-card-sub">Verify custom status text or server tag.</span></span></span>
+                    <span class="event-card-left"><span><span class="event-card-title">Status / Server-Tag Verification</span><span class="event-card-sub">Verify custom status text or server tag.</span></span></span>
                     <span class="event-card-right">Configure ›</span>
                   </button>
                   <button type="button" class="event-card" onclick="openSectionSubView('autoroleMainView','autoroleSubView','autoroleCrumb','Boost-Ended Alert'); document.querySelectorAll('.ar-subcard').forEach(c=>c.hidden=c.id!=='arCard-alert')">
-                    <span class="event-card-left"><span>📢</span><span><span class="event-card-title">Boost-Ended Alert</span><span class="event-card-sub">Send an alert when a member stops boosting.</span></span></span>
+                    <span class="event-card-left"><span><span class="event-card-title">Boost-Ended Alert</span><span class="event-card-sub">Send an alert when a member stops boosting.</span></span></span>
                     <span class="event-card-right">Configure ›</span>
                   </button>
                 </div>
@@ -3039,7 +3217,7 @@
 
                 <div class="sub-box ar-subcard" id="arCard-join">
                   <div class="sub-header">
-                    <strong>👋 Join Role</strong>
+                    <strong>Join Role</strong>
                     <label class="switch compact"><input id="arJoinEnabled" type="checkbox"><span class="slider"></span></label>
                   </div>
                   <div class="channel-picker-row">
@@ -3051,7 +3229,7 @@
 
                 <div class="sub-box ar-subcard" id="arCard-boost">
                   <div class="sub-header">
-                    <strong>🚀 Boost Milestone Role</strong>
+                    <strong>Boost Milestone Role</strong>
                     <label class="switch compact"><input id="arBoostEnabled" type="checkbox"><span class="slider"></span></label>
                   </div>
                   <div class="two-col">
@@ -3075,7 +3253,7 @@
 
                 <div class="sub-box ar-subcard" id="arCard-verify">
                   <div class="sub-header">
-                    <strong>✅ Status / Server-Tag Verification Role</strong>
+                    <strong>Status / Server-Tag Verification Role</strong>
                     <label class="switch compact"><input id="arVerifyEnabled" type="checkbox"><span class="slider"></span></label>
                   </div>
                   <div class="two-col">
@@ -3103,7 +3281,7 @@
                     </div>
                   </div>
                   <div class="actions" style="margin-top:12px;">
-                    <button type="button" class="pill-btn dark" id="arCheckEligibilityBtn">🔍 Check my eligibility</button>
+                    <button type="button" class="pill-btn dark" id="arCheckEligibilityBtn">Check my eligibility</button>
                     <div id="arVerifyNotice" class="notice"></div>
                   </div>
                   <small style="color:var(--muted);display:block;margin-top:6px;">Status checks require Presence Intent; server-tag data is best-effort from Discord. If unavailable, roles stay unchanged.</small>
@@ -3111,7 +3289,7 @@
 
                 <div class="sub-box ar-subcard" id="arCard-alert">
                   <div class="sub-header">
-                    <strong>📢 Boost-Ended Alert</strong>
+                    <strong>Boost-Ended Alert</strong>
                     <label class="switch compact"><input id="arAlertEnabled" type="checkbox"><span class="slider"></span></label>
                   </div>
                   <div class="two-col">
@@ -3564,15 +3742,7 @@
         switchSection('home');
       }
       window.__moduleBlacklists = moduleBlacklists;
-      for (const [modKey, modBl] of Object.entries(moduleBlacklists)) {
-        const banner = document.getElementById(`modBlacklistBanner-${modKey}`);
-        if (!banner) continue;
-        banner.hidden = false;
-        const reason = document.getElementById(`modBlacklistReason-${modKey}`);
-        const when = document.getElementById(`modBlacklistWhen-${modKey}`);
-        if (reason) reason.textContent = modBl.reason || `Blacklisted from ${modKey}.`;
-        if (when) when.textContent = modBl.when ? new Date(modBl.when).toLocaleString() : 'Unknown';
-      }
+      applyModuleBlacklistLocks();
     }
     applyEditBotAccessUI(null);
 
@@ -3590,7 +3760,20 @@
       }, 2800);
     }
 
+    let baselineStr = null;
+    function snapshotString() {
+      try { return JSON.stringify(collectSettings()); } catch { return null; }
+    }
     function setDirty(dirty) {
+      if (dirty) {
+        // Only show Save/Reset when something really differs from the last saved state
+        if (baselineStr !== null) {
+          const cur = snapshotString();
+          if (cur !== null && cur === baselineStr) dirty = false;
+        }
+      } else {
+        baselineStr = snapshotString();
+      }
       isDirty = dirty;
       const bar = document.getElementById('unsavedBar');
       if (!bar) return;
@@ -3632,9 +3815,11 @@
     });
 
     form.addEventListener('input', e => {
+      if (e.target?.classList?.contains('jenny-select-search')) return;
       setDirty(true);
     });
     form.addEventListener('change', e => {
+      if (e.target?.classList?.contains('jenny-select-search')) return;
       setDirty(true);
     });
 
@@ -3978,6 +4163,7 @@
     function renderFieldsEditor(container, fieldsArray, onChange) {
       if (!container || !Array.isArray(fieldsArray)) return;
       container.replaceChildren();
+      const animF = listAnimator(container);
       fieldsArray.forEach((field, idx) => {
         const card = document.createElement('div');
         card.className = 'field-item-card';
@@ -4008,7 +4194,8 @@
         rmBtn.className = 'pill-btn danger';
         rmBtn.style.minHeight = '28px';
         rmBtn.textContent = 'Remove';
-        rmBtn.addEventListener('click', () => {
+        rmBtn.addEventListener('click', async () => {
+          await popOut(card);
           fieldsArray.splice(idx, 1);
           renderFieldsEditor(container, fieldsArray, onChange);
           if (typeof onChange === 'function') onChange();
@@ -4039,6 +4226,7 @@
 
         card.append(top, nameInput, valInput);
         container.appendChild(card);
+        animF(objKey(field), card);
       });
     }
 
@@ -4087,6 +4275,8 @@
         bgZoom: 100,
         bgPosX: 50,
         bgPosY: 50,
+        bannerBgColor: '#111216',
+        bgDim: 25,
         bannerLayout: {},
         mediaUrl: '',
         roleAction: 'both',
@@ -4233,7 +4423,8 @@
       delBtn.type = 'button';
       delBtn.className = 'pill-btn danger';
       delBtn.textContent = 'Delete';
-      delBtn.addEventListener('click', () => {
+      delBtn.addEventListener('click', async () => {
+        await popOut(row);
         const ev = welcomeEventsState[activeEvent];
         if (!ev) return;
         if (!groupId) {
@@ -4320,6 +4511,7 @@
       const listEl = document.getElementById('messagesList');
       if (listEl) {
         listEl.replaceChildren();
+        const animM = listAnimator(listEl);
         listEl.ondragover = e => e.preventDefault();
         listEl.ondrop = e => {
           e.preventDefault();
@@ -4330,7 +4522,9 @@
         };
 
         for (const msg of ev.messages) {
-          listEl.appendChild(createMessageRow(msg, null));
+          const r0 = createMessageRow(msg, null);
+          listEl.appendChild(r0);
+          animM(msg.id, r0);
         }
       }
 
@@ -4342,9 +4536,12 @@
       const groupsEl = document.getElementById('groupsList');
       if (groupsEl) {
         groupsEl.replaceChildren();
+        const animG = listAnimator(groupsEl);
         for (const grp of ev.groups) {
           const card = document.createElement('div');
           card.className = 'group-card';
+          const __gs = (window.__grpStores = window.__grpStores || {});
+          const animGM = listAnimator(__gs[grp.id] = __gs[grp.id] || {});
 
           card.addEventListener('dragover', e => {
             e.preventDefault();
@@ -4402,22 +4599,26 @@
             card.appendChild(hint);
           } else {
             for (const msg of grp.messages) {
-              card.appendChild(createMessageRow(msg, grp.id));
+              const rg = createMessageRow(msg, grp.id);
+              card.appendChild(rg);
+              animGM(msg.id, rg);
             }
           }
           groupsEl.appendChild(card);
+          animG(grp.id, card);
         }
       }
 
       renderEventCounts();
     }
 
-    const BANNER_SIZE_DEFAULTS = { bannerHeight: 420, bgZoom: 100, bgPosX: 50, bgPosY: 50 };
+    const BANNER_SIZE_DEFAULTS = { bannerHeight: 420, bgZoom: 100, bgPosX: 50, bgPosY: 50, bgDim: 25 };
     const BANNER_SIZE_SLIDERS = [
       ['msgBannerHeight', 'bannerHeight', ''],
       ['msgBgZoom', 'bgZoom', '%'],
       ['msgBgPosX', 'bgPosX', '%'],
-      ['msgBgPosY', 'bgPosY', '%']
+      ['msgBgPosY', 'bgPosY', '%'],
+      ['msgBgDim', 'bgDim', '%']
     ];
 
     // Banner layout: every item sits at x/y (percent of the banner) and has a size on a 1000-unit-wide canvas.
@@ -4483,17 +4684,18 @@
       const px = num(msg.bgPosX, 50);
       const py = num(msg.bgPosY, 50);
 
+      const bgColor = /^#[0-9a-fA-F]{6}$/.test(msg.bannerBgColor || '') ? msg.bannerBgColor : '#111216';
       const wrap = document.createElement('div');
       wrap.style.cssText = 'container-type:inline-size;width:100%;';
       const card = document.createElement('div');
-      card.style.cssText = `position:relative;overflow:hidden;width:100%;aspect-ratio:1000 / ${num(msg.bannerHeight, 420)};border-radius:10px;background:#111216;border:1px solid #2b2d31;`;
+      card.style.cssText = `position:relative;overflow:hidden;width:100%;aspect-ratio:1000 / ${num(msg.bannerHeight, 420)};border-radius:10px;background:${bgColor};border:1px solid #2b2d31;`;
       wrap.appendChild(card);
 
       if (bannerBg) {
         const bg = document.createElement('div');
         bg.style.cssText = `position:absolute;inset:0;background:url(${JSON.stringify(bannerBg)}) ${px}% ${py}% / cover no-repeat;transform:scale(${zoom / 100});transform-origin:${px}% ${py}%;`;
         const shade = document.createElement('div');
-        shade.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.45);';
+        shade.style.cssText = `position:absolute;inset:0;background:rgba(0,0,0,${num(msg.bgDim, 25) / 100});`;
         card.append(bg, shade);
       }
 
@@ -4711,6 +4913,8 @@
       if (!msg.embed) msg.embed = {};
       if (!Array.isArray(msg.embed.fields)) msg.embed.fields = [];
 
+      const __fl = document.getElementById('welcomeFieldsList');
+      if (__fl && __fl.__msgId !== msg.id) { __fl.__seen = undefined; __fl.__msgId = msg.id; }
       const label = getChannelLabel(msg);
       const headingEl = document.getElementById('editorHeading');
       const badgeEl = document.getElementById('editorLocationBadge');
@@ -4772,6 +4976,7 @@
         msgBannerTitle: msg.bannerTitle || 'WELCOME',
         msgBannerName: msg.bannerName || '{user}',
         msgBannerBgUrl: msg.bannerBgUrl || '',
+        msgBannerBgColor: msg.bannerBgColor || '#111216',
         msgThumbUrl: msg.embed.thumbnailUrl || '',
         msgImageUrl: msg.embed.imageUrl || '',
         msgFooterText: msg.embed.footerText || '',
@@ -5113,6 +5318,8 @@
       const btn = e.target.closest('.event-card');
       if (!btn || !btn.dataset.event) return;
       activeEvent = btn.dataset.event;
+      ['messagesList', 'groupsList'].forEach(i => { const e2 = document.getElementById(i); if (e2) e2.__seen = undefined; });
+      window.__grpStores = {};
       document.querySelectorAll('#eventTabs .event-card').forEach(b => b.classList.toggle('active', b === btn));
       const ev = welcomeEventsState[activeEvent];
       selectedRef = null;
@@ -5398,6 +5605,7 @@
       ['msgBannerTitle', (msg, v) => { msg.bannerTitle = v; }],
       ['msgBannerName', (msg, v) => { msg.bannerName = v; }],
       ['msgBannerBgUrl', (msg, v) => { msg.bannerBgUrl = v.trim(); }],
+      ['msgBannerBgColor', (msg, v) => { msg.bannerBgColor = v; }],
       ['msgThumbUrl', (msg, v) => { msg.embed.thumbnailUrl = v.trim(); }],
       ['msgImageUrl', (msg, v) => { msg.embed.imageUrl = v.trim(); }],
       ['msgFooterText', (msg, v) => { msg.embed.footerText = v; }],
@@ -5525,6 +5733,105 @@
       }
       showNotice(notice, 'Embed sent to Discord!', 'success');
     }
+
+
+    // ---- Embed Builder: copy / paste ----
+    function ebToDiscordJson() {
+      const hex = /^#[0-9a-fA-F]{6}$/.test(ebState.color || '') ? ebState.color : '#1ea7ff';
+      const e = {};
+      if (ebState.title) e.title = ebState.title;
+      if (ebState.description) e.description = ebState.description;
+      e.color = parseInt(hex.slice(1), 16);
+      if (ebState.thumbnailUrl) e.thumbnail = { url: ebState.thumbnailUrl };
+      if (ebState.imageUrl) e.image = { url: ebState.imageUrl };
+      if (ebState.authorName) e.author = { name: ebState.authorName, ...(ebState.authorIconUrl ? { icon_url: ebState.authorIconUrl } : {}) };
+      if (ebState.footerText) e.footer = { text: ebState.footerText, ...(ebState.footerIconUrl ? { icon_url: ebState.footerIconUrl } : {}) };
+      if (ebState.fields.length) e.fields = ebState.fields.map(f => ({ name: f.name, value: f.value, inline: f.inline === true }));
+      return { embeds: [e] };
+    }
+    function ebToPlainText() {
+      const lines = [];
+      if (ebState.authorName) lines.push(ebState.authorName);
+      if (ebState.title) lines.push(ebState.title);
+      if (ebState.description) lines.push('', ebState.description);
+      ebState.fields.forEach(f => lines.push('', f.name, f.value));
+      if (ebState.footerText) lines.push('', ebState.footerText);
+      return lines.join('\n').trim();
+    }
+    async function copyToClipboard(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.cssText = 'position:fixed;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch {}
+        ta.remove();
+        return ok;
+      }
+    }
+    function applyEmbedImport(raw) {
+      let data = JSON.parse(raw);
+      if (Array.isArray(data)) data = data[0];
+      if (data && Array.isArray(data.embeds)) data = data.embeds[0];
+      if (data && data.embed && typeof data.embed === 'object') data = data.embed;
+      if (!data || typeof data !== 'object') throw new Error('No embed found in that text.');
+      const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+      const url = v => (typeof v === 'string' && /^https?:\/\//i.test(v) ? v : '');
+      let color = data.color;
+      if (typeof color === 'number') color = '#' + (color & 0xffffff).toString(16).padStart(6, '0');
+      if (!/^#[0-9a-fA-F]{6}$/.test(color || '')) color = ebState.color;
+      ebState.title = str(data.title, 256);
+      ebState.description = str(data.description, 4000);
+      ebState.thumbnailUrl = url(data.thumbnailUrl ?? data.thumbnail?.url);
+      ebState.imageUrl = url(data.imageUrl ?? data.image?.url);
+      ebState.authorName = str(data.authorName ?? data.author?.name, 256);
+      ebState.authorIconUrl = url(data.authorIconUrl ?? data.author?.icon_url);
+      ebState.footerText = str(data.footerText ?? data.footer?.text, 2048);
+      ebState.footerIconUrl = url(data.footerIconUrl ?? data.footer?.icon_url);
+      ebState.fields = (Array.isArray(data.fields) ? data.fields : []).slice(0, 25)
+        .map(f => ({ name: str(f?.name, 256), value: str(f?.value, 1024), inline: f?.inline === true }))
+        .filter(f => f.name || f.value);
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      set('ebTitle', ebState.title); set('ebDesc', ebState.description);
+      set('ebThumbUrl', ebState.thumbnailUrl); set('ebImageUrl', ebState.imageUrl);
+      set('ebAuthorName', ebState.authorName); set('ebAuthorIconUrl', ebState.authorIconUrl);
+      set('ebFooterText', ebState.footerText); set('ebFooterIconUrl', ebState.footerIconUrl);
+      setEbColor(color);
+      renderFieldsEditor(document.getElementById('ebFieldsList'), ebState.fields, renderEmbedBuilderPreview);
+      renderEmbedBuilderPreview();
+    }
+    document.getElementById('ebCopyCodeBtn')?.addEventListener('click', async () => {
+      const ok = await copyToClipboard(JSON.stringify(ebToDiscordJson(), null, 2));
+      showNotice(document.getElementById('ebShareNotice'), ok ? 'Embed code copied. Paste it into the Embed Builder anywhere to load it.' : 'Could not copy. Select the text manually.', ok ? 'success' : 'error');
+    });
+    document.getElementById('ebCopyTextBtn')?.addEventListener('click', async () => {
+      const ok = await copyToClipboard(ebToPlainText());
+      showNotice(document.getElementById('ebShareNotice'), ok ? 'Plain text copied.' : 'Could not copy.', ok ? 'success' : 'error');
+    });
+    document.getElementById('ebImportToggleBtn')?.addEventListener('click', () => {
+      const box = document.getElementById('ebImportBox');
+      if (box) { box.hidden = !box.hidden; if (!box.hidden) document.getElementById('ebImportText')?.focus(); }
+    });
+    document.getElementById('ebImportCancelBtn')?.addEventListener('click', () => {
+      const box = document.getElementById('ebImportBox');
+      if (box) box.hidden = true;
+    });
+    document.getElementById('ebImportApplyBtn')?.addEventListener('click', () => {
+      const notice = document.getElementById('ebShareNotice');
+      try {
+        applyEmbedImport(document.getElementById('ebImportText').value);
+        document.getElementById('ebImportBox').hidden = true;
+        document.getElementById('ebImportText').value = '';
+        showNotice(notice, 'Embed loaded.', 'success');
+      } catch (err) {
+        showNotice(notice, 'That text is not a valid embed code.', 'error');
+      }
+    });
 
     document.getElementById('ebModeChannel')?.addEventListener('click', () => sendEmbed('channel'));
     document.getElementById('ebModeWebhook')?.addEventListener('click', () => sendEmbed('webhook'));
@@ -6169,6 +6476,53 @@
       }
     }
 
+    // ---- list add/remove animation helpers ----
+    const __keyMap = new WeakMap();
+    function objKey(o) {
+      let k = __keyMap.get(o);
+      if (!k) { k = uid(); __keyMap.set(o, k); }
+      return k;
+    }
+    const __reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Returns fn(key, el): call after appending el. Only items that were not in the previous render animate in.
+    function listAnimator(store) {
+      const prev = store.__seen;
+      const cur = new Set();
+      store.__seen = cur;
+      return (key, el) => {
+        const k = String(key);
+        cur.add(k);
+        if (prev && !prev.has(k)) popIn(el);
+      };
+    }
+    function popIn(el) {
+      if (!el || typeof el.animate !== 'function' || __reduceMotion()) return;
+      const h = el.offsetHeight;
+      const prevOverflow = el.style.overflow;
+      el.style.overflow = 'hidden';
+      const a = el.animate([
+        { opacity: 0, transform: 'translateY(-10px) scale(0.97)', maxHeight: '0px', marginTop: '0px', marginBottom: '0px' },
+        { opacity: 1, transform: 'translateY(0) scale(1)', maxHeight: h + 'px' }
+      ], { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      const done = () => { el.style.overflow = prevOverflow; };
+      a.onfinish = done;
+      a.oncancel = done;
+    }
+    function popOut(el) {
+      return new Promise(resolve => {
+        if (!el || typeof el.animate !== 'function' || __reduceMotion()) return resolve();
+        const h = el.offsetHeight;
+        el.style.overflow = 'hidden';
+        el.style.pointerEvents = 'none';
+        const a = el.animate([
+          { opacity: 1, transform: 'translateX(0)', maxHeight: h + 'px' },
+          { opacity: 0, transform: 'translateX(24px)', maxHeight: '0px', marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }
+        ], { duration: 240, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' });
+        a.onfinish = () => resolve();
+        a.oncancel = () => resolve();
+      });
+    }
+
     // Smooth slide-in helper using Web Animations API
     function slideInElement(el, delay = 0, axis = 'Y', distance = 12) {
       if (!el || typeof el.animate !== 'function') return;
@@ -6189,13 +6543,7 @@
       );
     }
 
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (!guildId) {
-        showAllSaveNotices('No server was selected.', 'error');
-        return;
-      }
-
+    function collectSettings() {
       const firstJoin = welcomeEventsState.join.messages[0] || welcomeEventsState.join.groups[0]?.messages[0];
       const settings = {
         welcomeEnabled: Boolean(document.getElementById('welcomeEnabled')?.checked),
@@ -6286,6 +6634,16 @@
         }
       };
 
+      return settings;
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!guildId) {
+        showAllSaveNotices('No server was selected.', 'error');
+        return;
+      }
+      const settings = collectSettings();
       const saveButtons = document.querySelectorAll('.save-btn');
       const barSaveBtn = document.getElementById('barSaveBtn');
       const barResetBtn = document.getElementById('barResetBtn');
@@ -6310,6 +6668,7 @@
         }
         const savedData = await response.json().catch(() => ({}));
         lastSavedSnapshot = JSON.parse(JSON.stringify(savedData.settings || settings));
+        baselineStr = snapshotString();
         updateHomeStats();
         if (barSaveBtn) barSaveBtn.textContent = 'Saved';
         setTimeout(() => {
@@ -6334,6 +6693,7 @@
       const listEl = document.getElementById('arPanelsList');
       if (listEl) {
         listEl.replaceChildren();
+        const animP = listAnimator(listEl);
         if (!autoReactPanelsState.length) {
           const empty = document.createElement('div');
           empty.style.cssText = 'color:var(--muted);font-size:13px;';
@@ -6378,6 +6738,7 @@
               if (!confirm('Delete this panel? Deleting the panel will not remove roles members already have.')) return;
               const res = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/autoreact/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
               if (res.ok) {
+                await popOut(row);
                 const d = await res.json();
                 autoReactPanelsState = d.panels || [];
                 renderAutoReactUI();
@@ -6387,7 +6748,7 @@
             acts.append(editB, delB);
             row.append(info, acts);
             listEl.appendChild(row);
-            slideInElement(row, idx * 35);
+            animP(p.id, row);
           });
         }
       }
@@ -6395,6 +6756,7 @@
       const choicesEl = document.getElementById('arPanelChoicesList');
       if (choicesEl) {
         choicesEl.replaceChildren();
+        const animC = listAnimator(choicesEl);
         (arDraft.choices || []).forEach((ch, idx) => {
           const role = serverRoles.find(r => String(r.id) === String(ch.roleId));
           const row = document.createElement('div');
@@ -6408,14 +6770,15 @@
           rm.type = 'button';
           rm.className = 'pill-btn danger';
           rm.textContent = 'Remove';
-          rm.onclick = () => {
+          rm.onclick = async () => {
+            await popOut(row);
             arDraft.choices.splice(idx, 1);
             renderAutoReactUI();
           };
 
           row.append(txt, rm);
           choicesEl.appendChild(row);
-          slideInElement(row, idx * 25, 'X', 10);
+          animC(ch.emoji + ':' + ch.roleId, row);
         });
       }
 
@@ -6494,6 +6857,11 @@
       const emoji = (emojiInput?.value || '').trim();
       const roleId = roleSelect?.value || '';
       if (!emoji || !roleId) return alert('Enter an emoji and select a role.');
+      const pickedRole = serverRoles.find(r => String(r.id) === String(roleId));
+      if (pickedRole && pickedRole.botCanAssign === false) {
+        showToast(`Jenny can't give "${pickedRole.name}" because that role is above her highest role. Move Jenny's role higher in Server Settings > Roles.`, 'error');
+        return;
+      }
       if (arDraft.choices.some(c => c.emoji === emoji || c.roleId === roleId)) {
         return alert('Duplicate emoji or role in this panel.');
       }
@@ -6523,6 +6891,7 @@
       const wrap = document.getElementById('botStatusList');
       if (!wrap) return;
       wrap.replaceChildren();
+      const animB = listAnimator(wrap);
       (botStatusThoughts || []).forEach((t, idx) => {
         const row = document.createElement('div');
         row.className = 'channel-picker-row';
@@ -6544,14 +6913,15 @@
         rm.type = 'button';
         rm.className = 'pill-btn danger';
         rm.textContent = 'Remove';
-        rm.onclick = () => {
+        rm.onclick = async () => {
+          await popOut(row);
           botStatusThoughts.splice(idx, 1);
           renderBotStatusUI();
         };
 
         row.append(sel, inp, rm);
         wrap.appendChild(row);
-        slideInElement(row, idx * 25);
+        animB(objKey(t), row);
       });
     }
 
@@ -6926,13 +7296,17 @@
           const appendOpt = opt => {
             if (q && !opt.textContent.toLowerCase().includes(q)) return;
             const item = document.createElement('div');
-            item.className = 'jenny-select-opt' + (opt.selected ? ' active' : '');
+            item.className = 'jenny-select-opt' + (opt.selected ? ' active' : '') + (opt.dataset.locked === '1' ? ' locked' : '');
             const lbl = document.createElement('span');
             lbl.textContent = opt.textContent;
             const chk = document.createElement('span');
             chk.textContent = opt.selected ? '✓' : '';
             item.append(lbl, chk);
             item.onclick = () => {
+              if (opt.dataset.locked === '1') {
+                showToast(`Jenny can't give "${opt.dataset.roleName || opt.textContent.replace(/^@/, '')}" because that role is above her highest role. Move Jenny's role higher in Server Settings > Roles.`, 'error');
+                return;
+              }
               if (sel.disabled) return;
               if (sel.multiple) {
                 opt.selected = !opt.selected;
@@ -7294,6 +7668,7 @@
       if (!list) return;
       list.replaceChildren();
       const items = messagesConfigState.sticky;
+      const animS = listAnimator(list);
       if (!items.length) {
         list.appendChild(emptyNote('No sticky messages yet.'));
         return;
@@ -7307,8 +7682,9 @@
         const title = `${channelLabelById(st.channelId) || 'No channel'} · ${truncText(st.content, 70) || '(no text)'}`;
         const row = makeRow(title, metaBits.join(' · '),
           () => startEditSticky(idx),
-          () => {
+          async () => {
             if (!confirm('Delete this sticky message?')) return;
+            await popOut(row);
             messagesConfigState.sticky.splice(idx, 1);
             if (editingStickyIdx === idx) resetStickyForm();
             else if (editingStickyIdx > idx) editingStickyIdx--;
@@ -7317,7 +7693,7 @@
           });
         if (idx === editingStickyIdx) row.classList.add('selected');
         list.appendChild(row);
-        slideInElement(row, idx * 30);
+        animS(st.id, row);
       });
     }
 
@@ -7462,6 +7838,7 @@
       if (!list) return;
       list.replaceChildren();
       const items = messagesConfigState.triggers;
+      const animT = listAnimator(list);
       if (!items.length) {
         list.appendChild(emptyNote('No auto-triggers yet.'));
         return;
@@ -7473,8 +7850,9 @@
         const title = `“${truncText(t.word, 40)}” → ${truncText(t.reply, 60) || '(image only)'}`;
         const row = makeRow(title, meta,
           () => startEditTrigger(idx),
-          () => {
+          async () => {
             if (!confirm('Delete this auto-trigger?')) return;
+            await popOut(row);
             messagesConfigState.triggers.splice(idx, 1);
             if (editingTriggerIdx === idx) resetTriggerForm();
             else if (editingTriggerIdx > idx) editingTriggerIdx--;
@@ -7484,7 +7862,7 @@
           });
         if (idx === editingTriggerIdx) row.classList.add('selected');
         list.appendChild(row);
-        slideInElement(row, idx * 30);
+        animT(t.id, row);
       });
     }
 
@@ -7831,11 +8209,60 @@
         if (off) c.setAttribute('inert', ''); else c.removeAttribute('inert');
       });
     }
+    // Locks a whole module when the user is blacklisted from it (keys match the server's blacklist scopes)
+    function applyModuleBlacklistLocks() {
+      const map = { 'welcomer': 'welcome', 'anti-raid': 'antiraid', 'embed-builder': 'embedBuilder', 'auto-react': 'autoReact', 'auto-role': 'autorole', 'moderation': 'messages', 'logging': 'logs' };
+      const toggles = { welcome: 'navWelcomeToggle', autorole: 'navAutoRoleToggle', logs: 'navLoggingToggle', antiraid: 'navAntiRaidToggle', autoReact: 'navAutoReactToggle' };
+      const bls = window.__moduleBlacklists || {};
+      for (const [modKey, sectionId] of Object.entries(map)) {
+        const sec = document.getElementById('section-' + sectionId);
+        if (!sec) continue;
+        const bl = bls[modKey];
+        const tog = toggles[sectionId] ? document.getElementById(toggles[sectionId]) : null;
+        sec.querySelectorAll(':scope > .mod-blacklist-banner:not(.auto)').forEach(b => { b.hidden = true; });
+        let banner = sec.querySelector(':scope > .mod-blacklist-banner.auto');
+        if (!bl) {
+          if (sec.classList.contains('module-blocked')) {
+            sec.classList.remove('module-blocked');
+            Array.from(sec.children).forEach(c => c.removeAttribute('inert'));
+            if (tog) tog.disabled = false;
+            banner?.remove();
+            applyModuleGating();
+          }
+          continue;
+        }
+        if (!banner) {
+          banner = document.createElement('div');
+          banner.className = 'mod-blacklist-banner auto';
+          const anchor = sec.querySelector(':scope > .panel-description') || sec.querySelector(':scope > h2');
+          if (anchor) anchor.after(banner); else sec.prepend(banner);
+        }
+        const when = bl.when ? new Date(bl.when).toLocaleString() : 'Unknown';
+        banner.replaceChildren();
+        const strong = document.createElement('strong');
+        strong.textContent = 'Access restricted';
+        const text = document.createElement('span');
+        text.textContent = ` · ${bl.reason || `You are blacklisted from this module.`}`;
+        const small = document.createElement('small');
+        small.style.display = 'block';
+        small.style.marginTop = '4px';
+        small.textContent = `Since: ${when}`;
+        banner.append(strong, text, small);
+        sec.classList.add('module-blocked');
+        Array.from(sec.children).forEach(c => {
+          if (c === banner || c.matches('h2, h3, .panel-description, .mod-blacklist-banner')) return;
+          c.setAttribute('inert', '');
+        });
+        if (tog) { tog.checked = false; tog.disabled = true; }
+      }
+    }
+
     function applyModuleGating() {
       Object.entries(MODULE_TOGGLES).forEach(([sectionId, toggleId]) => {
         const sec = document.getElementById('section-' + sectionId);
         const tog = document.getElementById(toggleId);
         if (!sec || !tog) return;
+        if (sec.classList.contains('module-blocked')) return;
         const off = !tog.checked;
         sec.classList.toggle('module-off', off);
         let note = sec.querySelector(':scope > .module-off-note');
@@ -7869,7 +8296,8 @@
         { key: 'content', icon: '📝', title: 'Title, Description & Color', sub: 'The main text and accent color.', ids: ['ebTitle', 'ebDesc', 'ebColor'] },
         { key: 'images', icon: '🖼️', title: 'Thumbnail & Image', sub: 'Add pictures to the embed.', ids: ['ebThumbUrl', 'ebImageUrl'] },
         { key: 'meta', icon: '👤', title: 'Author & Footer', sub: 'Author line and footer text.', ids: ['ebAuthorName', 'ebAuthorIconUrl', 'ebFooterText', 'ebFooterIconUrl'] },
-        { key: 'fields', icon: '📋', title: 'Fields', sub: 'Add name/value fields.', ids: ['ebFieldsList', 'ebAddFieldBtn'] }
+        { key: 'fields', icon: '📋', title: 'Fields', sub: 'Add name/value fields.', ids: ['ebFieldsList', 'ebAddFieldBtn'] },
+        { key: 'share', icon: '🔗', title: 'Copy & Paste Embed', sub: 'Copy this embed as text, or paste one to load it.', ids: ['ebShareWrap'] }
       ];
       const buckets = {}; GROUPS.forEach(g => { buckets[g.key] = []; });
       let last = 'dest';
@@ -7920,8 +8348,8 @@
       const KEEP = ['msgChannelSelect', 'toggleMsgSystem', 'roleExtraOptions', 'msgRoleAction'];
       const GROUPS = [
         { key: 'content', icon: '✏️', title: 'Message Content', sub: 'Title, description and plain text.', ids: ['msgEmbedTitle', 'msgEmbedDesc', 'msgTextContent'] },
-        { key: 'banner', icon: '🎨', title: 'Banner Designer', sub: 'Banner text, theme, color, avatar and background.', ids: ['msgColorPicker', 'msgColorHex', 'msgBannerTitle', 'msgBannerName', 'msgBannerText', 'msgBannerBgUrl', 'bannerBgFile', 'uploadBannerBgBtn', 'clearBannerBgBtn', 'msgShowAvatar', 'msgShowRing', 'msgMediaUrl', 'mediaFileInput', 'uploadMediaBtn'] },
-        { key: 'size', icon: '📐', title: 'Banner Editor', sub: 'Drag and resize the avatar and text, set banner height and background position.', ids: ['bannerEditorStage', 'bannerEditorPanel', 'msgBannerHeight', 'msgBgZoom', 'msgBgPosX', 'msgBgPosY', 'resetBannerSizesBtn'] },
+        { key: 'banner', icon: '🎨', title: 'Banner Designer', sub: 'Banner text, theme, color, avatar and background.', ids: ['msgColorPicker', 'msgColorHex', 'msgBannerTitle', 'msgBannerName', 'msgBannerText', 'msgBannerBgUrl', 'msgBannerBgColor', 'bannerBgFile', 'uploadBannerBgBtn', 'clearBannerBgBtn', 'msgShowAvatar', 'msgShowRing', 'msgMediaUrl', 'mediaFileInput', 'uploadMediaBtn'] },
+        { key: 'size', icon: '📐', title: 'Banner Editor', sub: 'Drag and resize the avatar and text, set banner height and background position.', ids: ['bannerEditorStage', 'bannerEditorPanel', 'msgBannerHeight', 'msgBgZoom', 'msgBgPosX', 'msgBgPosY', 'msgBgDim', 'resetBannerSizesBtn'] },
         { key: 'images', icon: '🖼️', title: 'Images', sub: 'Thumbnail and embed image.', ids: ['msgThumbUrl', 'msgImageUrl'] },
         { key: 'meta', icon: '👤', title: 'Author & Footer', sub: 'Author line and footer.', ids: ['msgAuthorName', 'msgAuthorIconUrl', 'msgFooterText', 'msgFooterIconUrl'] },
         { key: 'fields', icon: '📋', title: 'Custom Fields', sub: 'Extra name/value fields.', ids: ['welcomeFieldsList', 'addWelcomeFieldBtn'] }
@@ -7985,6 +8413,513 @@
     }, true);
 
     document.getElementById('barResetBtn')?.addEventListener('click', handleBarReset);
+
+    // =====================================================================
+    // Commands: tabs + Custom Commands manager
+    // =====================================================================
+    const CC_LIMIT = 50;
+    const CC_NAME_RE = /^[a-z0-9_-]{1,32}$/;
+    const CC_ICONS = {
+      slash: 'M16 3L8 21', actions: 'M13 2L3 14h9l-1 8 10-12h-9z',
+      alias: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z M7 7h.01',
+      lock: 'M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4',
+      trash: 'M3 6h18 M8 6V4h8v2 M6 6l1 15h10l1-15',
+      reply: 'M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 6 6v3',
+      clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2',
+      edit: 'M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+      power: 'M12 2v10 M18.4 6.6a9 9 0 1 1-12.8 0',
+      dots: 'M12 5h.01 M12 12h.01 M12 19h.01'
+    };
+    const CC_ACTION_TYPES = [
+      { type: 'send_message', label: 'Send message', desc: 'Replies in the channel where the command was used.' },
+      { type: 'send_channel_message', label: 'Send channel message', desc: 'Posts a message in a specific channel.' },
+      { type: 'dm_user', label: 'DM user', desc: 'Sends a private message to the user.' },
+      { type: 'add_roles', label: 'Add roles', desc: 'Gives roles to the user.' },
+      { type: 'remove_roles', label: 'Remove roles', desc: 'Takes roles from the user.' },
+      { type: 'toggle_roles', label: 'Toggle roles', desc: 'Adds the roles the user lacks and removes the ones they have.' }
+    ];
+    const CC_PERMS = [
+      ['Administrator', 'Administrator'], ['ManageGuild', 'Manage Server'], ['ManageRoles', 'Manage Roles'],
+      ['ManageChannels', 'Manage Channels'], ['ManageMessages', 'Manage Messages'], ['KickMembers', 'Kick Members'],
+      ['BanMembers', 'Ban Members'], ['ModerateMembers', 'Timeout Members']
+    ];
+    const ccState = { commands: [], prefix: '!', loaded: false, mass: false, selected: new Set() };
+
+    function ccEl(tag, props = {}, ...kids) {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+        else if (v === true) el.setAttribute(k, '');
+        else if (v !== false && v != null) el.setAttribute(k, v);
+      }
+      kids.flat().forEach(c => { if (c != null) el.append(c.nodeType ? c : document.createTextNode(String(c))); });
+      return el;
+    }
+    function ccIcon(name) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.9');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', CC_ICONS[name] || '');
+      svg.appendChild(path);
+      return svg;
+    }
+    function ccSwitch(checked, onChange) {
+      const input = ccEl('input', { type: 'checkbox' });
+      input.checked = !!checked;
+      input.addEventListener('change', () => onChange(input.checked));
+      return ccEl('label', { class: 'switch' }, input, ccEl('span', { class: 'slider' }));
+    }
+    const ccClone = o => JSON.parse(JSON.stringify(o));
+    const ccNewId = () => 'cc_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+    async function ccLoad() {
+      try {
+        const res = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/custom-commands`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('load failed');
+        const data = await res.json();
+        ccState.commands = data.commands || [];
+        ccState.prefix = data.prefix || '!';
+        ccState.loaded = true;
+      } catch {
+        ccState.loaded = true;
+        showToast('Could not load custom commands.', 'error');
+      }
+      ccRender();
+    }
+    async function ccSave(okMessage) {
+      try {
+        const res = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/custom-commands`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ commands: ccState.commands, prefix: ccState.prefix })
+        });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
+        const data = await res.json();
+        ccState.commands = data.commands || [];
+        ccState.prefix = data.prefix || '!';
+        if (okMessage) showToast(okMessage, 'success');
+        ccRender();
+        return true;
+      } catch (err) {
+        showToast(err.message || 'Could not save.', 'error');
+        await ccLoad();
+        return false;
+      }
+    }
+
+    function ccRender() {
+      const list = document.getElementById('ccList');
+      if (!list) return;
+      const q = (document.getElementById('ccSearch')?.value || '').trim().toLowerCase();
+      const filter = document.getElementById('ccFilter')?.value || 'all';
+      const prefixInput = document.getElementById('ccPrefix');
+      if (prefixInput && document.activeElement !== prefixInput) prefixInput.value = ccState.prefix;
+      document.getElementById('ccCount').textContent = String(ccState.commands.length);
+      document.getElementById('ccLimit').textContent = `${ccState.commands.length} / ${CC_LIMIT}`;
+
+      const rows = ccState.commands.filter(c => {
+        if (q && !c.name.includes(q) && !(c.aliases || []).some(a => a.includes(q))) return false;
+        if (filter === 'enabled') return c.enabled;
+        if (filter === 'disabled') return !c.enabled;
+        if (filter === 'slash') return c.slash?.enabled;
+        if (filter === 'prefix') return c.prefixEnabled !== false;
+        return true;
+      });
+
+      list.replaceChildren();
+      if (!ccState.loaded) { list.append(ccEl('div', { class: 'cc-empty', text: 'Loading…' })); return; }
+      const animCC = listAnimator(list);
+      if (!rows.length) {
+        list.append(ccEl('div', { class: 'cc-empty', text: ccState.commands.length ? 'No commands match your search.' : 'No custom commands yet. Press “Create new command” to make your first one.' }));
+      }
+      rows.forEach((c, i) => {
+        const row = ccEl('div', { class: 'cc-row' + (c.enabled ? '' : ' is-off'), 'data-ccid': c.id });
+        if (ccState.mass) {
+          const cb = ccEl('input', { type: 'checkbox', class: 'cc-check' });
+          cb.checked = ccState.selected.has(c.id);
+          cb.addEventListener('change', () => { cb.checked ? ccState.selected.add(c.id) : ccState.selected.delete(c.id); ccMassUpdate(); });
+          row.append(cb);
+        }
+        const name = ccEl('div', { class: 'cc-name' }, c.name);
+        if (c.slash?.enabled) name.append(ccEl('span', { class: 'cc-badge slash', text: '/' + c.slash.name }));
+        if (c.prefixEnabled === false) name.append(ccEl('span', { class: 'cc-badge', text: 'prefix off' }));
+        if (!c.enabled) name.append(ccEl('span', { class: 'cc-badge warn', text: 'disabled' }));
+        const more = ccEl('button', { type: 'button', class: 'cc-icon-btn', title: 'Command settings', 'aria-label': 'Command settings' }, ccIcon('dots'));
+        more.addEventListener('click', e => { e.stopPropagation(); ccOpenMenu(c, more); });
+        const del = ccEl('button', { type: 'button', class: 'cc-icon-btn danger', title: 'Delete command', 'aria-label': 'Delete command' }, ccIcon('trash'));
+        del.addEventListener('click', () => ccConfirmDelete([c.id], c.name));
+        const editBtn = ccEl('button', { type: 'button', class: 'pill-btn dark cc-edit-btn', text: 'Edit' });
+        editBtn.addEventListener('click', e => { e.stopPropagation(); ccOpenMenu(c, editBtn); });
+        row.addEventListener('click', e => { if (e.target.closest('button, input')) return; ccOpenMenu(c, editBtn); });
+        row.append(name, editBtn, more, del);
+        list.append(row);
+        animCC(c.id, row);
+      });
+      ccMassUpdate();
+    }
+
+    function ccMassUpdate() {
+      const bar = document.getElementById('ccMassBar');
+      if (!bar) return;
+      bar.hidden = !ccState.mass;
+      document.getElementById('ccMassCount').textContent = `${ccState.selected.size} selected`;
+    }
+
+    // ---- popover menu (the ⋮ button) ----
+    let ccMenuEl = null;
+    function ccCloseMenu() { if (ccMenuEl) { ccMenuEl.remove(); ccMenuEl = null; } }
+    function ccOpenMenu(cmd, anchor) {
+      ccCloseMenu();
+      const item = (icon, label, fn, extra = {}) => {
+        const b = ccEl('button', { type: 'button', class: extra.on ? 'on' : '' }, icon ? ccIcon(icon) : ccEl('span', { style: 'width:17px;text-align:center;', text: '●' }), label);
+        if (extra.state) b.append(ccEl('span', { class: 'state', text: extra.state }));
+        b.addEventListener('click', () => { ccCloseMenu(); fn(); });
+        return b;
+      };
+      const prefixOn = cmd.prefixEnabled !== false;
+      const menu = ccEl('div', { class: 'cc-menu', role: 'menu' },
+        item(null, prefixOn ? 'Prefix usage enabled' : 'Prefix usage disabled', async () => { cmd.prefixEnabled = !prefixOn; await ccSave(); }, { on: prefixOn }),
+        item('slash', 'Slash command', () => ccSlashModal(cmd), { state: cmd.slash?.enabled ? 'on' : '' }),
+        item('actions', 'Actions', () => ccActionsModal(cmd), { state: String((cmd.actions || []).length) }),
+        item('alias', 'Aliases', () => ccAliasModal(cmd), { state: String((cmd.aliases || []).length) }),
+        item('lock', 'Permissions', () => ccPermModal(cmd)),
+        item('trash', 'Auto delete', () => ccToggleModal(cmd, 'autoDelete', 'Auto delete', 'Delete the message that triggered this command (prefix commands only).'), { state: cmd.autoDelete ? 'on' : '' }),
+        item('reply', 'Auto reply', () => ccToggleModal(cmd, 'autoReply', 'Auto reply', 'Answer as a reply to the user’s message instead of a plain message (prefix commands only).'), { state: cmd.autoReply ? 'on' : '' }),
+        item('clock', 'Cooldown', () => ccCooldownModal(cmd), { state: cmd.cooldownSec ? cmd.cooldownSec + 's' : '' }),
+        ccEl('div', { class: 'sep' }),
+        item('edit', 'Rename', () => ccRenameModal(cmd)),
+        item('power', cmd.enabled ? 'Disable command' : 'Enable command', async () => { cmd.enabled = !cmd.enabled; await ccSave(); })
+      );
+      document.body.append(menu);
+      const r = anchor.getBoundingClientRect();
+      const mh = menu.offsetHeight, mw = menu.offsetWidth;
+      menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.right - mw)) + 'px';
+      menu.style.top = (r.bottom + mh + 12 > window.innerHeight ? Math.max(8, r.top - mh - 6) : r.bottom + 6) + 'px';
+      ccMenuEl = menu;
+    }
+    document.addEventListener('click', e => { if (ccMenuEl && !ccMenuEl.contains(e.target)) ccCloseMenu(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { ccCloseMenu(); ccCloseModal(); } });
+    window.addEventListener('scroll', ccCloseMenu, true);
+
+    // ---- modal engine ----
+    let ccModalEl = null;
+    function ccCloseModal() {
+      if (!ccModalEl) return;
+      const m = ccModalEl;
+      ccModalEl = null;
+      m.classList.remove('show');
+      setTimeout(() => m.remove(), 220);
+    }
+    function ccModal({ title, subtitle, body, buttons }) {
+      ccCloseModal();
+      const foot = ccEl('div', { class: 'cc-foot' });
+      (buttons || []).forEach(b => {
+        const btn = ccEl('button', { type: 'button', class: 'pill-btn ' + (b.kind || 'dark'), text: b.label });
+        btn.addEventListener('click', async () => {
+          if (b.onClick) { const keep = await b.onClick(btn); if (keep === false) return; }
+          if (b.close !== false) ccCloseModal();
+        });
+        foot.append(btn);
+      });
+      const dialog = ccEl('div', { class: 'cc-dialog', role: 'dialog', 'aria-modal': 'true' },
+        ccEl('h3', { text: title }), subtitle ? ccEl('p', { class: 'cc-sub', text: subtitle }) : null, body, foot);
+      const backdrop = ccEl('div', { class: 'cc-backdrop' }, dialog);
+      backdrop.addEventListener('mousedown', e => { if (e.target === backdrop) ccCloseModal(); });
+      document.body.append(backdrop);
+      requestAnimationFrame(() => backdrop.classList.add('show'));
+      ccModalEl = backdrop;
+      const first = dialog.querySelector('input[type=text], input[type=number], textarea');
+      if (first) setTimeout(() => first.focus(), 60);
+      return backdrop;
+    }
+    const ccLabel = text => ccEl('label', { class: 'cc-label', text });
+
+    // chip picker used for roles, channels and aliases
+    function ccPicker({ ids, items, prefix, placeholder }) {
+      const wrap = ccEl('div');
+      const chips = ccEl('div', { class: 'cc-chips' });
+      const select = ccEl('select');
+      const nameOf = id => (items.find(i => String(i.id) === String(id)) || { name: 'unknown' }).name;
+      const paint = () => {
+        chips.replaceChildren(...ids.map(id => {
+          const x = ccEl('button', { type: 'button', 'aria-label': 'Remove', text: '×' });
+          x.addEventListener('click', () => { ids.splice(ids.indexOf(id), 1); paint(); });
+          return ccEl('span', { class: 'cc-chip' }, prefix + nameOf(id), x);
+        }));
+        select.replaceChildren(ccEl('option', { value: '', text: placeholder }),
+          ...items.filter(i => !ids.includes(String(i.id))).map(i => ccEl('option', { value: i.id, text: prefix + i.name, style: i.locked ? 'color:#7c7f87;' : false })));
+        select.value = '';
+      };
+      select.addEventListener('change', () => {
+        if (!select.value) return;
+        const it = items.find(i => String(i.id) === String(select.value));
+        if (it && it.locked) {
+          showToast(`Jenny can't give "${it.name}" because that role is above her highest role. Move Jenny's role higher in Server Settings > Roles.`, 'error');
+          select.value = '';
+          return;
+        }
+        ids.push(select.value);
+        paint();
+      });
+      paint();
+      wrap.append(chips, select);
+      return wrap;
+    }
+    const ccTextChannels = () => (serverChannels || []).filter(c => !c.isCategory && c.type !== 'category' && c.type !== 4 && c.type !== 2 && c.type !== 13)
+      .map(c => ({ id: c.id, name: c.name }));
+
+    // ---- modals ----
+    function ccCreateModal() {
+      if (ccState.commands.length >= CC_LIMIT) return showToast(`You can create up to ${CC_LIMIT} commands.`, 'error');
+      const input = ccEl('input', { type: 'text', maxlength: '32', placeholder: 'e.g. rules' });
+      const err = ccEl('div', { class: 'cc-hint', style: 'color:#ff8a8c;' });
+      const submit = async () => {
+        const name = input.value.trim().toLowerCase().replace(/^\//, '');
+        if (!CC_NAME_RE.test(name)) { err.textContent = 'Use 1–32 letters, numbers, - or _ (no spaces).'; return false; }
+        if (ccState.commands.some(c => c.name === name || (c.aliases || []).includes(name))) { err.textContent = 'That name is already used.'; return false; }
+        const cmd = {
+          id: ccNewId(), name, enabled: true, prefixEnabled: true,
+          slash: { enabled: false, name, description: 'Custom command', ephemeral: false }, slashId: '',
+          actions: [{ type: 'send_message', content: 'Hello {mention}!', channelId: '', roleIds: [] }],
+          aliases: [], permissions: { roleIds: [], channelIds: [], discordPerms: [] }, autoDelete: false, autoReply: false, cooldownSec: 0
+        };
+        ccState.commands.push(cmd);
+        if (await ccSave('Command created.')) setTimeout(() => ccActionsModal(ccState.commands.find(c => c.name === name) || cmd), 260);
+      };
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { submit().then(r => { if (r !== false) ccCloseModal(); }); } });
+      ccModal({
+        title: 'Create new command', subtitle: 'Pick a name. You can add actions, aliases and permissions next.',
+        body: ccEl('div', {}, ccLabel('Command name'), input, err),
+        buttons: [{ label: 'Cancel' }, { label: 'Create', kind: 'blue', onClick: submit }]
+      });
+    }
+
+    function ccRenameModal(cmd) {
+      const input = ccEl('input', { type: 'text', maxlength: '32', value: cmd.name });
+      const err = ccEl('div', { class: 'cc-hint', style: 'color:#ff8a8c;' });
+      ccModal({
+        title: `Rename ${cmd.name}`, body: ccEl('div', {}, ccLabel('New name'), input, err),
+        buttons: [{ label: 'Cancel' }, { label: 'Save', kind: 'blue', onClick: async () => {
+          const name = input.value.trim().toLowerCase();
+          if (!CC_NAME_RE.test(name)) { err.textContent = 'Use 1–32 letters, numbers, - or _.'; return false; }
+          if (ccState.commands.some(c => c !== cmd && (c.name === name || (c.aliases || []).includes(name)))) { err.textContent = 'That name is already used.'; return false; }
+          cmd.name = name;
+          await ccSave('Renamed.');
+        } }]
+      });
+    }
+
+    function ccSlashModal(cmd) {
+      const s = ccClone(cmd.slash || {});
+      const name = ccEl('input', { type: 'text', maxlength: '32', value: s.name || cmd.name });
+      const desc = ccEl('input', { type: 'text', maxlength: '100', value: s.description || 'Custom command', placeholder: 'Custom command' });
+      const eph = ccSwitch(s.ephemeral, v => { s.ephemeral = v; });
+      const err = ccEl('div', { class: 'cc-hint', style: 'color:#ff8a8c;' });
+      const apply = enabled => async () => {
+        const n = name.value.trim().toLowerCase().replace(/^\//, '');
+        if (enabled && !CC_NAME_RE.test(n)) { err.textContent = 'Use 1–32 letters, numbers, - or _.'; return false; }
+        cmd.slash = { enabled, name: CC_NAME_RE.test(n) ? n : cmd.name, description: desc.value.trim() || 'Custom command', ephemeral: s.ephemeral };
+        await ccSave(enabled ? 'Slash command registered.' : 'Slash command removed.');
+      };
+      const buttons = [{ label: 'Close' }];
+      if (cmd.slash?.enabled) buttons.push({ label: 'Unregister', kind: 'danger', onClick: apply(false) });
+      buttons.push({ label: cmd.slash?.enabled ? 'Update' : 'Register', kind: 'blue', onClick: apply(true) });
+      ccModal({
+        title: 'Edit slash command', subtitle: `Update ${cmd.name}’s slash command.`,
+        body: ccEl('div', {}, ccLabel('Display name'), name, ccLabel('Description (optional)'), desc,
+          ccEl('div', { class: 'cc-switchrow' }, ccEl('span', { text: 'Respond ephemeral (only the user sees it)' }), eph), err),
+        buttons
+      });
+    }
+
+    function ccActionsModal(cmd) {
+      const draft = ccClone(cmd.actions || []);
+      const list = ccEl('div');
+      const roles = (serverRoles || []).map(r => ({ id: r.id, name: r.name, locked: r.botCanAssign === false }));
+      const channels = ccTextChannels();
+      const typeSelect = ccEl('select', {}, ...CC_ACTION_TYPES.map(t => ccEl('option', { value: t.type, text: t.label })));
+      const paint = () => {
+        list.replaceChildren();
+        if (!draft.length) list.append(ccEl('div', { class: 'cc-empty', text: 'No actions yet. Add one below.' }));
+        draft.forEach((a, i) => {
+          const meta = CC_ACTION_TYPES.find(t => t.type === a.type);
+          const del = ccEl('button', { type: 'button', class: 'cc-icon-btn danger', title: 'Remove action' }, ccIcon('trash'));
+          del.addEventListener('click', () => { draft.splice(i, 1); paint(); });
+          const box = ccEl('div', { class: 'cc-action' }, ccEl('div', { class: 'cc-action-head' }, ccEl('span', { text: `${i + 1}. ${meta?.label || a.type}` }), del),
+            ccEl('div', { class: 'cc-hint', style: 'margin:0 0 8px;', text: meta?.desc || '' }));
+          if (a.type === 'send_channel_message') {
+            const sel = ccEl('select', {}, ccEl('option', { value: '', text: 'Select a channel…' }), ...channels.map(c => ccEl('option', { value: c.id, text: '#' + c.name })));
+            sel.value = a.channelId || '';
+            sel.addEventListener('change', () => { a.channelId = sel.value; });
+            box.append(ccLabel('Channel'), sel);
+          }
+          if (['send_message', 'send_channel_message', 'dm_user'].includes(a.type)) {
+            const ta = ccEl('textarea', { maxlength: '2000', placeholder: 'Message… you can use {mention} {user} {server} {channel} {count}' });
+            ta.value = a.content || '';
+            ta.addEventListener('input', () => { a.content = ta.value; });
+            box.append(ccLabel('Message'), ta);
+          } else {
+            a.roleIds = a.roleIds || [];
+            box.append(ccLabel('Roles'), ccPicker({ ids: a.roleIds, items: roles, prefix: '@', placeholder: 'Add a role…' }));
+          }
+          list.append(box);
+        });
+      };
+      paint();
+      const addBtn = ccEl('button', { type: 'button', class: 'pill-btn dark', text: '+ Add action' });
+      addBtn.addEventListener('click', () => {
+        if (draft.length >= 10) return showToast('Up to 10 actions per command.', 'error');
+        draft.push({ type: typeSelect.value, content: '', channelId: '', roleIds: [] });
+        paint();
+        list.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+      ccModal({
+        title: `Actions for ${cmd.name}`, subtitle: 'Set actions that will be executed when a user runs the command, in order.',
+        body: ccEl('div', {}, list, ccEl('div', { style: 'display:flex;gap:8px;margin-top:6px;' }, typeSelect, addBtn)),
+        buttons: [{ label: 'Cancel' }, { label: 'Save actions', kind: 'blue', onClick: async () => {
+          if (draft.some(a => ['send_message', 'send_channel_message', 'dm_user'].includes(a.type) && !String(a.content).trim())) { showToast('A message action is empty.', 'error'); return false; }
+          if (draft.some(a => a.type === 'send_channel_message' && !a.channelId)) { showToast('Choose a channel for the channel message.', 'error'); return false; }
+          cmd.actions = draft;
+          await ccSave('Actions saved.');
+        } }]
+      });
+    }
+
+    function ccAliasModal(cmd) {
+      const aliases = [...(cmd.aliases || [])];
+      const chips = ccEl('div', { class: 'cc-chips' });
+      const input = ccEl('input', { type: 'text', maxlength: '32', placeholder: 'New alias' });
+      const err = ccEl('div', { class: 'cc-hint', style: 'color:#ff8a8c;' });
+      const paint = () => chips.replaceChildren(...aliases.map(a => {
+        const x = ccEl('button', { type: 'button', 'aria-label': 'Remove', text: '×' });
+        x.addEventListener('click', () => { aliases.splice(aliases.indexOf(a), 1); paint(); });
+        return ccEl('span', { class: 'cc-chip' }, a, x);
+      }));
+      const add = () => {
+        const a = input.value.trim().toLowerCase();
+        if (!a) return;
+        if (!CC_NAME_RE.test(a)) { err.textContent = 'Use 1–32 letters, numbers, - or _.'; return; }
+        if (a === cmd.name || aliases.includes(a) || ccState.commands.some(c => c !== cmd && (c.name === a || (c.aliases || []).includes(a)))) { err.textContent = 'That name is already used.'; return; }
+        if (aliases.length >= 10) { err.textContent = 'Up to 10 aliases.'; return; }
+        aliases.push(a); input.value = ''; err.textContent = ''; paint();
+      };
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+      paint();
+      const addBtn = ccEl('button', { type: 'button', class: 'pill-btn dark', text: 'Add' });
+      addBtn.addEventListener('click', add);
+      ccModal({
+        title: `Aliases for ${cmd.name}`, subtitle: 'An alias can only be used once across all commands. Aliases work with the prefix.',
+        body: ccEl('div', {}, chips, ccEl('div', { style: 'display:flex;gap:8px;' }, input, addBtn), err),
+        buttons: [{ label: 'Cancel' }, { label: 'Save', kind: 'blue', onClick: async () => { cmd.aliases = aliases; await ccSave('Aliases saved.'); } }]
+      });
+    }
+
+    function ccPermModal(cmd) {
+      const p = ccClone(cmd.permissions || {});
+      p.roleIds = p.roleIds || []; p.channelIds = p.channelIds || []; p.discordPerms = p.discordPerms || [];
+      const summary = ccEl('div', { class: 'cc-hint' });
+      const grid = ccEl('div', { class: 'cc-perm-grid' }, ...CC_PERMS.map(([key, label]) => {
+        const cb = ccEl('input', { type: 'checkbox', class: 'cc-check' });
+        cb.checked = p.discordPerms.includes(key);
+        cb.addEventListener('change', () => { cb.checked ? p.discordPerms.push(key) : p.discordPerms.splice(p.discordPerms.indexOf(key), 1); });
+        return ccEl('label', {}, cb, label);
+      }));
+      ccModal({
+        title: `Permissions for ${cmd.name}`, subtitle: 'Limit this command to certain roles, channels or permissions. Leave empty for everyone, everywhere. Administrators always pass.',
+        body: ccEl('div', {},
+          ccLabel('Roles (any of)'), ccPicker({ ids: p.roleIds, items: (serverRoles || []).map(r => ({ id: r.id, name: r.name })), prefix: '@', placeholder: 'Add a role…' }),
+          ccLabel('Discord permissions (all required)'), grid,
+          ccLabel('Channels'), ccPicker({ ids: p.channelIds, items: ccTextChannels(), prefix: '#', placeholder: 'Add a channel…' }), summary),
+        buttons: [{ label: 'Cancel' }, { label: 'Save', kind: 'blue', onClick: async () => { cmd.permissions = p; await ccSave('Permissions saved.'); } }]
+      });
+    }
+
+    function ccToggleModal(cmd, key, title, text) {
+      let value = !!cmd[key];
+      ccModal({
+        title: `${title} for ${cmd.name}`,
+        body: ccEl('div', { class: 'cc-switchrow' }, ccEl('span', { text }), ccSwitch(value, v => { value = v; })),
+        buttons: [{ label: 'Cancel' }, { label: 'Save', kind: 'blue', onClick: async () => { cmd[key] = value; await ccSave('Saved.'); } }]
+      });
+    }
+
+    function ccCooldownModal(cmd) {
+      const input = ccEl('input', { type: 'number', min: '0', max: '3600', value: String(cmd.cooldownSec || 0) });
+      ccModal({
+        title: `Cooldown for ${cmd.name}`, subtitle: 'How many seconds each user must wait before using this command again. 0 means no cooldown.',
+        body: ccEl('div', {}, ccLabel('Seconds (0–3600)'), input),
+        buttons: [{ label: 'Cancel' }, { label: 'Save', kind: 'blue', onClick: async () => {
+          cmd.cooldownSec = Math.max(0, Math.min(3600, Math.round(Number(input.value) || 0)));
+          await ccSave('Cooldown saved.');
+        } }]
+      });
+    }
+
+    function ccConfirmDelete(ids, label) {
+      ccModal({
+        title: ids.length > 1 ? `Delete ${ids.length} commands?` : `Delete ${label}?`,
+        subtitle: 'This removes the command and its slash command. It cannot be undone.',
+        body: ccEl('div'),
+        buttons: [{ label: 'Cancel' }, { label: 'Delete', kind: 'danger', onClick: async () => {
+          await Promise.all(ids.map(id => popOut(document.querySelector(`#ccList [data-ccid="${id}"]`))));
+          ccState.commands = ccState.commands.filter(c => !ids.includes(c.id));
+          ids.forEach(id => ccState.selected.delete(id));
+          await ccSave('Deleted.');
+        } }]
+      });
+    }
+
+    // ---- wiring ----
+    function switchCmdTab(tab) {
+      const panes = { custom: document.getElementById('cmdPaneCustom'), all: document.getElementById('cmdPaneAll') };
+      const current = Object.keys(panes).find(k => !panes[k].hidden);
+      if (current === tab) return;
+      document.querySelectorAll('.cmd-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      panes[current].hidden = true;
+      panes[tab].hidden = false;
+      const dir = tab === 'all' ? 28 : -28;
+      panes[tab].animate([{ opacity: 0, transform: `translateX(${dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+    document.querySelectorAll('.cmd-tab').forEach(b => b.addEventListener('click', () => switchCmdTab(b.dataset.tab)));
+    document.getElementById('ccCreateBtn')?.addEventListener('click', ccCreateModal);
+    document.getElementById('ccSearch')?.addEventListener('input', ccRender);
+    document.getElementById('ccFilter')?.addEventListener('change', ccRender);
+    document.getElementById('ccPrefix')?.addEventListener('change', async e => {
+      const v = e.target.value.trim().slice(0, 5);
+      if (!v) { e.target.value = ccState.prefix; return; }
+      ccState.prefix = v;
+      await ccSave('Prefix updated.');
+    });
+    document.getElementById('ccMassBtn')?.addEventListener('click', () => {
+      ccState.mass = !ccState.mass;
+      ccState.selected.clear();
+      ccRender();
+    });
+    document.getElementById('ccMassDone')?.addEventListener('click', () => { ccState.mass = false; ccState.selected.clear(); ccRender(); });
+    document.getElementById('ccMassAll')?.addEventListener('click', () => {
+      const all = ccState.selected.size === ccState.commands.length;
+      ccState.selected = new Set(all ? [] : ccState.commands.map(c => c.id));
+      ccRender();
+    });
+    const ccMassSet = enabled => async () => {
+      if (!ccState.selected.size) return showToast('Select some commands first.', 'info');
+      ccState.commands.forEach(c => { if (ccState.selected.has(c.id)) c.enabled = enabled; });
+      await ccSave(enabled ? 'Commands enabled.' : 'Commands disabled.');
+    };
+    document.getElementById('ccMassEnable')?.addEventListener('click', ccMassSet(true));
+    document.getElementById('ccMassDisable')?.addEventListener('click', ccMassSet(false));
+    document.getElementById('ccMassDelete')?.addEventListener('click', () => {
+      if (!ccState.selected.size) return showToast('Select some commands first.', 'info');
+      ccConfirmDelete([...ccState.selected], '');
+    });
+    ccLoad();
 
     // ---- Server switcher (top bar) ----
     function updateServerTrigger(g) {
@@ -8097,7 +9032,92 @@
     }
     initServerSwitcher();
 
-    loadSettings().then(applyModuleGating);
+
+    // ---- Auto Role: roles in Discord order, locked if above the bot ----
+    function applyRoleHierarchy() {
+      const roles = Array.isArray(serverRoles) ? serverRoles : [];
+      if (!roles.some(r => 'botCanAssign' in r)) return;
+      ['arJoinRole', 'arBoostRole', 'arVerifyRole', 'arChoiceRole'].forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const cur = sel.value;
+        const first = sel.options[0] && sel.options[0].value === '' ? sel.options[0].cloneNode(true) : null;
+        sel.replaceChildren();
+        if (first) sel.appendChild(first);
+        roles.forEach(r => {
+          const o = document.createElement('option');
+          o.value = r.id;
+          o.textContent = '@' + r.name;
+          o.dataset.roleName = r.name;
+          if (!r.botCanAssign) o.dataset.locked = '1';
+          sel.appendChild(o);
+        });
+        sel.value = cur;
+        syncSelectUI(sel);
+      });
+      const sec = document.getElementById('section-autorole');
+      if (sec && !sec.querySelector('.ar-hier-note')) {
+        const n = document.createElement('div');
+        n.className = 'module-off-note ar-hier-note';
+        n.style.display = 'block';
+        n.textContent = "Roles are listed in Discord order. Greyed-out roles sit above Jenny's highest role, so she can't give them. Move her role up in Server Settings > Roles to unlock them.";
+        (sec.querySelector(':scope > .panel-description') || sec.querySelector(':scope > h2'))?.after(n);
+      }
+    }
+    document.querySelectorAll('.nav-channel').forEach(b => b.addEventListener('click', () => setTimeout(applyRoleHierarchy, 50)));
+
+    // ---- Custom commands: landing card, then slide panel ----
+    function initCustomCommandsLanding() {
+      const pane = document.getElementById('ccList')?.closest('.cmd-pane');
+      if (!pane || pane.dataset.landing) return;
+      pane.dataset.landing = '1';
+      const panel = document.createElement('div'); panel.hidden = true;
+      const bar = document.createElement('div'); bar.className = 'breadcrumb-bar';
+      bar.innerHTML = '<div class="breadcrumb-trail"><button type="button" class="breadcrumb-link" id="ccLandRoot">Custom commands</button><span>›</span><span class="breadcrumb-current">Create custom commands</span></div><button type="button" class="back-modules-btn" id="ccLandBack">← Back</button>';
+      while (pane.firstChild) panel.appendChild(pane.firstChild);
+      panel.prepend(bar);
+      const land = document.createElement('div'); land.className = 'event-list';
+      const card = document.createElement('button'); card.type = 'button'; card.className = 'event-card';
+      card.innerHTML = '<span class="event-card-left"><span><span class="event-card-title">Create custom commands</span><span class="event-card-sub">Set your prefix first, then build commands members can run.</span></span></span><span class="event-card-right">Open ›</span>';
+      const hint = document.createElement('small'); hint.style.cssText = 'color:var(--muted);display:block;margin-top:8px;';
+      hint.textContent = 'Tip: type your prefix followed by customcommands in Discord to see every command this server has built.';
+      land.append(card, hint);
+      pane.append(land, panel);
+      const openP = () => { land.hidden = true; panel.hidden = false; triggerAnim(panel, 'subview-slide-in'); };
+      const closeP = () => { panel.hidden = true; land.hidden = false; triggerAnim(land, 'subview-slide-back'); };
+      card.addEventListener('click', openP);
+      bar.querySelector('#ccLandRoot').addEventListener('click', closeP);
+      bar.querySelector('#ccLandBack').addEventListener('click', closeP);
+    }
+    initCustomCommandsLanding();
+
+
+    // ---- Remove decorative emojis everywhere except Home (keeps previews, channel/role names and Auto-React) ----
+    const EMOJI_G = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{1F1E6}-\u{1F1FF}]\uFE0F?\s?/gu;
+    const EMOJI_T = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{1F1E6}-\u{1F1FF}]/u;
+    const EMOJI_SKIP = 'option, select, textarea, input, script, style, .ch-chip, .channel-browser, .discord-msg-header, .builder-preview-pane, #welcomeLivePreview, .msg-row, #section-home, .jenny-select, .sidebar, .topbar, .modal, [data-keep-emoji]';
+    function stripEmojiIn(root) {
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (w.nextNode()) nodes.push(w.currentNode);
+      nodes.forEach(n => {
+        const p = n.parentElement;
+        if (!p || p.closest(EMOJI_SKIP) || !EMOJI_T.test(n.nodeValue)) return;
+        n.nodeValue = n.nodeValue.replace(EMOJI_G, '');
+      });
+      root.querySelectorAll('.event-card-left > span:first-child').forEach(s => { if (!s.children.length && !s.textContent.trim()) s.remove(); });
+    }
+    (function () {
+      const target = document.getElementById('main-column') || document.querySelector('.layout');
+      if (!target) return;
+      let queued = false;
+      const run = () => { queued = false; stripEmojiIn(target); };
+      new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } })
+        .observe(target, { childList: true, subtree: true, characterData: true });
+      run();
+    })();
+
+    loadSettings().then(() => { applyModuleGating(); applyModuleBlacklistLocks(); applyRoleHierarchy(); setDirty(false); });
   </script>
 </body>
 </html>
