@@ -2465,12 +2465,15 @@
                         </div>
 
                         <div class="field">
-                          <label for="msgMediaUrl">Upload GIF / Image (sets visual media)</label>
-                          <input id="msgMediaUrl" type="url" placeholder="https://... or upload below">
-                          <div class="pill-row">
+                          <label for="msgMediaUrl">GIF / Image URL</label>
+                          <input id="msgMediaUrl" type="url" placeholder="https://... paste a link or upload below">
+                          <div class="pill-row" style="margin-top:8px;">
                             <input id="mediaFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="max-width:250px;">
-                            <button type="button" class="pill-btn dark" id="uploadMediaBtn">📥 Upload Media</button>
+                            <button type="button" class="pill-btn dark" id="uploadMediaBtn">📥 Upload GIF / Image</button>
+                            <button type="button" class="pill-btn dark" id="clearMediaBtn">✖ Remove</button>
                           </div>
+                          <small style="color:var(--muted);">This GIF / image is posted instead of the generated banner. Animated GIFs stay animated (max 8 MB).</small>
+                          <div id="msgMediaPreview" style="margin-top:10px;"></div>
                         </div>
 
                         <div class="field">
@@ -4897,6 +4900,42 @@
       }
     }
 
+    // Show only the settings that belong to the selected visual mode:
+    //   BANNER      -> Banner Designer + Banner Editor
+    //   GIF / IMAGE -> GIF / Image
+    //   NONE        -> neither
+    function applyVisualModeUI(msg) {
+      const mode = msg?.visualMode || 'banner';
+      const allowed = { banner: mode === 'banner', size: mode === 'banner', media: mode === 'media' };
+      document.querySelectorAll('#messageEditorBox [data-mg]').forEach(card => {
+        const key = card.dataset.mg;
+        if (key in allowed) card.hidden = !allowed[key];
+      });
+      // Close a settings page that no longer applies to the chosen mode
+      const openPane = document.querySelector('#msgSubView .sg-pane:not([hidden])');
+      if (openPane && openPane.dataset.key in allowed && !allowed[openPane.dataset.key]) {
+        document.getElementById('msgBackBtn')?.click();
+      }
+      const eb = document.getElementById('editVisualBtn');
+      if (eb) {
+        eb.hidden = mode === 'none';
+        eb.textContent = mode === 'media' ? '🎞️ Edit GIF / image' : '🎨 Edit banner';
+      }
+      const prev = document.getElementById('msgMediaPreview');
+      if (prev) {
+        prev.replaceChildren();
+        const url = safeImageUrl(msg?.mediaUrl || '');
+        if (url) {
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = 'GIF / image preview';
+          img.style.cssText = 'max-width:100%;max-height:180px;border-radius:10px;border:1px solid var(--border);display:block;';
+          img.onerror = () => { img.remove(); const n = document.createElement('small'); n.style.color = 'var(--muted)'; n.textContent = 'Preview unavailable (the bot will still try to send it).'; prev.appendChild(n); };
+          prev.appendChild(img);
+        }
+      }
+    }
+
     function renderEditor() {
       const box = document.getElementById('messageEditorBox');
       if (!box) return;
@@ -5001,6 +5040,7 @@
       renderFieldsEditor(document.getElementById('welcomeFieldsList'), msg.embed.fields, () => renderWelcomePreview(msg));
       renderWelcomePreview(msg);
       renderBannerEditor(msg);
+      applyVisualModeUI(msg);
     }
 
 
@@ -5578,6 +5618,7 @@
       const order = ['banner', 'media', 'none'];
       msg.visualMode = order[(order.indexOf(msg.visualMode) + 1) % order.length];
       renderEditor();
+      setDirty(true);
     });
 
     document.getElementById('msgRoleAction')?.addEventListener('change', e => {
@@ -5633,6 +5674,16 @@
         if (msg.mediaUrl) msg.visualMode = 'media';
         renderEditor();
       }
+    });
+
+    document.getElementById('clearMediaBtn')?.addEventListener('click', () => {
+      const msg = getSelectedMessage();
+      if (!msg) return;
+      msg.mediaUrl = '';
+      const fileInput = document.getElementById('mediaFileInput');
+      if (fileInput) fileInput.value = '';
+      renderEditor();
+      setDirty(true);
     });
 
     document.getElementById('addWelcomeFieldBtn')?.addEventListener('click', () => {
@@ -8348,8 +8399,9 @@
       const KEEP = ['msgChannelSelect', 'toggleMsgSystem', 'roleExtraOptions', 'msgRoleAction'];
       const GROUPS = [
         { key: 'content', icon: '✏️', title: 'Message Content', sub: 'Title, description and plain text.', ids: ['msgEmbedTitle', 'msgEmbedDesc', 'msgTextContent'] },
-        { key: 'banner', icon: '🎨', title: 'Banner Designer', sub: 'Banner text, theme, color, avatar and background.', ids: ['msgColorPicker', 'msgColorHex', 'msgBannerTitle', 'msgBannerName', 'msgBannerText', 'msgBannerBgUrl', 'msgBannerBgColor', 'bannerBgFile', 'uploadBannerBgBtn', 'clearBannerBgBtn', 'msgShowAvatar', 'msgShowRing', 'msgMediaUrl', 'mediaFileInput', 'uploadMediaBtn'] },
+        { key: 'banner', icon: '🎨', title: 'Banner Designer', sub: 'Banner text, theme, color, avatar and background.', ids: ['msgColorPicker', 'msgColorHex', 'msgBannerTitle', 'msgBannerName', 'msgBannerText', 'msgBannerBgUrl', 'msgBannerBgColor', 'bannerBgFile', 'uploadBannerBgBtn', 'clearBannerBgBtn', 'msgShowAvatar', 'msgShowRing'] },
         { key: 'size', icon: '📐', title: 'Banner Editor', sub: 'Drag and resize the avatar and text, set banner height and background position.', ids: ['bannerEditorStage', 'bannerEditorPanel', 'msgBannerHeight', 'msgBgZoom', 'msgBgPosX', 'msgBgPosY', 'msgBgDim', 'resetBannerSizesBtn'] },
+        { key: 'media', icon: '🎞️', title: 'GIF / Image', sub: 'Upload or link a GIF / image to send instead of the banner.', ids: ['msgMediaUrl', 'mediaFileInput', 'uploadMediaBtn', 'clearMediaBtn', 'msgMediaPreview'] },
         { key: 'images', icon: '🖼️', title: 'Images', sub: 'Thumbnail and embed image.', ids: ['msgThumbUrl', 'msgImageUrl'] },
         { key: 'meta', icon: '👤', title: 'Author & Footer', sub: 'Author line and footer.', ids: ['msgAuthorName', 'msgAuthorIconUrl', 'msgFooterText', 'msgFooterIconUrl'] },
         { key: 'fields', icon: '📋', title: 'Custom Fields', sub: 'Extra name/value fields.', ids: ['welcomeFieldsList', 'addWelcomeFieldBtn'] }
@@ -8365,7 +8417,7 @@
       const main = document.createElement('div'); main.id = 'msgMainView';
       const sub = document.createElement('div'); sub.id = 'msgSubView'; sub.hidden = true;
       const panes = {};
-      GROUPS.forEach(g => { const p = document.createElement('div'); p.className = 'sg-pane'; p.hidden = true; const h = document.createElement('div'); h.className = 'sg-pane-head'; const s1 = document.createElement('strong'); s1.textContent = g.icon + ' ' + g.title; const s2 = document.createElement('span'); s2.textContent = g.sub; h.append(s1, s2); p.appendChild(h); panes[g.key] = p; });
+      GROUPS.forEach(g => { const p = document.createElement('div'); p.className = 'sg-pane'; p.dataset.key = g.key; p.hidden = true; const h = document.createElement('div'); h.className = 'sg-pane-head'; const s1 = document.createElement('strong'); s1.textContent = g.icon + ' ' + g.title; const s2 = document.createElement('span'); s2.textContent = g.sub; h.append(s1, s2); p.appendChild(h); panes[g.key] = p; });
       kids.forEach((k, i) => { (assign[i] === 'keep' ? main : panes[assign[i]]).appendChild(k); });
       const list = document.createElement('div'); list.className = 'event-list'; list.style.marginTop = '14px';
       GROUPS.forEach(g => {
@@ -8394,8 +8446,8 @@
       bar.querySelector('#msgBackBtn').addEventListener('click', close);
       const testBtn = document.getElementById('btnTestMessage');
       if (testBtn && testBtn.parentElement) {
-        const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'pill-btn dark'; eb.textContent = '🎨 Edit banner';
-        eb.addEventListener('click', () => open('banner'));
+        const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'pill-btn dark'; eb.id = 'editVisualBtn'; eb.textContent = '🎨 Edit banner';
+        eb.addEventListener('click', () => open(getSelectedMessage()?.visualMode === 'media' ? 'media' : 'banner'));
         testBtn.parentElement.prepend(eb);
       }
     }

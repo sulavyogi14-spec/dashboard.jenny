@@ -978,16 +978,46 @@ async function saveAutoRoleState(guildId, autoRole) {
   );
 }
 
+// Hosts that point at THIS dashboard (so /uploads/ URLs can be attached straight from disk).
+function ownUploadHosts() {
+  const hosts = new Set(['localhost', '127.0.0.1', '::1']);
+  for (const v of [process.env.PUBLIC_BASE_URL, process.env.RENDER_EXTERNAL_URL, process.env.APP_URL]) {
+    try { if (v) hosts.add(new URL(v).hostname.toLowerCase()); } catch { /* ignore */ }
+  }
+  if (process.env.RENDER_EXTERNAL_HOSTNAME) hosts.add(String(process.env.RENDER_EXTERNAL_HOSTNAME).toLowerCase());
+  return hosts;
+}
+
+// '/uploads/x.gif' or 'https://<this dashboard>/uploads/x.gif' -> absolute file path on disk (or null)
+function toLocalUploadPath(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return null;
+  let pathname = null;
+  if (val.startsWith('/uploads/')) {
+    pathname = val;
+  } else if (/^https?:\/\//i.test(val)) {
+    try {
+      const u = new URL(val);
+      if (u.pathname.startsWith('/uploads/') && ownUploadHosts().has(u.hostname.toLowerCase())) pathname = u.pathname;
+    } catch { /* ignore */ }
+  }
+  if (!pathname) return null;
+  let name;
+  try { name = path.basename(decodeURIComponent(pathname)); } catch { name = path.basename(pathname); }
+  const full = path.join(uploadFolder, name);
+  return fsSync.existsSync(full) ? full : null;
+}
+
 function resolveMediaAttachment(rawMedia) {
   const val = String(rawMedia || '').trim();
   if (!val) return null;
-  if (val.startsWith('/uploads/')) {
-    const localPath = path.join(uploadFolder, path.basename(val));
-    if (fsSync.existsSync(localPath)) {
-      return { attachment: localPath, name: path.basename(val), isLocal: true };
-    }
-    return null;
+  // Our own uploads are attached directly, so Discord never has to fetch them from
+  // localhost / a sleeping Render server (that is what made GIFs show as a black "GIF" tile).
+  const localFile = toLocalUploadPath(val);
+  if (localFile) {
+    return { attachment: localFile, name: path.basename(localFile).replace(/[^A-Za-z0-9._-]/g, '_'), isLocal: true };
   }
+  if (val.startsWith('/uploads/')) return null;
   const url = normalizeUrl(val);
   return url ? { attachment: url, name: 'welcome-media.png', isLocal: false } : null;
 }
@@ -1000,7 +1030,8 @@ async function makeBannerFile(item, member) {
       member,
       guild: member?.guild,
       item,
-      uploadsDir: uploadFolder
+      uploadsDir: uploadFolder,
+      resolveLocal: toLocalUploadPath
     });
   } catch (err) {
     console.error('[WelcomeBanner] Failed to build banner:', err);
@@ -1106,7 +1137,15 @@ async function dispatchEventMessages(guild, member, eventKey, settings, extra = 
     }));
   }
 
+  const sentSignatures = new Set();
   for (const item of itemsToSend) {
+    const signature = [
+      item.destination, item.channelId || settings.welcomeChannelId, item.messageMode, item.visualMode,
+      item.textContent, item.embed?.title, item.embed?.description, item.mediaUrl, item.bannerText
+    ].join('|');
+    if (sentSignatures.has(signature)) continue;
+    sentSignatures.add(signature);
+
     if (eventKey === 'role') {
       if (item.roleAction !== 'both' && extra.action && item.roleAction !== extra.action) {
         continue;
@@ -1201,13 +1240,38 @@ function formatInviteMsg(tpl, { userTag, userMention, inviterTag, inviterMention
     .replace(/\{server\}/gi, serverName || 'Server');
 }
 
+// ---- Duplicate-event guard -------------------------------------------------
+// If two copies of the bot are running with the same token (e.g. `npm start` on your PC AND the
+// Render deployment) every gateway event is handled twice. The first copy to "claim" an event key in
+// MongoDB wins; the others skip it. It also drops repeated deliveries inside one process.
+const localEventClaims = new Map();
+const EventClaim = mongoose.models.EventClaim || mongoose.model('EventClaim', new mongoose.Schema({
+  key: { type: String, required: true, unique: true },
+  createdAt: { type: Date, default: Date.now, expires: 600 }
+}));
+async function claimEvent(key) {
+  const now = Date.now();
+  for (const [k, t] of localEventClaims) if (now - t > 600000) localEventClaims.delete(k);
+  if (localEventClaims.has(key)) return false;
+  localEventClaims.set(key, now);
+  try {
+    await EventClaim.create({ key });
+    return true;
+  } catch (err) {
+    if (err && err.code === 11000) return false;
+    console.error('[EventClaim] DB claim failed, continuing without it:', err.message);
+    return true;
+  }
+}
+
 client.on(Events.GuildMemberAdd, async member => {
   try {
+    if (!(await claimEvent(`join:${member.guild.id}:${member.id}:${member.joinedTimestamp || 0}`))) return;
     const { recordMemberEvent } = require('./dataStore');
     recordMemberEvent(member.guild.id, 'join');
     const settings = await fetchSettings(member.guild.id);
     await dispatchEventMessages(member.guild, member, 'join', settings);
-    await sendLog(member.guild, settings, 'Member Joined', `<@${member.id}> (${member.user.tag}) joined the server.`, '#91dbac');
+    if (!(settings.logging?.enabled && settings.logging?.events?.memberJoin?.enabled)) await sendLog(member.guild, settings, 'Member Joined', `<@${member.id}> (${member.user.tag}) joined the server.`, '#91dbac');
 
     // Invite Tracker (Join)
     const oldMap = guildInvitesCache.get(member.guild.id) || new Map();
@@ -1255,11 +1319,12 @@ client.on(Events.GuildMemberAdd, async member => {
 
 client.on(Events.GuildMemberRemove, async member => {
   try {
+    if (!(await claimEvent(`leave:${member.guild.id}:${member.id}:${Math.floor(Date.now() / 15000)}`))) return;
     const { recordMemberEvent } = require('./dataStore');
     recordMemberEvent(member.guild.id, 'leave');
     const settings = await fetchSettings(member.guild.id);
     await dispatchEventMessages(member.guild, member, 'leave', settings);
-    await sendLog(member.guild, settings, 'Member Left', `${member.user?.tag || member.id} left the server.`, '#ffaaaa');
+    if (!(settings.logging?.enabled && settings.logging?.events?.memberLeave?.enabled)) await sendLog(member.guild, settings, 'Member Left', `${member.user?.tag || member.id} left the server.`, '#ffaaaa');
 
     const inviterId = memberInviterMap.get(`${member.guild.id}:${member.id}`) || null;
     memberInviterMap.delete(`${member.guild.id}:${member.id}`);
