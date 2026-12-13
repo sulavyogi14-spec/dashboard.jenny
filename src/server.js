@@ -114,6 +114,7 @@ const welcomeMessageItemSchema = new mongoose.Schema({
   color: { type: String, default: '#00e5ff' },
   theme: { type: String, default: 'default' },
   textContent: { type: String, default: 'Welcome {mention} to {server}!' },
+  embedContent: { type: String, default: '' },
   bannerText: { type: String, default: '' },
   showAvatar: { type: Boolean, default: true },
   showRing: { type: Boolean, default: true },
@@ -392,6 +393,7 @@ function sanitizeMessageItem(raw) {
     showAvatar: item.showAvatar !== false,
     showRing: item.showRing !== false,
     textContent: String(item.textContent ?? 'Welcome {mention} to {server}!').slice(0, 2000),
+    embedContent: String(item.embedContent || '').slice(0, 2000),
     bannerText: String(item.bannerText || '').slice(0, 120),
     mediaUrl: normalizeUrl(item.mediaUrl),
     bannerTitle: String(item.bannerTitle || '').slice(0, 40),
@@ -580,10 +582,6 @@ function buildEmbedFromItem(item, member, extra = {}) {
 
   if (config.thumbnailUrl) embed.setThumbnail(config.thumbnailUrl);
   if (config.imageUrl) embed.setImage(config.imageUrl);
-
-  if (item.visualMode === 'media' && item.mediaUrl) {
-    embed.setImage(item.mediaUrl);
-  }
 
   if (config.footerText) {
     embed.setFooter({
@@ -1008,6 +1006,25 @@ function toLocalUploadPath(raw) {
   return fsSync.existsSync(full) ? full : null;
 }
 
+// Downloads a remote GIF / image so it can be attached above the embed (Discohook style).
+async function fetchRemoteImage(url) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch(url, { signal: ctrl.signal, redirect: 'follow' });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const type = String(res.headers.get('content-type') || '').toLowerCase();
+    if (!type.startsWith('image/')) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!buf.length || buf.length > 8 * 1024 * 1024) return null;
+    const ext = type.includes('gif') ? 'gif' : type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg';
+    return { attachment: buf, name: `welcome-media.${ext}` };
+  } catch {
+    return null;
+  }
+}
+
 function resolveMediaAttachment(rawMedia) {
   const val = String(rawMedia || '').trim();
   if (!val) return null;
@@ -1025,6 +1042,7 @@ function resolveMediaAttachment(rawMedia) {
 // Returns a discord.js AttachmentBuilder (PNG) or null if the banner could not be drawn.
 async function makeBannerFile(item, member) {
   if (typeof buildWelcomeBanner !== 'function') return null;
+  await ensureUploadsOnDisk([item.bannerBgUrl, item.mediaUrl]);
   try {
     return await buildWelcomeBanner({
       member,
@@ -1040,6 +1058,7 @@ async function makeBannerFile(item, member) {
 }
 
 async function sendItemPayload(target, item, member, extra = {}) {
+  await ensureUploadsOnDisk([item.mediaUrl]);
   const plainText = interpolate(item.textContent || item.embed?.description || '', member, extra);
 
   if (item.messageMode === 'text') {
@@ -1069,28 +1088,30 @@ async function sendItemPayload(target, item, member, extra = {}) {
     });
   }
 
+  // Discohook order: message text -> image (GIF / banner) -> embed (title, description, thumbnail, author...)
   const embed = buildEmbedFromItem(item, member, extra);
   const files = [];
-  if (item.visualMode === 'banner' && !item.embed?.imageUrl) {
+  if (item.visualMode === 'banner') {
     const bannerFile = await makeBannerFile(item, member);
-    if (bannerFile) {
-      files.push(bannerFile);
-      embed.setImage('attachment://welcome-banner.png');
-    }
-  } else if (item.visualMode !== 'none') {
-    const resolved = resolveMediaAttachment(item.mediaUrl || item.embed?.imageUrl);
+    if (bannerFile) files.push(bannerFile);
+  } else if (item.visualMode === 'media') {
+    const resolved = resolveMediaAttachment(item.mediaUrl);
     if (resolved) {
       if (resolved.isLocal) {
         files.push({ attachment: resolved.attachment, name: resolved.name });
-        embed.setImage(`attachment://${resolved.name}`);
       } else {
-        embed.setImage(resolved.attachment);
+        const fetched = await fetchRemoteImage(resolved.attachment);
+        if (fetched) files.push(fetched);
+        else embed.setImage(resolved.attachment); // could not download it: let Discord try the link itself
       }
     }
   }
 
+  const aboveText = interpolate(item.embedContent || '', member, extra).trim().slice(0, 2000);
+  const content = aboveText || (member?.id ? `<@${member.id}>` : '');
+
   return target.send({
-    ...(member?.id ? { content: `<@${member.id}>` } : {}),
+    ...(content ? { content } : {}),
     embeds: [embed],
     ...(files.length ? { files } : {}),
     allowedMentions: { users: member?.id ? [member.id] : [] }
@@ -1137,11 +1158,12 @@ async function dispatchEventMessages(guild, member, eventKey, settings, extra = 
     }));
   }
 
+  console.log(`[Welcome] ${eventKey} in ${guild.id}: ${itemsToSend.length} message(s) queued (process ${process.pid})`);
   const sentSignatures = new Set();
   for (const item of itemsToSend) {
     const signature = [
       item.destination, item.channelId || settings.welcomeChannelId, item.messageMode, item.visualMode,
-      item.textContent, item.embed?.title, item.embed?.description, item.mediaUrl, item.bannerText
+      item.textContent, item.embedContent, item.embed?.title, item.embed?.description, item.mediaUrl, item.bannerText
     ].join('|');
     if (sentSignatures.has(signature)) continue;
     sentSignatures.add(signature);
@@ -1422,7 +1444,7 @@ client.on(Events.MessageCreate, async message => {
   }
 });
 
-const storage = multer.diskStorage({
+const diskStore = multer.diskStorage({
   destination: async (_req, _file, callback) => {
     try {
       await fs.mkdir(uploadFolder, { recursive: true });
@@ -1437,6 +1459,70 @@ const storage = multer.diskStorage({
   }
 });
 
+// Uploads are also saved in MongoDB (Render's disk is wiped on every redeploy). The disk copy is just a cache.
+const UploadedFile = mongoose.models.UploadedFile || mongoose.model('UploadedFile', new mongoose.Schema({
+  name: { type: String, required: true, unique: true },
+  mime: { type: String, default: 'application/octet-stream' },
+  size: { type: Number, default: 0 },
+  guildId: { type: String, default: '' },
+  data: { type: Buffer, required: true },
+  createdAt: { type: Date, default: Date.now }
+}));
+
+const storage = {
+  _handleFile(req, file, cb) {
+    diskStore._handleFile(req, file, async (err, info) => {
+      if (err) return cb(err);
+      try {
+        const data = await fs.readFile(info.path);
+        await UploadedFile.updateOne(
+          { name: info.filename },
+          { $set: { name: info.filename, mime: file.mimetype, size: data.length, guildId: String(req.params?.guildId || ''), data } },
+          { upsert: true }
+        );
+        cb(null, info);
+      } catch (e) {
+        console.error('[Upload] could not store file in MongoDB:', e.message);
+        cb(e);
+      }
+    });
+  },
+  _removeFile(req, file, cb) { diskStore._removeFile(req, file, cb); }
+};
+
+// Copies a stored upload from MongoDB back onto disk if the disk copy is missing.
+async function restoreUploadToDisk(name) {
+  const safe = path.basename(String(name || ''));
+  if (!safe) return null;
+  const full = path.join(uploadFolder, safe);
+  if (fsSync.existsSync(full)) return full;
+  try {
+    const doc = await UploadedFile.findOne({ name: safe });
+    if (!doc) return null;
+    await fs.mkdir(uploadFolder, { recursive: true });
+    await fs.writeFile(full, doc.data);
+    return full;
+  } catch (e) {
+    console.error('[Upload] restore failed:', e.message);
+    return null;
+  }
+}
+
+// Makes sure every /uploads/ file mentioned in these values exists on disk before it is attached.
+async function ensureUploadsOnDisk(values) {
+  for (const raw of values) {
+    const val = String(raw || '').trim();
+    if (!val) continue;
+    let pathname = '';
+    if (val.startsWith('/uploads/')) pathname = val;
+    else if (/^https?:\/\//i.test(val)) { try { pathname = new URL(val).pathname; } catch { /* ignore */ } }
+    if (!pathname.startsWith('/uploads/')) continue;
+    let name;
+    try { name = path.basename(decodeURIComponent(pathname)); } catch { name = path.basename(pathname); }
+    await restoreUploadToDisk(name);
+  }
+}
+
 const upload = multer({
   storage,
   limits: { fileSize: 8 * 1024 * 1024 },
@@ -1450,7 +1536,20 @@ const upload = multer({
 });
 
 // Static assets (supports both /... and /dashboard/... paths)
-app.use('/uploads', express.static(uploadFolder, { fallthrough: false, maxAge: '1d' }));
+app.use('/uploads', express.static(uploadFolder, { fallthrough: true, maxAge: '1d' }));
+app.get('/uploads/:name', async (req, res) => {
+  try {
+    const name = path.basename(String(req.params.name || ''));
+    const doc = await UploadedFile.findOne({ name });
+    if (!doc) return res.status(404).send('Not found');
+    restoreUploadToDisk(name).catch(() => {});
+    res.set('Content-Type', doc.mime || 'application/octet-stream');
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.send(doc.data);
+  } catch (e) {
+    res.status(500).send('Could not load file.');
+  }
+});
 app.use('/images', express.static(path.join(dashboardFolder, 'images')));
 app.use('/js', express.static(path.join(dashboardFolder, 'js')));
 app.use('/html', express.static(path.join(dashboardFolder, 'html')));
@@ -2082,15 +2181,55 @@ app.post('/api/guilds/:guildId/welcome/test', requireLogin, requireGuildAccess, 
 app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, async (req, res) => {
   try {
     const raw = req.body.embed || {};
-    const embed = new EmbedBuilder()
-      .setColor(HEX_COLOR_PATTERN.test(String(raw.color || '')) ? raw.color : '#5865f2');
+    const baseColor = HEX_COLOR_PATTERN.test(String(raw.color || '')) ? raw.color : '#5865f2';
+    const MAX_IMAGES = 40;
+    const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 
+    // ---- Normal message text (outside the embed) ----
+    const content = typeof req.body.content === 'string' ? req.body.content.trim().slice(0, 2000) : '';
+
+    // ---- Images: main image first, then gallery images ----
+    const rawImages = [raw.imageUrl, ...(Array.isArray(raw.images) ? raw.images : [])]
+      .map(v => String(v || '').trim())
+      .filter(Boolean)
+      .slice(0, MAX_IMAGES);
+
+    // If the dashboard has a real public address, Discord loads uploads from there.
+    // On localhost, uploads are attached straight from disk instead.
+    let publicBase = '';
+    try {
+      const u = new URL(process.env.PUBLIC_BASE_URL || '');
+      if (!['localhost', '127.0.0.1', '::1'].includes(u.hostname)) publicBase = u.origin;
+    } catch { /* no public base */ }
+
+    // items: { ref: url or attachment://name, file?: { attachment, name } }
+    const items = [];
+    let totalBytes = 0;
+    for (const [idx, src] of rawImages.entries()) {
+      const localFile = toLocalUploadPath(src);
+      if (localFile) {
+        try { totalBytes += fsSync.statSync(localFile).size; } catch { /* ignore */ }
+        if (totalBytes > MAX_TOTAL_BYTES) {
+          return res.status(400).json({ error: 'Uploaded images are over the 50 MB total limit.' });
+        }
+        if (publicBase) {
+          items.push({ ref: `${publicBase}/uploads/${encodeURIComponent(path.basename(localFile))}` });
+        } else {
+          const name = `img-${idx + 1}-${path.basename(localFile).replace(/[^A-Za-z0-9._-]/g, '_')}`;
+          items.push({ ref: `attachment://${name}`, file: { attachment: localFile, name } });
+        }
+        continue;
+      }
+      const url = normalizeUrl(src);
+      if (url && !url.startsWith('/uploads/')) items.push({ ref: url });
+    }
+
+    // ---- Main embed ----
+    const embed = new EmbedBuilder().setColor(baseColor);
     if (raw.title) embed.setTitle(String(raw.title).slice(0, 256));
     if (raw.description) embed.setDescription(String(raw.description).slice(0, 4000));
 
-    const imageUrl = normalizeUrl(raw.imageUrl);
     const thumbnailUrl = normalizeUrl(raw.thumbnailUrl);
-    if (imageUrl) embed.setImage(imageUrl);
     if (thumbnailUrl) embed.setThumbnail(thumbnailUrl);
 
     if (raw.authorName) {
@@ -2120,6 +2259,40 @@ app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, as
       if (fields.length) embed.addFields(fields);
     }
 
+    const embedIsEmpty = !raw.title && !raw.description && !raw.authorName && !raw.footerText &&
+      !thumbnailUrl && !items.length && !(embed.data.fields || []).length;
+    if (embedIsEmpty && !content) {
+      return res.status(400).json({ error: 'Add some message text, an embed, or an image first.' });
+    }
+
+    // ---- Build messages. Discord shows 4 pictures per grid, so every further
+    //      group of 4 goes out as its own message right after the first. ----
+    const groupUrl = publicBase || 'https://discord.com';
+    const chunks = [];
+    for (let i = 0; i < items.length; i += 4) chunks.push(items.slice(i, i + 4));
+    if (!chunks.length) chunks.push([]);
+
+    const messages = chunks.map((chunk, ci) => {
+      const embeds = [];
+      const files = chunk.map(it => it.file).filter(Boolean);
+      if (ci === 0) {
+        if (chunk[0]) embed.setImage(chunk[0].ref);
+        if (chunk.length > 1) embed.setURL(groupUrl);
+        if (!embedIsEmpty) embeds.push(embed);
+        chunk.slice(1).forEach(it => embeds.push(new EmbedBuilder().setColor(baseColor).setURL(groupUrl).setImage(it.ref)));
+        return { content, embeds, files };
+      }
+      chunk.forEach((it, i) => {
+        const e = new EmbedBuilder().setColor(baseColor).setImage(it.ref);
+        if (chunk.length > 1) e.setURL(groupUrl);
+        embeds.push(e);
+      });
+      return { content: '', embeds, files };
+    });
+
+    // @everyone / @here / roles / users in the normal message text really ping.
+    const allowedMentions = { parse: ['everyone', 'roles', 'users'] };
+
     const webhookUrl = String(req.body.webhookUrl || '').trim();
     if (webhookUrl) {
       let parsed;
@@ -2136,16 +2309,35 @@ app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, as
         return res.status(400).json({ error: 'Webhook URL must be an official Discord webhook URL.' });
       }
 
-      const whRes = await fetch(parsed.toString(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ embeds: [embed.toJSON()], allowed_mentions: { parse: [] } })
-      });
-      if (!whRes.ok) {
-        const errText = await whRes.text().catch(() => '');
-        return res.status(400).json({
-          error: `Discord webhook rejected the embed (${whRes.status})${errText ? `: ${errText.slice(0, 140)}` : ''}`
-        });
+      for (const msg of messages) {
+        const payloadJson = {
+          ...(msg.content ? { content: msg.content } : {}),
+          embeds: msg.embeds.map(e => e.toJSON()),
+          allowed_mentions: allowedMentions
+        };
+        let fetchOptions;
+        if (msg.files.length) {
+          const form = new FormData();
+          payloadJson.attachments = msg.files.map((f, i) => ({ id: i, filename: f.name }));
+          form.append('payload_json', JSON.stringify(payloadJson));
+          msg.files.forEach((f, i) => {
+            form.append(`files[${i}]`, new Blob([fsSync.readFileSync(f.attachment)]), f.name);
+          });
+          fetchOptions = { method: 'POST', body: form };
+        } else {
+          fetchOptions = {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payloadJson)
+          };
+        }
+        const whRes = await fetch(parsed.toString(), fetchOptions);
+        if (!whRes.ok) {
+          const errText = await whRes.text().catch(() => '');
+          return res.status(400).json({
+            error: `Discord webhook rejected the embed (${whRes.status})${errText ? `: ${errText.slice(0, 140)}` : ''}`
+          });
+        }
       }
       return res.json({ success: true });
     }
@@ -2169,8 +2361,20 @@ app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, as
         error: 'Jenny needs Send Messages and Embed Links permissions.'
       });
     }
+    if (messages.some(m => m.files.length) && !permissions.has(PermissionsBitField.Flags.AttachFiles)) {
+      return res.status(403).json({
+        error: 'Jenny needs the Attach Files permission to send uploaded images.'
+      });
+    }
 
-    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+    for (const msg of messages) {
+      await channel.send({
+        ...(msg.content ? { content: msg.content } : {}),
+        embeds: msg.embeds,
+        ...(msg.files.length ? { files: msg.files } : {}),
+        allowedMentions
+      });
+    }
     res.json({ success: true });
   } catch (error) {
     console.error('Embed send failed:', error);
@@ -2217,6 +2421,7 @@ async function deletePreviousSticky(channel) {
 
 async function sendStickyMessage(channel, sticky) {
   const rawImg = String(sticky.imageUrl || '').trim();
+  await ensureUploadsOnDisk([rawImg]);
   let fileArg = '';
   if (rawImg.startsWith('/uploads/')) {
     const localPath = path.join(uploadFolder, path.basename(rawImg));
@@ -2256,6 +2461,7 @@ client.on(Events.MessageCreate, async message => {
       }
       if (tr.trigger && tr.response && lower.includes(String(tr.trigger).toLowerCase())) {
         const rawImg = String(tr.imageUrl || '').trim();
+        await ensureUploadsOnDisk([rawImg]);
         let fileArg = '';
         if (rawImg.startsWith('/uploads/')) {
           const localPath = path.join(uploadFolder, path.basename(rawImg));
@@ -2915,6 +3121,11 @@ async function start() {
   console.log('MongoDB connected.');
 
   await fs.mkdir(uploadFolder, { recursive: true });
+  UploadedFile.find({}, { name: 1 }).lean().then(async docs => {
+    let n = 0;
+    for (const d of docs) { if (!fsSync.existsSync(path.join(uploadFolder, d.name)) && await restoreUploadToDisk(d.name)) n++; }
+    if (n) console.log(`[Upload] restored ${n} file(s) from MongoDB.`);
+  }).catch(e => console.warn('[Upload] restore skipped:', e.message));
 
   // Open Render's required port before waiting for Discord's gateway.
   app.listen(port, '0.0.0.0', () => {

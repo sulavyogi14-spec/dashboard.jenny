@@ -996,6 +996,50 @@
       object-fit: cover;
     }
 
+    .discord-content-text {
+      color: #dbdee1; font-size: 14px; line-height: 1.45; white-space: pre-wrap;
+      overflow-wrap: anywhere; margin-bottom: 8px;
+    }
+    .dmd-code {
+      background: #1e1f22; border: 1px solid #1a1b1e; border-radius: 4px; padding: 0 4px;
+      font-family: Consolas, 'Courier New', monospace; font-size: .86em; color: #dbdee1;
+    }
+    .dmd-quote { display: flex; margin: 4px 0; }
+    .dmd-quote::before { content: ''; flex: 0 0 4px; border-radius: 4px; background: #4e5058; margin-right: 10px; }
+    .dmd-quote > div { min-width: 0; }
+    .dmd-h1 { font-size: 1.5em; font-weight: 700; margin: 8px 0 4px; color: #fff; }
+    .dmd-h2 { font-size: 1.25em; font-weight: 700; margin: 8px 0 4px; color: #fff; }
+    .dmd-h3 { font-size: 1.05em; font-weight: 700; margin: 6px 0 2px; color: #fff; }
+    .dmd-sub { font-size: .8em; color: #949ba4; }
+    .dmd-line { min-height: 1.45em; }
+    .discord-mention {
+      background: rgba(88, 101, 242, 0.3); color: #c9cdfb; padding: 0 3px;
+      border-radius: 3px; font-weight: 500;
+    }
+    .discord-gallery {
+      grid-column: 1 / -1; display: grid; gap: 4px; margin-top: 12px;
+      border-radius: 8px; overflow: hidden; max-width: 100%;
+    }
+    .discord-gallery img { width: 100%; height: 100%; object-fit: cover; display: block; background: #1e1f22; }
+    .discord-gallery.n1 { grid-template-columns: 1fr; }
+    .discord-gallery.n1 img { max-height: 300px; height: auto; }
+    .discord-gallery.n2 { grid-template-columns: 1fr 1fr; grid-auto-rows: 210px; }
+    .discord-gallery.n3 { grid-template-columns: 1fr 1fr; grid-template-rows: 105px 105px; }
+    .discord-gallery.n3 img:first-child { grid-row: 1 / span 2; }
+    .discord-gallery.n4 { grid-template-columns: 1fr 1fr; grid-auto-rows: 105px; }
+    .eb-gallery-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 10px; }
+    .eb-gallery-item { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: #0f0e12; aspect-ratio: 1 / 1; }
+    .eb-gallery-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .eb-gallery-item button {
+      position: absolute; top: 4px; right: 4px; min-height: 0; width: 22px; height: 22px; padding: 0;
+      border-radius: 50%; background: rgba(0,0,0,.72); color: #fff; font-size: 12px; line-height: 1;
+    }
+    .eb-gallery-item button:hover:not(:disabled) { background: #b3282d; transform: none; box-shadow: none; }
+    .eb-gallery-item .eb-gallery-num {
+      position: absolute; left: 4px; bottom: 4px; padding: 1px 6px; border-radius: 999px;
+      background: rgba(0,0,0,.72); color: #fff; font-size: 11px; font-weight: 700;
+    }
+
     /* Dynamic Fields Editor */
     .field-item-card {
       padding: 12px;
@@ -2295,40 +2339,19 @@
                           </div>
                         </div>
 
-                        <div class="field">
-                          <label for="msgEmbedTitle">Title</label>
-                          <input id="msgEmbedTitle" type="text" maxlength="256" placeholder="Welcome To Our Server">
+                        <div class="field" id="msgTextContentField">
+                          <label for="msgTextContent">Message Text (Text Mode)</label>
+                          <textarea id="msgTextContent" maxlength="2000" placeholder="Welcome {mention} to {server}!"></textarea>
                         </div>
 
-                        <div class="field">
-                          <label for="msgEmbedDesc">Description (Embed Mode)</label>
-                          <textarea id="msgEmbedDesc" maxlength="4000" placeholder="Welcome to {server}, {user}!"></textarea>
+                        <div class="field" id="msgEmbedContentField">
+                          <label for="msgEmbedContent">Message Text (shown above the embed)</label>
+                          <textarea id="msgEmbedContent" maxlength="2000" placeholder="Optional. Normal text sent before the image and embed, e.g. Welcome {mention}!"></textarea>
                           <div class="placeholder-chips">
                             <button type="button" class="chip" data-insert="{mention}">{mention}</button>
                             <button type="button" class="chip" data-insert="{user}">{user}</button>
                             <button type="button" class="chip" data-insert="{server}">{server}</button>
                             <button type="button" class="chip" data-insert="{count}">{count}</button>
-                            <button type="button" class="chip" data-insert="{role}">{role}</button>
-                          </div>
-                        </div>
-
-                        <div class="field">
-                          <label for="msgTextContent">Message Text (Text Mode)</label>
-                          <textarea id="msgTextContent" maxlength="2000" placeholder="Welcome {mention} to {server}!"></textarea>
-                        </div>
-
-                        <div class="field">
-                          <label>Color</label>
-                          <div class="color-bar">
-                            <button type="button" class="color-swatch" aria-label="Cyan #00e5ff" title="#00e5ff" data-color="#00e5ff" style="background:#00e5ff"></button>
-                            <button type="button" class="color-swatch" aria-label="Lavender #c6b0fa" title="#c6b0fa" data-color="#c6b0fa" style="background:#c6b0fa"></button>
-                            <button type="button" class="color-swatch" aria-label="Blurple #5865f2" title="#5865f2" data-color="#5865f2" style="background:#5865f2"></button>
-                            <button type="button" class="color-swatch" aria-label="Rose #d997b5" title="#d997b5" data-color="#d997b5" style="background:#d997b5"></button>
-                            <button type="button" class="color-swatch" aria-label="Mint #91dbac" title="#91dbac" data-color="#91dbac" style="background:#91dbac"></button>
-                            <button type="button" class="color-swatch" aria-label="Gold #f5c542" title="#f5c542" data-color="#f5c542" style="background:#f5c542"></button>
-                            <button type="button" class="color-swatch" aria-label="Coral #ff6b6b" title="#ff6b6b" data-color="#ff6b6b" style="background:#ff6b6b"></button>
-                            <input id="msgColorPicker" type="color" value="#00e5ff" aria-label="Custom hex color">
-                            <input id="msgColorHex" type="text" value="#00e5ff" style="width:105px" maxlength="7" aria-label="Hex color code">
                           </div>
                         </div>
 
@@ -2431,14 +2454,56 @@
                           </label>
                         </div>
 
+                        <div class="field" id="msgTitleField">
+                          <label for="msgEmbedTitle">Title</label>
+                          <input id="msgEmbedTitle" type="text" maxlength="256" placeholder="Welcome To Our Server">
+                        </div>
+
+                        <div class="field" id="msgDescField">
+                          <label for="msgEmbedDesc">Description (Embed Mode)</label>
+                          <textarea id="msgEmbedDesc" maxlength="4000" placeholder="Welcome to {server}, {user}!"></textarea>
+                          <div class="placeholder-chips">
+                            <button type="button" class="chip" data-insert="{mention}">{mention}</button>
+                            <button type="button" class="chip" data-insert="{user}">{user}</button>
+                            <button type="button" class="chip" data-insert="{server}">{server}</button>
+                            <button type="button" class="chip" data-insert="{count}">{count}</button>
+                            <button type="button" class="chip" data-insert="{role}">{role}</button>
+                          </div>
+                        </div>
+
+                        <div class="field" id="msgColorField">
+                          <label>Embed Colour</label>
+                          <div class="color-bar">
+                            <button type="button" class="color-swatch" aria-label="Cyan #00e5ff" title="#00e5ff" data-color="#00e5ff" style="background:#00e5ff"></button>
+                            <button type="button" class="color-swatch" aria-label="Lavender #c6b0fa" title="#c6b0fa" data-color="#c6b0fa" style="background:#c6b0fa"></button>
+                            <button type="button" class="color-swatch" aria-label="Blurple #5865f2" title="#5865f2" data-color="#5865f2" style="background:#5865f2"></button>
+                            <button type="button" class="color-swatch" aria-label="Rose #d997b5" title="#d997b5" data-color="#d997b5" style="background:#d997b5"></button>
+                            <button type="button" class="color-swatch" aria-label="Mint #91dbac" title="#91dbac" data-color="#91dbac" style="background:#91dbac"></button>
+                            <button type="button" class="color-swatch" aria-label="Gold #f5c542" title="#f5c542" data-color="#f5c542" style="background:#f5c542"></button>
+                            <button type="button" class="color-swatch" aria-label="Coral #ff6b6b" title="#ff6b6b" data-color="#ff6b6b" style="background:#ff6b6b"></button>
+                            <input id="msgColorPicker" type="color" value="#00e5ff" aria-label="Custom hex color">
+                            <input id="msgColorHex" type="text" value="#00e5ff" style="width:105px" maxlength="7" aria-label="Hex color code">
+                          </div>
+                        </div>
+
+                        <div class="field">
+                          <label for="msgThumbUrl">Thumbnail URL</label>
+                          <input id="msgThumbUrl" type="url" placeholder="https://...">
+                        </div>
+
+                        <div class="field">
+                          <label for="msgImageUrl">Image URL (inside the embed, under the description)</label>
+                          <input id="msgImageUrl" type="url" placeholder="https://...">
+                        </div>
+
                         <div class="two-col">
                           <div class="field">
-                            <label for="msgThumbUrl">Thumbnail URL</label>
-                            <input id="msgThumbUrl" type="url" placeholder="https://...">
+                            <label for="msgAuthorName">Author Name</label>
+                            <input id="msgAuthorName" type="text" maxlength="256" placeholder="Author Name">
                           </div>
                           <div class="field">
-                            <label for="msgImageUrl">Image URL</label>
-                            <input id="msgImageUrl" type="url" placeholder="https://...">
+                            <label for="msgAuthorIconUrl">Author Icon URL</label>
+                            <input id="msgAuthorIconUrl" type="url" placeholder="https://...">
                           </div>
                         </div>
 
@@ -2450,17 +2515,6 @@
                           <div class="field">
                             <label for="msgFooterIconUrl">Footer Icon URL</label>
                             <input id="msgFooterIconUrl" type="url" placeholder="https://...">
-                          </div>
-                        </div>
-
-                        <div class="two-col">
-                          <div class="field">
-                            <label for="msgAuthorName">Author Name</label>
-                            <input id="msgAuthorName" type="text" maxlength="256" placeholder="Author Name">
-                          </div>
-                          <div class="field">
-                            <label for="msgAuthorIconUrl">Author Icon URL</label>
-                            <input id="msgAuthorIconUrl" type="url" placeholder="https://...">
                           </div>
                         </div>
 
@@ -2595,6 +2649,12 @@
                     <input id="ebWebhookUrl" type="url" placeholder="https://discord.com/api/webhooks/...">
                   </div>
 
+                  <div class="field" id="ebContentWrap">
+                    <label for="ebContent">Message Content (normal text, outside the embed)</label>
+                    <textarea id="ebContent" maxlength="2000" placeholder="e.g. @everyone @here"></textarea>
+                    <small>This is sent as a normal message above the embed. Pings like @everyone, @here or &lt;@&amp;roleId&gt; work here.</small>
+                  </div>
+
                   <div class="field">
                     <label for="ebTitle">Title</label>
                     <input id="ebTitle" type="text" maxlength="256" placeholder="Embed Title">
@@ -2627,6 +2687,20 @@
                   <div class="field">
                     <label for="ebImageUrl">Image URL</label>
                     <input id="ebImageUrl" type="url" placeholder="Image URL">
+                  </div>
+
+                  <div class="field" id="ebGalleryWrap">
+                    <label>Gallery Images <span id="ebGalleryCount" style="color:var(--muted);font-weight:400;">(0 MB / 50 MB)</span></label>
+                    <div class="pill-row" style="margin-top:8px;">
+                      <input id="ebGalleryFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="max-width:250px;">
+                      <button type="button" class="pill-btn blue" id="ebGalleryUploadBtn">📥 Upload Images</button>
+                    </div>
+                    <div class="channel-picker-row" style="margin-top:8px;">
+                      <input id="ebGalleryUrl" type="url" placeholder="https://... paste an image link">
+                      <button type="button" class="pill-btn dark" id="ebGalleryAddUrlBtn">+ Add link</button>
+                    </div>
+                    <div id="ebGalleryList" class="eb-gallery-list"></div>
+                    <div id="ebGalleryNotice" class="notice"></div>
                   </div>
 
                   <div class="field">
@@ -3673,6 +3747,8 @@
     ];
 
     const ebState = {
+      content: '',
+      images: [],
       title: '',
       description: '',
       color: '#1ea7ff',
@@ -4008,6 +4084,79 @@
       return out;
     }
 
+    // ---- Discord-style markdown (bold, italic, code, quotes, headings, mentions) ----
+    // Builds DOM nodes only (no innerHTML), so pasted text can never inject HTML.
+    function dmdInline(parent, text) {
+      const re = /(`[^`\n]+`)|(\*\*[\s\S]+?\*\*)|(__[\s\S]+?__)|(~~[\s\S]+?~~)|(\*[^*\n]+\*)|(_[^_\n]+_)|(<#\d+>)|(<@&\d+>)|(<@!?\d+>)|(@everyone|@here)/g;
+      let last = 0, m;
+      const put = (tag, cls, inner) => {
+        const el = document.createElement(tag);
+        if (cls) el.className = cls;
+        dmdInline(el, inner);
+        parent.appendChild(el);
+      };
+      while ((m = re.exec(text))) {
+        if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+        const t = m[0];
+        if (m[1]) { const c = document.createElement('code'); c.className = 'dmd-code'; c.textContent = t.slice(1, -1); parent.appendChild(c); }
+        else if (m[2]) put('strong', '', t.slice(2, -2));
+        else if (m[3]) { const u = document.createElement('u'); dmdInline(u, t.slice(2, -2)); parent.appendChild(u); }
+        else if (m[4]) { const d = document.createElement('s'); dmdInline(d, t.slice(2, -2)); parent.appendChild(d); }
+        else if (m[5] || m[6]) put('em', '', t.slice(1, -1));
+        else {
+          const pill = document.createElement('span');
+          pill.className = 'discord-mention';
+          if (m[7]) {
+            const id = t.slice(2, -1);
+            const ch = Array.isArray(serverChannels) ? serverChannels.find(c => String(c.id) === id) : null;
+            pill.textContent = `# ${ch?.name || 'channel'}`;
+          } else if (m[8]) {
+            const id = t.slice(3, -1);
+            const r = Array.isArray(serverRoles) ? serverRoles.find(x => String(x.id) === id) : null;
+            pill.textContent = `@${r?.name || 'role'}`;
+          } else if (m[9]) {
+            pill.textContent = '@user';
+          } else {
+            pill.textContent = t;
+          }
+          parent.appendChild(pill);
+        }
+        last = m.index + t.length;
+      }
+      if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+    }
+
+    function renderDiscordMarkdown(container, text) {
+      container.replaceChildren();
+      const lines = String(text ?? '').split('\n');
+      let quote = null;
+      for (const line of lines) {
+        const q = line.match(/^>>?\s?(.*)$/);
+        if (q) {
+          if (!quote) {
+            const wrap = document.createElement('div');
+            wrap.className = 'dmd-quote';
+            quote = document.createElement('div');
+            wrap.appendChild(quote);
+            container.appendChild(wrap);
+          }
+          const l = document.createElement('div');
+          l.className = 'dmd-line';
+          dmdInline(l, q[1]);
+          quote.appendChild(l);
+          continue;
+        }
+        quote = null;
+        const h = line.match(/^(#{1,3})\s+(.*)$/);
+        const sub = line.match(/^-#\s+(.*)$/);
+        const el = document.createElement('div');
+        if (h) { el.className = `dmd-h${h[1].length}`; dmdInline(el, h[2]); }
+        else if (sub) { el.className = 'dmd-sub'; dmdInline(el, sub[1]); }
+        else { el.className = 'dmd-line'; dmdInline(el, line); }
+        container.appendChild(el);
+      }
+    }
+
     // Shared authentic Discord Embed Live Preview renderer
     function renderDiscordPreview(container, opts = {}) {
       if (!container) return;
@@ -4027,6 +4176,33 @@
       tag.textContent = 'APP';
       header.append(avatar, botName, tag);
       container.appendChild(header);
+
+      // Normal (non-embed) message text with @everyone / @here highlighting
+      if (!opts.plainTextOnly && opts.content) {
+        const ct = document.createElement('div');
+        ct.className = 'discord-content-text';
+        ct.style.whiteSpace = 'normal';
+        renderDiscordMarkdown(ct, opts.content);
+        container.appendChild(ct);
+      }
+
+      // Image / banner sits between the message text and the embed, like Discord shows attachments
+      if (!opts.plainTextOnly && (opts.aboveNode || opts.aboveImageUrl)) {
+        const holder = document.createElement('div');
+        holder.className = 'discord-above-media';
+        holder.style.cssText = 'margin:4px 0 6px;max-width:100%;';
+        const aboveSrc = safeImageUrl(opts.aboveImageUrl);
+        if (opts.aboveNode) holder.appendChild(opts.aboveNode);
+        else if (aboveSrc) {
+          const img = document.createElement('img');
+          img.className = 'discord-embed-image';
+          img.style.cssText = 'max-width:100%;max-height:300px;border-radius:8px;display:block;';
+          img.src = aboveSrc;
+          img.alt = '';
+          holder.appendChild(img);
+        }
+        container.appendChild(holder);
+      }
 
       if (opts.plainTextOnly) {
         const txt = document.createElement('div');
@@ -4092,7 +4268,8 @@
       if (opts.description) {
         const desc = document.createElement('div');
         desc.className = 'discord-embed-desc';
-        desc.textContent = opts.description;
+        desc.style.whiteSpace = 'normal';
+        renderDiscordMarkdown(desc, opts.description);
         main.appendChild(desc);
       }
 
@@ -4108,7 +4285,8 @@
           fn.textContent = f.name || '\u200b';
           const fv = document.createElement('div');
           fv.className = 'discord-embed-field-value';
-          fv.textContent = f.value || '\u200b';
+          fv.style.whiteSpace = 'normal';
+          renderDiscordMarkdown(fv, f.value || '\u200b');
           fDiv.append(fn, fv);
           fieldsWrap.appendChild(fDiv);
         }
@@ -4126,11 +4304,25 @@
         embed.appendChild(thumb);
       }
 
+      const galleryList = (Array.isArray(opts.images) ? opts.images : [])
+        .map(safeImageUrl).filter(Boolean);
       const imgSrc = safeImageUrl(opts.imageUrl);
-      if (imgSrc) {
+      const allImgsFull = (imgSrc ? [imgSrc] : []).concat(galleryList).slice(0, 40);
+      const allImgs = allImgsFull.slice(0, 4);
+      if (allImgs.length > 1) {
+        const gal = document.createElement('div');
+        gal.className = `discord-gallery n${allImgs.length}`;
+        for (const src of allImgs) {
+          const gi = document.createElement('img');
+          gi.src = src;
+          gi.alt = '';
+          gal.appendChild(gi);
+        }
+        embed.appendChild(gal);
+      } else if (allImgs.length === 1) {
         const img = document.createElement('img');
         img.className = 'discord-embed-image';
-        img.src = imgSrc;
+        img.src = allImgs[0];
         img.alt = '';
         embed.appendChild(img);
       }
@@ -4151,7 +4343,7 @@
         embed.appendChild(footer);
       }
 
-      if (!main.childNodes.length && !thumbSrc && !imgSrc && !opts.footerText) {
+      if (!main.childNodes.length && !thumbSrc && !allImgs.length && !opts.footerText) {
         const empty = document.createElement('div');
         empty.className = 'discord-embed-desc';
         empty.style.color = '#8e9297';
@@ -4160,6 +4352,26 @@
       }
 
       container.appendChild(embed);
+
+      // More than 4 pictures: Discord shows each further group of 4 as its own grid.
+      for (let i = 4; i < allImgsFull.length; i += 4) {
+        const chunk = allImgsFull.slice(i, i + 4);
+        const extra = document.createElement('div');
+        extra.className = 'discord-embed';
+        extra.style.borderLeftColor = embed.style.borderLeftColor;
+        extra.style.marginTop = '6px';
+        const gal = document.createElement('div');
+        gal.className = `discord-gallery n${chunk.length}`;
+        gal.style.marginTop = '0';
+        for (const src of chunk) {
+          const gi = document.createElement('img');
+          gi.src = src;
+          gi.alt = '';
+          gal.appendChild(gi);
+        }
+        extra.appendChild(gal);
+        container.appendChild(extra);
+      }
     }
 
     // Shared Embed Fields List Editor
@@ -4270,6 +4482,7 @@
         color: '#00e5ff',
         theme: 'default',
         textContent: 'Welcome {mention} to {server}!',
+        embedContent: '',
         bannerText: '',
         bannerTitle: 'WELCOME',
         bannerName: '{user}',
@@ -4869,20 +5082,23 @@
 
       const sampleReplace = getSampleReplacer();
 
-      const previewImg = (msg.visualMode === 'media' && msg.mediaUrl)
-        ? msg.mediaUrl
-        : (msg.embed?.imageUrl || '');
+      const isText = msg.messageMode === 'text';
+      const mediaUrl = msg.visualMode === 'media' ? (msg.mediaUrl || '') : '';
+      const bannerNode = (!isText && msg.visualMode === 'banner') ? buildBannerCard(msg, sampleReplace, false) : null;
 
       renderDiscordPreview(previewContainer, {
-        plainTextOnly: msg.messageMode === 'text',
+        plainTextOnly: isText,
         plainText: sampleReplace(msg.textContent),
+        content: sampleReplace(msg.embedContent || ''),
         color: msg.color,
         authorName: sampleReplace(msg.embed?.authorName || ''),
         authorIconUrl: msg.embed?.authorIconUrl || '',
         title: sampleReplace(msg.embed?.title || msg.bannerText || ''),
         description: sampleReplace(msg.embed?.description || msg.textContent || ''),
         thumbnailUrl: msg.embed?.thumbnailUrl || '',
-        imageUrl: previewImg,
+        imageUrl: isText ? mediaUrl : (msg.embed?.imageUrl || ''),
+        aboveImageUrl: isText ? '' : mediaUrl,
+        aboveNode: bannerNode,
         footerText: sampleReplace(msg.embed?.footerText || ''),
         footerIconUrl: msg.embed?.footerIconUrl || '',
         fields: (msg.embed?.fields || []).map(f => ({
@@ -4892,7 +5108,7 @@
         }))
       });
 
-      if (msg.visualMode === 'banner') {
+      if (isText && msg.visualMode === 'banner') {
         const holder = document.createElement('div');
         holder.style.marginTop = '10px';
         holder.appendChild(buildBannerCard(msg, sampleReplace, false));
@@ -4906,6 +5122,12 @@
     //   NONE        -> neither
     function applyVisualModeUI(msg) {
       const mode = msg?.visualMode || 'banner';
+      const isText = msg?.messageMode === 'text';
+      const tf = document.getElementById('msgTextContentField');
+      const ef = document.getElementById('msgEmbedContentField');
+      if (tf) tf.hidden = !isText;
+      if (ef) ef.hidden = isText;
+      ['msgTitleField', 'msgDescField', 'msgColorField'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = isText; });
       const allowed = { banner: mode === 'banner', size: mode === 'banner', media: mode === 'media' };
       document.querySelectorAll('#messageEditorBox [data-mg]').forEach(card => {
         const key = card.dataset.mg;
@@ -5011,6 +5233,7 @@
         msgEmbedTitle: msg.embed.title || '',
         msgEmbedDesc: msg.embed.description || '',
         msgTextContent: msg.textContent || '',
+        msgEmbedContent: msg.embedContent || '',
         msgBannerText: msg.bannerText,
         msgBannerTitle: msg.bannerTitle || 'WELCOME',
         msgBannerName: msg.bannerName || '{user}',
@@ -5642,6 +5865,7 @@
       ['msgEmbedTitle', (msg, v) => { msg.embed.title = v; renderActiveEvent(); }],
       ['msgEmbedDesc', (msg, v) => { msg.embed.description = v; syncLegacyFromJoin(); }],
       ['msgTextContent', (msg, v) => { msg.textContent = v; }],
+      ['msgEmbedContent', (msg, v) => { msg.embedContent = v; }],
       ['msgBannerText', (msg, v) => { msg.bannerText = v; }],
       ['msgBannerTitle', (msg, v) => { msg.bannerTitle = v; }],
       ['msgBannerName', (msg, v) => { msg.bannerName = v; }],
@@ -5755,7 +5979,14 @@
     // Embed Builder bindings
     async function sendEmbed(mode) {
       const notice = document.getElementById('embedSendNotice');
-      const payload = { embed: ebState };
+      const built = ebToDiscordJson(true);
+      // `embed` keeps the old shape; `content`, `images` and `embeds` are the new, Discord-ready parts.
+      const payload = {
+        embed: { ...ebState, images: ebAllImages(true).slice(1) , imageUrl: ebAllImages(true)[0] || '' },
+        content: ebState.content || '',
+        images: ebAllImages(true),
+        embeds: built.embeds
+      };
 
       if (mode === 'webhook') {
         const webhookUrl = document.getElementById('ebWebhookUrl')?.value.trim() || '';
@@ -5787,21 +6018,46 @@
 
 
     // ---- Embed Builder: copy / paste ----
-    function ebToDiscordJson() {
+    // All images in order: the single Image URL first, then the gallery. Max 4 (Discord's grid limit).
+    const EB_MAX_IMAGES = 40;
+    const EB_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+    const ebImageBytes = {}; // uploaded image url -> size in bytes (links count as 0)
+
+    function ebAllImages(absolute) {
+      const list = [];
+      if (ebState.imageUrl) list.push(ebState.imageUrl);
+      for (const u of ebState.images || []) if (u) list.push(u);
+      const abs = u => { try { return new URL(u, window.location.origin).href; } catch { return u; } };
+      return list.slice(0, EB_MAX_IMAGES).map(u => absolute ? abs(u) : u);
+    }
+
+    function ebToDiscordJson(absolute) {
       const hex = /^#[0-9a-fA-F]{6}$/.test(ebState.color || '') ? ebState.color : '#1ea7ff';
+      const imgs = ebAllImages(absolute);
       const e = {};
       if (ebState.title) e.title = ebState.title;
       if (ebState.description) e.description = ebState.description;
       e.color = parseInt(hex.slice(1), 16);
       if (ebState.thumbnailUrl) e.thumbnail = { url: ebState.thumbnailUrl };
-      if (ebState.imageUrl) e.image = { url: ebState.imageUrl };
+      if (imgs[0]) e.image = { url: imgs[0] };
       if (ebState.authorName) e.author = { name: ebState.authorName, ...(ebState.authorIconUrl ? { icon_url: ebState.authorIconUrl } : {}) };
       if (ebState.footerText) e.footer = { text: ebState.footerText, ...(ebState.footerIconUrl ? { icon_url: ebState.footerIconUrl } : {}) };
       if (ebState.fields.length) e.fields = ebState.fields.map(f => ({ name: f.name, value: f.value, inline: f.inline === true }));
-      return { embeds: [e] };
+      const embeds = [e];
+      // Discord merges embeds that share the same `url` into one picture grid (4 per grid).
+      if (imgs.length > 1) {
+        const groupUrl = window.location.origin || 'https://discord.com';
+        e.url = groupUrl;
+        for (const extra of imgs.slice(1, 4)) embeds.push({ url: groupUrl, color: e.color, image: { url: extra } });
+      }
+      const out = { embeds };
+      if (imgs.length > 1) out.images = imgs.slice(1);
+      if (ebState.content) out.content = ebState.content;
+      return out;
     }
     function ebToPlainText() {
       const lines = [];
+      if (ebState.content) lines.push(ebState.content, '');
       if (ebState.authorName) lines.push(ebState.authorName);
       if (ebState.title) lines.push(ebState.title);
       if (ebState.description) lines.push('', ebState.description);
@@ -5827,8 +6083,15 @@
     }
     function applyEmbedImport(raw) {
       let data = JSON.parse(raw);
+      let importedContent = '';
+      let importedExtra = [];
       if (Array.isArray(data)) data = data[0];
-      if (data && Array.isArray(data.embeds)) data = data.embeds[0];
+      const topImages = data && Array.isArray(data.images) ? data.images : null;
+      if (data && typeof data.content === 'string') importedContent = data.content;
+      if (data && Array.isArray(data.embeds)) {
+        importedExtra = data.embeds.slice(1).map(x => x?.image?.url).filter(u => typeof u === 'string' && /^https?:\/\//i.test(u));
+        data = data.embeds[0];
+      }
       if (data && data.embed && typeof data.embed === 'object') data = data.embed;
       if (!data || typeof data !== 'object') throw new Error('No embed found in that text.');
       const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -5836,6 +6099,10 @@
       let color = data.color;
       if (typeof color === 'number') color = '#' + (color & 0xffffff).toString(16).padStart(6, '0');
       if (!/^#[0-9a-fA-F]{6}$/.test(color || '')) color = ebState.color;
+      ebState.content = str(importedContent, 2000);
+      const extraImgs = (topImages || (Array.isArray(data.images) ? data.images : null) || importedExtra)
+        .filter(u => typeof u === 'string' && /^https?:\/\//i.test(u));
+      ebState.images = extraImgs.slice(0, EB_MAX_IMAGES - 1);
       ebState.title = str(data.title, 256);
       ebState.description = str(data.description, 4000);
       ebState.thumbnailUrl = url(data.thumbnailUrl ?? data.thumbnail?.url);
@@ -5848,12 +6115,14 @@
         .map(f => ({ name: str(f?.name, 256), value: str(f?.value, 1024), inline: f?.inline === true }))
         .filter(f => f.name || f.value);
       const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      set('ebContent', ebState.content);
       set('ebTitle', ebState.title); set('ebDesc', ebState.description);
       set('ebThumbUrl', ebState.thumbnailUrl); set('ebImageUrl', ebState.imageUrl);
       set('ebAuthorName', ebState.authorName); set('ebAuthorIconUrl', ebState.authorIconUrl);
       set('ebFooterText', ebState.footerText); set('ebFooterIconUrl', ebState.footerIconUrl);
       setEbColor(color);
       renderFieldsEditor(document.getElementById('ebFieldsList'), ebState.fields, renderEmbedBuilderPreview);
+      renderEbGallery();
       renderEmbedBuilderPreview();
     }
     document.getElementById('ebCopyCodeBtn')?.addEventListener('click', async () => {
@@ -5888,6 +6157,7 @@
     document.getElementById('ebModeWebhook')?.addEventListener('click', () => sendEmbed('webhook'));
 
     const ebFieldBindings = [
+      ['ebContent', 'content'],
       ['ebTitle', 'title'],
       ['ebDesc', 'description'],
       ['ebThumbUrl', 'thumbnailUrl'],
@@ -5904,6 +6174,100 @@
         renderEmbedBuilderPreview();
       });
     }
+
+    // ---- Embed Builder: gallery images ----
+    function ebTotalBytes() {
+      return ebState.images.reduce((n, u) => n + (ebImageBytes[u] || 0), 0);
+    }
+    function ebImageCount() {
+      return (ebState.imageUrl ? 1 : 0) + ebState.images.length;
+    }
+    function fmtMB(bytes) {
+      return (bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1);
+    }
+    function renderEbGallery() {
+      const list = document.getElementById('ebGalleryList');
+      const count = document.getElementById('ebGalleryCount');
+      if (count) count.textContent = `(${ebImageCount()} image${ebImageCount() === 1 ? '' : 's'} · ${fmtMB(ebTotalBytes())} MB / 50 MB)`;
+      if (!list) return;
+      list.replaceChildren();
+      ebState.images.forEach((url, idx) => {
+        const item = document.createElement('div');
+        item.className = 'eb-gallery-item';
+        const img = document.createElement('img');
+        img.src = safeImageUrl(url) || '';
+        img.alt = '';
+        const num = document.createElement('span');
+        num.className = 'eb-gallery-num';
+        num.textContent = String(idx + 1 + (ebState.imageUrl ? 1 : 0));
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.title = 'Remove image';
+        rm.textContent = '✕';
+        rm.addEventListener('click', () => {
+          ebState.images.splice(idx, 1);
+          delete ebImageBytes[url];
+          renderEbGallery();
+          renderEmbedBuilderPreview();
+        });
+        item.append(img, num, rm);
+        list.appendChild(item);
+      });
+    }
+    document.getElementById('ebImageUrl')?.addEventListener('input', renderEbGallery);
+
+    document.getElementById('ebGalleryAddUrlBtn')?.addEventListener('click', () => {
+      const input = document.getElementById('ebGalleryUrl');
+      const notice = document.getElementById('ebGalleryNotice');
+      const url = (input?.value || '').trim();
+      if (!url) return;
+      if (!safeImageUrl(url)) return showNotice(notice, 'That is not a valid image link.', 'error');
+      if (ebImageCount() >= EB_MAX_IMAGES) return showNotice(notice, `You can add up to ${EB_MAX_IMAGES} images.`, 'error');
+      ebState.images.push(url);
+      input.value = '';
+      showNotice(notice, '');
+      renderEbGallery();
+      renderEmbedBuilderPreview();
+    });
+    document.getElementById('ebGalleryUrl')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('ebGalleryAddUrlBtn')?.click(); }
+    });
+
+    document.getElementById('ebGalleryUploadBtn')?.addEventListener('click', async () => {
+      const fileEl = document.getElementById('ebGalleryFile');
+      const notice = document.getElementById('ebGalleryNotice');
+      const btn = document.getElementById('ebGalleryUploadBtn');
+      const files = Array.from(fileEl?.files || []);
+      if (!files.length) return showNotice(notice, 'Choose one or more image files first.', 'error');
+      btn.disabled = true;
+      let done = 0;
+      let skippedSize = 0;
+      let skippedCount = 0;
+      let failed = 0;
+      for (const file of files) {
+        if (ebImageCount() >= EB_MAX_IMAGES) { skippedCount++; continue; }
+        if (ebTotalBytes() + file.size > EB_MAX_TOTAL_BYTES) { skippedSize++; continue; }
+        showNotice(notice, `Uploading ${done + failed + 1} of ${files.length}…`);
+        try {
+          const url = await uploadMessageMedia(file);
+          ebImageBytes[url] = file.size;
+          ebState.images.push(url);
+          done++;
+          renderEbGallery();
+          renderEmbedBuilderPreview();
+        } catch (err) {
+          failed++;
+          showNotice(notice, err.message || 'Upload failed.', 'error');
+        }
+      }
+      btn.disabled = false;
+      fileEl.value = '';
+      if (failed) return;
+      const notes = [];
+      if (skippedSize) notes.push(`${skippedSize} skipped (total size would pass 50 MB)`);
+      if (skippedCount) notes.push(`${skippedCount} skipped (max ${EB_MAX_IMAGES} images)`);
+      showNotice(notice, `Added ${done} image${done === 1 ? '' : 's'}.${notes.length ? ' ' + notes.join('; ') + '.' : ''}`, notes.length ? 'error' : 'success');
+    });
 
     // Pure-JS HSL -> hex (h: 0-360, s/l: 0-100). No DOM access needed.
     function hslToHex(h, s, l) {
@@ -6501,6 +6865,7 @@
         renderActiveEvent();
         renderEditor();
         renderEmbedBuilderPreview();
+        renderEbGallery();
         updateHomeStats();
 
         const initialHash = window.location.hash.replace('#', '');
@@ -8344,8 +8709,8 @@
       left.dataset.slid = '1';
       const GROUPS = [
         { key: 'dest', icon: '📤', title: 'Destination & Send', sub: 'Choose a channel or webhook, then send.', ids: ['ebChannelWrap', 'ebWebhookWrap', 'ebModeChannel', 'ebModeWebhook'] },
-        { key: 'content', icon: '📝', title: 'Title, Description & Color', sub: 'The main text and accent color.', ids: ['ebTitle', 'ebDesc', 'ebColor'] },
-        { key: 'images', icon: '🖼️', title: 'Thumbnail & Image', sub: 'Add pictures to the embed.', ids: ['ebThumbUrl', 'ebImageUrl'] },
+        { key: 'content', icon: '📝', title: 'Message, Title, Description & Color', sub: 'Normal message text, embed text and accent color.', ids: ['ebContentWrap', 'ebTitle', 'ebDesc', 'ebColor'] },
+        { key: 'images', icon: '🖼️', title: 'Thumbnail & Images', sub: 'Thumbnail, main image and multi-image gallery.', ids: ['ebThumbUrl', 'ebImageUrl', 'ebGalleryWrap'] },
         { key: 'meta', icon: '👤', title: 'Author & Footer', sub: 'Author line and footer text.', ids: ['ebAuthorName', 'ebAuthorIconUrl', 'ebFooterText', 'ebFooterIconUrl'] },
         { key: 'fields', icon: '📋', title: 'Fields', sub: 'Add name/value fields.', ids: ['ebFieldsList', 'ebAddFieldBtn'] },
         { key: 'share', icon: '🔗', title: 'Copy & Paste Embed', sub: 'Copy this embed as text, or paste one to load it.', ids: ['ebShareWrap'] }
@@ -8398,11 +8763,12 @@
       left.dataset.slid = '1';
       const KEEP = ['msgChannelSelect', 'toggleMsgSystem', 'roleExtraOptions', 'msgRoleAction'];
       const GROUPS = [
-        { key: 'content', icon: '✏️', title: 'Message Content', sub: 'Title, description and plain text.', ids: ['msgEmbedTitle', 'msgEmbedDesc', 'msgTextContent'] },
-        { key: 'banner', icon: '🎨', title: 'Banner Designer', sub: 'Banner text, theme, color, avatar and background.', ids: ['msgColorPicker', 'msgColorHex', 'msgBannerTitle', 'msgBannerName', 'msgBannerText', 'msgBannerBgUrl', 'msgBannerBgColor', 'bannerBgFile', 'uploadBannerBgBtn', 'clearBannerBgBtn', 'msgShowAvatar', 'msgShowRing'] },
+        { key: 'text', icon: '💬', title: 'Message Text', sub: 'Normal text sent first, above the image and embed.', ids: ['msgTextContentField', 'msgEmbedContentField', 'msgTextContent', 'msgEmbedContent'] },
+        { key: 'banner', icon: '🎨', title: 'Banner Designer', sub: 'Banner text, avatar and background.', ids: ['msgBannerTitle', 'msgBannerName', 'msgBannerText', 'msgBannerBgUrl', 'msgBannerBgColor', 'bannerBgFile', 'uploadBannerBgBtn', 'clearBannerBgBtn', 'msgShowAvatar', 'msgShowRing'] },
         { key: 'size', icon: '📐', title: 'Banner Editor', sub: 'Drag and resize the avatar and text, set banner height and background position.', ids: ['bannerEditorStage', 'bannerEditorPanel', 'msgBannerHeight', 'msgBgZoom', 'msgBgPosX', 'msgBgPosY', 'msgBgDim', 'resetBannerSizesBtn'] },
-        { key: 'media', icon: '🎞️', title: 'GIF / Image', sub: 'Upload or link a GIF / image to send instead of the banner.', ids: ['msgMediaUrl', 'mediaFileInput', 'uploadMediaBtn', 'clearMediaBtn', 'msgMediaPreview'] },
-        { key: 'images', icon: '🖼️', title: 'Images', sub: 'Thumbnail and embed image.', ids: ['msgThumbUrl', 'msgImageUrl'] },
+        { key: 'media', icon: '🎞️', title: 'GIF / Image', sub: 'Upload or link a GIF / image. It is sent above the embed.', ids: ['msgMediaUrl', 'mediaFileInput', 'uploadMediaBtn', 'clearMediaBtn', 'msgMediaPreview'] },
+        { key: 'content', icon: '✏️', title: 'Title, Description & Colour', sub: 'The embed title, description and accent colour.', ids: ['msgTitleField', 'msgDescField', 'msgColorField', 'msgEmbedTitle', 'msgEmbedDesc', 'msgColorPicker', 'msgColorHex'] },
+        { key: 'thumb', icon: '🖼️', title: 'Thumbnail & Image', sub: 'Small thumbnail and the image inside the embed.', ids: ['msgThumbUrl', 'msgImageUrl'] },
         { key: 'meta', icon: '👤', title: 'Author & Footer', sub: 'Author line and footer.', ids: ['msgAuthorName', 'msgAuthorIconUrl', 'msgFooterText', 'msgFooterIconUrl'] },
         { key: 'fields', icon: '📋', title: 'Custom Fields', sub: 'Extra name/value fields.', ids: ['welcomeFieldsList', 'addWelcomeFieldBtn'] }
       ];
