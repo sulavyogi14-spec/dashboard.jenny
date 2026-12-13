@@ -140,6 +140,8 @@ function registerAiJennyHandlers(client, fetchSettings) {
     return;
   }
 
+  console.log(`[ai_jenny] ready | pid=${process.pid} | model=${process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'} | host=${require('os').hostname()}`);
+
   client.on(Events.MessageCreate, async message => {
     if (!message.guild || message.author.bot) return;
 
@@ -264,7 +266,7 @@ function registerAiJennyHandlers(client, fetchSettings) {
 
       await message.reply({ content: reply.slice(0, 1900), allowedMentions: { parse: [] } });
     } catch (err) {
-      console.error('[ai_jenny] AI request failed:', err?.message || err);
+      console.error(`[ai_jenny] AI request failed (pid=${process.pid}):`, err?.message || err);
       await message.reply({ content: ai.fallbackMessage, allowedMentions: { parse: [] } }).catch(() => null);
     }
   });
