@@ -90,7 +90,8 @@ async function buildWelcomeBanner({ member, guild, item, uploadsDir }) {
   const H = Math.round(num(item.bannerHeight, 420, 200, 700));
   const canvas = createCanvas(W, H), ctx = canvas.getContext('2d');
   const color = /^#[0-9a-fA-F]{6}$/.test(item.color || '') ? item.color : '#00e5ff';
-  ctx.fillStyle = '#111216'; ctx.fillRect(0, 0, W, H);
+  const bgColor = /^#[0-9a-fA-F]{6}$/.test(item.bannerBgColor || '') ? item.bannerBgColor : '#111216';
+  ctx.fillStyle = bgColor; ctx.fillRect(0, 0, W, H);
 
   // Background image: the dashboard's "Banner Background Image URL" (falls back to the old media URL)
   const bgSrc = resolveImageSource(item.bannerBgUrl, uploadsDir) || resolveImageSource(item.mediaUrl, uploadsDir);
@@ -103,7 +104,8 @@ async function buildWelcomeBanner({ member, guild, item, uploadsDir }) {
         num(item.bgPosX, 50, 0, 100),
         num(item.bgPosY, 50, 0, 100)
       );
-      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, 0, W, H);
+      const dim = num(item.bgDim, 25, 0, 80) / 100;
+      if (dim > 0) { ctx.fillStyle = `rgba(0,0,0,${dim})`; ctx.fillRect(0, 0, W, H); }
     } catch (e) { console.error('[WelcomeBanner] background failed:', e.message); }
   }
 
