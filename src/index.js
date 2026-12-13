@@ -1,5 +1,6 @@
 const { Client, GatewayIntentBits, EmbedBuilder, Events, Partials } = require('discord.js');
 const mongoose = require('mongoose');
+const path = require('path');
 
 const client = new Client({
   intents: [

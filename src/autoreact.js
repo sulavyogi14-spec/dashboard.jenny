@@ -5,6 +5,7 @@ const {
   ButtonStyle,
   StringSelectMenuBuilder,
   PermissionsBitField,
+  MessageFlags,
   Events,
   SlashCommandBuilder
 } = require('discord.js');
@@ -153,6 +154,18 @@ async function applyRoleToggle(member, panel, roleId) {
   return `Added **${role.name}**.`;
 }
 
+// Reply once; if something else already answered this interaction, follow up instead of crashing.
+async function safeReply(interaction, options) {
+  try {
+    if (interaction.replied || interaction.deferred) return await interaction.followUp(options);
+    return await interaction.reply(options);
+  } catch (err) {
+    // 40060 = already acknowledged (another handler or another running bot instance answered first)
+    if (err?.code !== 40060 && err?.code !== 10062) console.error('[autoreact] reply failed:', err?.message || err);
+    return null;
+  }
+}
+
 function registerAutoReactHandlers(client, fetchSettings) {
   client.once(Events.ClientReady, async () => {
     try {
@@ -165,34 +178,34 @@ function registerAutoReactHandlers(client, fetchSettings) {
       if (interaction.isChatInputCommand() && interaction.guild) {
         const settings = await fetchSettings(interaction.guild.id);
         if (interaction.commandName === 'help') {
-          return interaction.reply({
+          return safeReply(interaction, {
             content: '**Jenny Commands:** `/help`, `/autoreact`, `/about-bot`, `/ai-responder-config`, `/jenny-memory-reset` — manage everything in your web dashboard!',
-            ephemeral: true
+            flags: MessageFlags.Ephemeral
           });
         }
         if (interaction.commandName === 'about-bot') {
           const bio = settings.botBio || 'Jenny — AI Companion, Welcomer, AutoRole & Moderator.';
-          return interaction.reply({ content: bio, ephemeral: true });
+          return safeReply(interaction, { content: bio, flags: MessageFlags.Ephemeral });
         }
         if (interaction.commandName === 'ai-responder-config') {
           const ai = settings.aiJenny || {};
-          return interaction.reply({
+          return safeReply(interaction, {
             content: `**AI Jenny:** ${ai.enabled ? 'ON' : 'OFF'} · Mode: \`${ai.replyMode || 'mention'}\` · Cooldown: \`${ai.cooldownSeconds || 5}s\` · Memory: ${ai.memoryEnabled ? 'ON' : 'OFF'}`,
-            ephemeral: true
+            flags: MessageFlags.Ephemeral
           });
         }
         if (interaction.commandName === 'jenny-memory-reset') {
           const { resetGuildMemory } = require('./ai_jenny');
           resetGuildMemory(interaction.guild.id);
-          return interaction.reply({ content: 'Jenny’s temporary conversation memory for this server has been reset.', ephemeral: true });
+          return safeReply(interaction, { content: 'Jenny’s temporary conversation memory for this server has been reset.', flags: MessageFlags.Ephemeral });
         }
         if (interaction.commandName === 'autoreact') {
           const panels = settings.autoReactPanels || [];
-          return interaction.reply({
+          return safeReply(interaction, {
             content: panels.length
               ? `This server has **${panels.length}** Auto-React panel(s). Manage them in the web dashboard.`
               : 'No Auto-React panels configured yet. Create one in the web dashboard.',
-            ephemeral: true
+            flags: MessageFlags.Ephemeral
           });
         }
       }
@@ -201,19 +214,19 @@ function registerAutoReactHandlers(client, fetchSettings) {
         const [, panelId, roleId] = interaction.customId.split(':');
         const settings = await fetchSettings(interaction.guild.id);
         const panel = (settings.autoReactPanels || []).find(p => p.id === panelId);
-        if (!panel) return interaction.reply({ content: 'This panel is no longer active.', ephemeral: true });
+        if (!panel) return safeReply(interaction, { content: 'This panel is no longer active.', flags: MessageFlags.Ephemeral });
         const msg = await applyRoleToggle(interaction.member, panel, roleId);
-        return interaction.reply({ content: msg, ephemeral: true });
+        return safeReply(interaction, { content: msg, flags: MessageFlags.Ephemeral });
       }
 
       if (interaction.isStringSelectMenu() && interaction.customId.startsWith('autoreact_sel:') && interaction.guild) {
         const [, panelId] = interaction.customId.split(':');
         const settings = await fetchSettings(interaction.guild.id);
         const panel = (settings.autoReactPanels || []).find(p => p.id === panelId);
-        if (!panel) return interaction.reply({ content: 'This panel is no longer active.', ephemeral: true });
+        if (!panel) return safeReply(interaction, { content: 'This panel is no longer active.', flags: MessageFlags.Ephemeral });
 
         if (panel.requiredRoleId && !interaction.member.roles.cache.has(panel.requiredRoleId)) {
-          return interaction.reply({ content: 'You do not have the required role.', ephemeral: true });
+          return safeReply(interaction, { content: 'You do not have the required role.', flags: MessageFlags.Ephemeral });
         }
 
         const botMember = interaction.guild.members.me || await interaction.guild.members.fetchMe().catch(() => null);
@@ -227,7 +240,7 @@ function registerAutoReactHandlers(client, fetchSettings) {
           if (selected.has(rId) && !has) await interaction.member.roles.add(role).catch(() => null);
           if (!selected.has(rId) && has && !panel.permanent) await interaction.member.roles.remove(role).catch(() => null);
         }
-        return interaction.reply({ content: 'Your roles have been updated.', ephemeral: true });
+        return safeReply(interaction, { content: 'Your roles have been updated.', flags: MessageFlags.Ephemeral });
       }
     } catch {}
   });

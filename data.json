@@ -68,6 +68,10 @@
       {
         "ts": 1797152116758,
         "type": "join"
+      },
+      {
+        "ts": 1797157647335,
+        "type": "join"
       }
     ]
   },
@@ -84,7 +88,7 @@
     "guildId": "1538419054425931857",
     "__v": 0,
     "aiJenny": {
-      "enabled": false,
+      "enabled": true,
       "autoReplyEnabled": false,
       "replyMode": "mention",
       "modPaused": false,
@@ -103,7 +107,11 @@
       "gameAliases": [],
       "cooldownSeconds": 5,
       "maxRepliesPerUser": 5,
-      "memoryEnabled": false
+      "memoryEnabled": false,
+      "preferredLanguages": [
+        "English",
+        "Nepali"
+      ]
     },
     "antiRaid": {
       "enabled": false,
@@ -113,8 +121,8 @@
       "bypassRoleIds": [],
       "trust_users": [],
       "bypass": {
-        "admin": true,
-        "manage_guild": false,
+        "admin": false,
+        "manage_guild": true,
         "mods": false
       },
       "mods": {
@@ -395,6 +403,26 @@
     },
     "loggingHistory": [
       {
+        "at": "2026-12-13T10:53:33.049Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      },
+      {
+        "at": "2026-12-13T10:53:13.032Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      },
+      {
+        "at": "2026-12-13T10:50:02.612Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      },
+      {
+        "at": "2026-12-13T10:35:52.482Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      },
+      {
         "at": "2026-12-12T19:05:15.879Z",
         "user": "alwaysnastyy",
         "summary": "Updated logging (OFF)"
@@ -436,7 +464,7 @@
       "templates": []
     },
     "moderationEnabled": false,
-    "updatedAt": "2026-12-12T19:05:15.879Z",
+    "updatedAt": "2026-12-13T10:53:33.049Z",
     "welcomeBannerText": "TO OUR {server}",
     "welcomeChannelId": "1538428991072112650",
     "welcomeColor": "#00e5ff",
@@ -474,6 +502,8 @@
             "bannerTitle": "",
             "bannerName": "",
             "bannerBgUrl": "",
+            "bannerBgColor": "#111216",
+            "bgDim": 25,
             "bannerHeight": 420,
             "bgZoom": 100,
             "bgPosX": 50,
@@ -540,7 +570,42 @@
       "embed_description": "Welcome to {server}, {user}!",
       "text_message": "Welcome to {server}, {user}!",
       "banner_url": ""
-    }
+    },
+    "commandPrefix": "*",
+    "customCommands": [
+      {
+        "id": "cc_qhj1axk9brdt",
+        "name": "hi",
+        "enabled": true,
+        "prefixEnabled": true,
+        "slash": {
+          "enabled": false,
+          "name": "hi",
+          "description": "Custom command",
+          "ephemeral": false
+        },
+        "slashId": "",
+        "actions": [
+          {
+            "type": "add_roles",
+            "content": "",
+            "channelId": "",
+            "roleIds": [
+              "1538429889328447498"
+            ]
+          }
+        ],
+        "aliases": [],
+        "permissions": {
+          "roleIds": [],
+          "channelIds": [],
+          "discordPerms": []
+        },
+        "autoDelete": false,
+        "autoReply": false,
+        "cooldownSec": 0
+      }
+    ]
   },
   "1568229026018099220": {
     "memberEvents": [

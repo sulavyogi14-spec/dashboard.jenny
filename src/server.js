@@ -614,8 +614,8 @@ const pythonBotDir = process.env.PYTHON_BOT_DIR || 'c:\\Users\\Nirmal\\OneDrive\
 function loadPythonBotGuildData(guildId) {
   try {
     const dataPath = path.join(pythonBotDir, 'data.json');
-    if (!fs.existsSync(dataPath)) return null;
-    const all = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+    if (!fsSync.existsSync(dataPath)) return null;
+    const all = JSON.parse(fsSync.readFileSync(dataPath, 'utf8'));
     return all && typeof all === 'object' ? all[String(guildId)] || null : null;
   } catch {
     return null;
@@ -1959,11 +1959,11 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
     if (saved?.aiJenny) {
       try {
         const cfgDir = path.join(__dirname, '..', 'jenny_configs');
-        fs.mkdirSync(cfgDir, { recursive: true });
+        fsSync.mkdirSync(cfgDir, { recursive: true });
         const cfgPath = path.join(cfgDir, `${req.guild.id}.json`);
         let existingPy = {};
-        if (fs.existsSync(cfgPath)) {
-          existingPy = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+        if (fsSync.existsSync(cfgPath)) {
+          existingPy = JSON.parse(fsSync.readFileSync(cfgPath, 'utf8'));
         }
         const ai = saved.aiJenny;
         const modeMap = { mention: 'mention_only', channels: 'selected_channel', both: 'both' };
@@ -1977,7 +1977,7 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
           memory_enabled: Boolean(ai.memoryEnabled),
           personality: ai.personality || existingPy.personality || 'friendly and helpful'
         };
-        fs.writeFileSync(cfgPath, JSON.stringify(updatedPy, null, 2), 'utf8');
+        fsSync.writeFileSync(cfgPath, JSON.stringify(updatedPy, null, 2), 'utf8');
       } catch (syncErr) {
         console.warn('AI Jenny config file sync skipped:', syncErr.message);
       }
@@ -2194,11 +2194,15 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: 'Internal server error.' });
 });
 
+// Never let one failed Discord reply or stray promise crash the whole bot + dashboard.
+client.on(Events.Error, err => console.error('[discord client error]', err?.message || err));
+process.on('unhandledRejection', err => console.error('[unhandledRejection]', err?.message || err));
+
 registerLoggingHandlers(client, fetchSettings);
 registerAutoRoleHandlers(client, fetchSettings, saveAutoRoleState);
 registerAutoReactHandlers(client, fetchSettings);
 registerAiJennyHandlers(client, fetchSettings);
-registerAntiRaidHandlers(client);
+registerAntiRaidHandlers(client, fetchSettings);
 
 const lastStickyMsgIds = new Map(); // channelId -> messageId
 const stickyTimers = new Map(); // channelId -> timeoutId
