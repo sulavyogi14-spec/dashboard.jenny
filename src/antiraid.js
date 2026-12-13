@@ -46,30 +46,57 @@ function saveJson(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
 }
 
-function getAntiRaidConfig(guildId) {
-  const all = loadJson(CFG_FILE, {});
-  const gid = String(guildId);
+// Settings now come from the SAME database the website saves to (via fetchSettings),
+// so toggling Anti-Raid on the dashboard changes the bot's behaviour immediately.
+let fetchSettingsRef = null;
+const cfgCache = new Map(); // guildId -> { at, cfg }
+const CFG_TTL_MS = 5000;
+
+function mapDashboardConfig(ar) {
   const def = buildDefault(false);
-  const cur = all[gid] && typeof all[gid] === 'object' ? all[gid] : {};
-  return {
+  const src = ar && typeof ar === 'object' ? ar : {};
+  const mods = src.mods && typeof src.mods === 'object' ? src.mods : {};
+  const on = src.on === true || src.enabled === true;
+  const pick = key => ({ ...def[key], ...(src[key] && typeof src[key] === 'object' ? src[key] : {}), ...(mods[key] || {}) });
+  const cfg = {
     ...def,
-    ...cur,
-    bypass: { ...def.bypass, ...(cur.bypass || {}) },
-    spam: { ...def.spam, ...(cur.spam || {}) },
-    mentions: { ...def.mentions, ...(cur.mentions || {}) },
-    channels: { ...def.channels, ...(cur.channels || {}) },
-    roles: { ...def.roles, ...(cur.roles || {}) },
-    raids: { ...def.raids, ...(cur.raids || {}) },
-    bots: { ...def.bots, ...(cur.bots || {}) },
-    nsfw: { ...def.nsfw, ...(cur.nsfw || {}) }
+    on,
+    log: src.log || src.logChannelId || null,
+    trust_users: Array.isArray(src.trust_users) ? src.trust_users.map(String) : [],
+    trust_roles: [...new Set([...(src.trust_roles || []), ...(src.bypassRoleIds || [])].map(String))],
+    bypass: { ...def.bypass, ...(src.bypass || {}) },
+    spam: pick('spam'),
+    mentions: pick('mentions'),
+    channels: pick('channels'),
+    roles: pick('roles'),
+    raids: pick('raids'),
+    bots: pick('bots'),
+    nsfw: pick('nsfw')
   };
+  // Dashboard "Join Flood" fields apply to the raid module unless it has its own values.
+  if (src.joinLimit && !mods.raids?.limit) cfg.raids.limit = Number(src.joinLimit);
+  if (src.timeWindowSec && !mods.raids?.seconds) cfg.raids.seconds = Number(src.timeWindowSec);
+  if (src.minAccountAgeDays !== undefined && !mods.raids?.age) cfg.raids.age = Number(src.minAccountAgeDays) * 24;
+  if (src.action && src.action !== 'lockdown' && !mods.raids?.action) cfg.raids.action = src.action;
+  return cfg;
 }
 
-function saveAntiRaidConfig(guildId, nextCfg) {
-  const all = loadJson(CFG_FILE, {});
-  all[String(guildId)] = nextCfg;
-  saveJson(CFG_FILE, all);
-  return nextCfg;
+async function getAntiRaidConfig(guildId) {
+  const gid = String(guildId);
+  const hit = cfgCache.get(gid);
+  if (hit && Date.now() - hit.at < CFG_TTL_MS) return hit.cfg;
+  let cfg = buildDefault(false);
+  try {
+    if (fetchSettingsRef) {
+      const settings = await fetchSettingsRef(gid);
+      cfg = mapDashboardConfig(settings?.antiRaid);
+    }
+  } catch (e) {
+    console.error('[antiraid] could not load settings:', e?.message || e);
+    if (hit) return hit.cfg;
+  }
+  cfgCache.set(gid, { at: Date.now(), cfg });
+  return cfg;
 }
 
 const hits = new Map();
@@ -120,7 +147,7 @@ async function sendAlert(guild, title, who, why) {
   log[gid] = entries.slice(-15);
   saveJson(LOG_FILE, log);
 
-  const c = getAntiRaidConfig(guild.id);
+  const c = await getAntiRaidConfig(guild.id);
   if (!c.log) return;
   const ch = guild.channels.cache.get(String(c.log));
   if (!ch?.isTextBased()) return;
@@ -140,10 +167,11 @@ async function findAuditActor(guild, type, targetId) {
   }
 }
 
-function registerAntiRaidHandlers(client) {
+function registerAntiRaidHandlers(client, fetchSettings) {
+  fetchSettingsRef = fetchSettings;
   client.on(Events.MessageCreate, async message => {
     if (!message.guild || message.author.bot || !message.member) return;
-    const c = getAntiRaidConfig(message.guild.id);
+    const c = await getAntiRaidConfig(message.guild.id);
     if (!c.on || isTrusted(message.member, c)) return;
 
     const s = c.spam;
@@ -169,7 +197,7 @@ function registerAntiRaidHandlers(client) {
   });
 
   async function handleBurst(guild, modKey, auditType, targetId, label) {
-    const c = getAntiRaidConfig(guild.id);
+    const c = await getAntiRaidConfig(guild.id);
     const s = c[modKey];
     if (!c.on || !s?.on) return;
     const actor = await findAuditActor(guild, auditType, targetId);
@@ -190,7 +218,7 @@ function registerAntiRaidHandlers(client) {
   client.on(Events.RoleDelete, r => handleBurst(r.guild, 'roles', AuditLogEvent.RoleDelete, r.id, 'role changes'));
 
   client.on(Events.RoleUpdate, async (before, after) => {
-    const c = getAntiRaidConfig(after.guild.id);
+    const c = await getAntiRaidConfig(after.guild.id);
     if (!c.on || !c.roles.on || !c.roles.guard) return;
     const gained = DANGER_PERMS.filter(p => after.permissions.has(p) && !before.permissions.has(p));
     if (!gained.length) return;
@@ -204,7 +232,7 @@ function registerAntiRaidHandlers(client) {
   });
 
   client.on(Events.GuildMemberAdd, async member => {
-    const c = getAntiRaidConfig(member.guild.id);
+    const c = await getAntiRaidConfig(member.guild.id);
     if (!c.on || isTrusted(member, c, !member.user.bot)) return;
 
     if (member.user.bot) {
@@ -240,4 +268,4 @@ function registerAntiRaidHandlers(client) {
   });
 }
 
-module.exports = { registerAntiRaidHandlers, getAntiRaidConfig, saveAntiRaidConfig };
+module.exports = { registerAntiRaidHandlers, getAntiRaidConfig };

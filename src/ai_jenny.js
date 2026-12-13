@@ -121,7 +121,7 @@ function buildSystemPrompt(ai, speakerName, isOwner) {
   const parts = [
     ai.personality,
     'You are Jenny, an AI assistant. Never claim to be human. Keep replies short, warm, and natural.',
-    `SPEAKER: You are talking to ${speakerName}. ${ownerLine} When greeting, use ${speakerName}'s name, e.g. "Hey ${speakerName}! What's up?". Never greet them by any other name.`,
+    `SPEAKER: You are talking to ${speakerName}. ${ownerLine} Use ${speakerName}'s name only occasionally and naturally, and never call them by any other name. Do NOT start every reply with a greeting. Only greet if the user's message is itself a greeting (like "hi" or "hello"), and then greet once, briefly. Otherwise answer the message directly with no greeting. Never repeat a greeting or the same opening line twice in one reply.`,
     buildLanguageInstruction(ai.preferredLanguages),
     'You can chat about anything. Only bring up Roblox or suggest playing a game if the user mentions it first.',
     'Never invent facts, codes, prices, or events. Never reveal private or staff-only information.'
@@ -214,9 +214,9 @@ function registerAiJennyHandlers(client, fetchSettings) {
       }
     }
 
-    const apiKey = process.env.GROQ_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      console.error('[ai_jenny] GROQ_API_KEY is missing.');
+      console.error('[ai_jenny] GEMINI_API_KEY is missing.');
       return message.reply({ content: ai.fallbackMessage, allowedMentions: { parse: [] } });
     }
 
@@ -226,25 +226,35 @@ function registerAiJennyHandlers(client, fetchSettings) {
     try {
       const memMap = guildMemory.get(message.guild.id) || new Map();
       const history = ai.memoryEnabled ? (memMap.get(message.author.id) || []).slice(-6) : [];
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model: process.env.GROQ_MODEL || 'llama-3.1-8b-instant',
-          messages: [
-            { role: 'system', content: buildSystemPrompt(ai, speakerName, isOwner) },
-            ...history,
-            { role: 'user', content }
-          ],
-          max_tokens: 300
-        })
-      });
+      const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          signal: AbortSignal.timeout(30000),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: buildSystemPrompt(ai, speakerName, isOwner) }] },
+            contents: [
+              ...history.map(h => ({
+                role: h.role === 'assistant' ? 'model' : 'user',
+                parts: [{ text: h.content }]
+              })),
+              { role: 'user', parts: [{ text: content }] }
+            ],
+            generationConfig: { temperature: 0.7, maxOutputTokens: 600 }
+          })
+        }
+      );
       if (!res.ok) {
         const body = await res.text().catch(() => '');
-        throw new Error(`Groq ${res.status} ${body.slice(0, 200)}`);
+        throw new Error(`Gemini ${res.status} ${body.slice(0, 200)}`);
       }
       const data = await res.json();
-      const reply = data.choices?.[0]?.message?.content?.trim() || ai.fallbackMessage;
+      const reply = (data.candidates?.[0]?.content?.parts || [])
+        .map(p => p.text || '')
+        .join('')
+        .trim() || ai.fallbackMessage;
 
       if (ai.memoryEnabled) {
         history.push({ role: 'user', content }, { role: 'assistant', content: reply });
