@@ -537,5 +537,13 @@
       "text_message": "Welcome to {server}, {user}!",
       "banner_url": ""
     }
+  },
+  "1568229026018099220": {
+    "memberEvents": [
+      {
+        "ts": 1797146369372,
+        "type": "join"
+      }
+    ]
   }
 }
