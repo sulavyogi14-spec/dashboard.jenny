@@ -1088,21 +1088,23 @@ async function sendItemPayload(target, item, member, extra = {}) {
     });
   }
 
-  // Discohook order: message text -> image (GIF / banner) -> embed (title, description, thumbnail, author...)
+  // The banner / GIF / image goes inside the embed, like it always did.
   const embed = buildEmbedFromItem(item, member, extra);
   const files = [];
-  if (item.visualMode === 'banner') {
+  if (item.visualMode === 'banner' && !item.embed?.imageUrl) {
     const bannerFile = await makeBannerFile(item, member);
-    if (bannerFile) files.push(bannerFile);
-  } else if (item.visualMode === 'media') {
-    const resolved = resolveMediaAttachment(item.mediaUrl);
+    if (bannerFile) {
+      files.push(bannerFile);
+      embed.setImage('attachment://welcome-banner.png');
+    }
+  } else if (item.visualMode !== 'none') {
+    const resolved = resolveMediaAttachment(item.mediaUrl || item.embed?.imageUrl);
     if (resolved) {
       if (resolved.isLocal) {
         files.push({ attachment: resolved.attachment, name: resolved.name });
+        embed.setImage(`attachment://${resolved.name}`);
       } else {
-        const fetched = await fetchRemoteImage(resolved.attachment);
-        if (fetched) files.push(fetched);
-        else embed.setImage(resolved.attachment); // could not download it: let Discord try the link itself
+        embed.setImage(resolved.attachment);
       }
     }
   }
@@ -2497,34 +2499,51 @@ client.on(Events.MessageCreate, async message => {
   if (!message.author.bot) {
     const lower = (message.content || '').toLowerCase();
     for (const tr of mc.triggers || []) {
-      if (Array.isArray(tr.channelIds) && tr.channelIds.length > 0 && !tr.channelIds.includes(message.channel.id)) {
+      // The dashboard saves { word, reply }; older data used { trigger, response }. Accept both.
+      const word = String(tr.word ?? tr.trigger ?? '').trim();
+      const replyText = String(tr.reply ?? tr.response ?? '');
+      const imageRaw = String(tr.imageUrl || '').trim();
+      if (!word || (!replyText && !imageRaw)) continue;
+      if (Array.isArray(tr.channelIds) && tr.channelIds.length > 0 && !tr.channelIds.map(String).includes(message.channel.id)) {
         continue;
       }
-      if (tr.trigger && tr.response && lower.includes(String(tr.trigger).toLowerCase())) {
-        const rawImg = String(tr.imageUrl || '').trim();
-        await ensureUploadsOnDisk([rawImg]);
-        let fileArg = '';
-        if (rawImg.startsWith('/uploads/')) {
-          const localPath = path.join(uploadFolder, path.basename(rawImg));
-          if (fsSync.existsSync(localPath)) fileArg = localPath;
-        } else {
-          fileArg = normalizeUrl(rawImg);
-        }
-        const msgPayload = {
-          content: String(tr.response).slice(0, 1900),
-          ...(fileArg ? { files: [fileArg] } : {}),
-          allowedMentions: { parse: [] }
-        };
-        const targetCh = tr.replyChannelId && tr.replyChannelId !== message.channel.id
-          ? message.guild.channels.cache.get(tr.replyChannelId)
-          : null;
-        if (targetCh && targetCh.isTextBased()) {
-          await targetCh.send(msgPayload).catch(() => null);
-        } else {
-          await message.reply(msgPayload).catch(() => null);
-        }
-        break;
+      if (!lower.includes(word.toLowerCase())) continue;
+
+      await ensureUploadsOnDisk([imageRaw]);
+      let fileArg = '';
+      if (imageRaw.startsWith('/uploads/')) {
+        const localPath = path.join(uploadFolder, path.basename(imageRaw));
+        if (fsSync.existsSync(localPath)) fileArg = localPath;
+      } else if (imageRaw) {
+        try {
+          const u = new URL(imageRaw);
+          if (u.pathname.startsWith('/uploads/')) {
+            const localPath = path.join(uploadFolder, path.basename(decodeURIComponent(u.pathname)));
+            fileArg = fsSync.existsSync(localPath) ? localPath : normalizeUrl(imageRaw);
+          } else {
+            fileArg = normalizeUrl(imageRaw);
+          }
+        } catch { fileArg = ''; }
       }
+      const text = interpolate(replyText, message.member, { guildName: message.guild.name, memberCount: message.guild.memberCount })
+        .replaceAll('{channel}', `<#${message.channel.id}>`)
+        .slice(0, 1900);
+      const msgPayload = {
+        ...(text ? { content: text } : {}),
+        ...(fileArg ? { files: [fileArg] } : {}),
+        allowedMentions: { parse: [], users: [message.author.id] }
+      };
+      if (!msgPayload.content && !msgPayload.files) continue;
+      const targetCh = tr.replyChannelId && String(tr.replyChannelId) !== message.channel.id
+        ? message.guild.channels.cache.get(String(tr.replyChannelId))
+        : null;
+      try {
+        if (targetCh && targetCh.isTextBased()) await targetCh.send(msgPayload);
+        else await message.reply(msgPayload);
+      } catch (err) {
+        console.error(`[trigger] could not reply to "${word}" in ${message.channel.id}:`, err?.message || err);
+      }
+      break;
     }
   }
 

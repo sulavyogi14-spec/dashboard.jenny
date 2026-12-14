@@ -1,6 +1,65 @@
 const { Events, PermissionsBitField } = require('discord.js');
 const { ID_PATTERN } = require('./utils');
 
+// Models are tried in this order. GEMINI_MODEL (from .env) goes first; if Google says it does not exist
+// or is overloaded, the next one is tried automatically.
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+
+async function askGemini(apiKey, body) {
+  const wanted = String(process.env.GEMINI_MODEL || '').trim();
+  const models = [...new Set([wanted, ...FALLBACK_MODELS].filter(Boolean))];
+  let lastError = null;
+  for (const model of models) {
+    const payload = JSON.parse(JSON.stringify(body));
+    // Gemini 3+ ignores temperature (and can answer HTTP 400 if it is sent), so only older models get it.
+    if (/gemini-[3-9]/.test(model)) delete payload.generationConfig.temperature;
+    // 2.5 models "think" first and can use up the whole answer budget, which gives an empty reply.
+    if (/2\.5/.test(model)) payload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          signal: AbortSignal.timeout(30000),
+          body: JSON.stringify(payload)
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+        if (text) return text;
+        lastError = new Error(`Gemini ${model} returned an empty answer (${data.candidates?.[0]?.finishReason || data.promptFeedback?.blockReason || 'no reason'})`);
+        console.error(`[ai_jenny] ${lastError.message}`);
+        continue;
+      }
+      const errText = await res.text().catch(() => '');
+      lastError = new Error(`Gemini ${model} ${res.status} ${errText.slice(0, 200)}`);
+      console.error(`[ai_jenny] ${lastError.message}`);
+      if ([400, 404, 429, 500, 503].includes(res.status)) continue; // try the next model
+      break; // 401/403: the API key itself is the problem
+    } catch (e) {
+      lastError = e;
+      console.error(`[ai_jenny] request to ${model} failed:`, e?.message || e);
+    }
+  }
+  throw lastError || new Error('No Gemini model answered.');
+}
+
+// True when one of the dashboard's Word / Prompt auto-triggers will answer this message.
+// Those answers win, so the AI stays quiet instead of answering the same message a second time.
+function triggerWillAnswer(settings, message) {
+  const lower = String(message.content || '').toLowerCase();
+  for (const tr of settings?.messagesConfig?.triggers || []) {
+    const word = String(tr.word ?? tr.trigger ?? '').trim().toLowerCase();
+    const hasReply = Boolean(String(tr.reply ?? tr.response ?? '').trim() || String(tr.imageUrl || '').trim());
+    if (!word || !hasReply || !lower.includes(word)) continue;
+    if (Array.isArray(tr.channelIds) && tr.channelIds.length && !tr.channelIds.map(String).includes(message.channel.id)) continue;
+    return true;
+  }
+  return false;
+}
+
 const CRISIS_PHRASES = ['suicide', 'kill myself', 'self harm', 'end my life'];
 
 function defaultAiJennyConfig() {
@@ -36,8 +95,11 @@ function sanitizeAiJennyConfig(raw) {
   const cleanIds = arr => Array.isArray(arr) ? [...new Set(arr.map(String).filter(id => ID_PATTERN.test(id)))].slice(0, 50) : [];
 
   const autoReplyChannelIds = cleanIds(src.autoReplyChannelIds);
-  let autoReplyEnabled = src.autoReplyEnabled === true && autoReplyChannelIds.length > 0;
   let replyMode = ['mention', 'channels', 'both'].includes(src.replyMode) ? src.replyMode : 'mention';
+  // Choosing channels (mode "channels"/"both") or flipping the Auto-Reply switch both mean the same thing:
+  // answer in the selected channels. Previously BOTH had to be set, so one of them alone did nothing.
+  let autoReplyEnabled = (src.autoReplyEnabled === true || replyMode !== 'mention') && autoReplyChannelIds.length > 0;
+  if (autoReplyEnabled && replyMode === 'mention') replyMode = 'both';
   if (!autoReplyChannelIds.length) {
     autoReplyEnabled = false;
     replyMode = 'mention';
@@ -140,7 +202,7 @@ function registerAiJennyHandlers(client, fetchSettings) {
     return;
   }
 
-  console.log(`[ai_jenny] ready | pid=${process.pid} | model=${process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'} | host=${require('os').hostname()}`);
+  console.log(`[ai_jenny] ready | pid=${process.pid} | model=${process.env.GEMINI_MODEL || FALLBACK_MODELS[0]} | key=${process.env.GEMINI_API_KEY ? 'set' : 'MISSING'} | host=${require('os').hostname()}`);
 
   client.on(Events.MessageCreate, async message => {
     if (!message.guild || message.author.bot) return;
@@ -150,9 +212,13 @@ function registerAiJennyHandlers(client, fetchSettings) {
     handledOrder.push(message.id);
     while (handledOrder.length > 2000) handledMessageIds.delete(handledOrder.shift());
 
+    const mentionedEarly = message.mentions.has(client.user);
     const settings = await fetchSettings(message.guild.id).catch(() => null);
     const ai = settings?.aiJenny;
-    if (!ai?.enabled || ai.modPaused) return;
+    if (!ai?.enabled || ai.modPaused) {
+      if (mentionedEarly) console.log(`[ai_jenny] mentioned in ${message.guild.id} but AI Jenny is ${ai?.modPaused ? 'paused by a moderator' : 'turned OFF'} in the dashboard.`);
+      return;
+    }
 
     if (ai.excludedChannelIds.includes(message.channel.id)) return;
     if (message.channel.parentId && ai.excludedCategoryIds.includes(message.channel.parentId)) return;
@@ -161,20 +227,28 @@ function registerAiJennyHandlers(client, fetchSettings) {
     const isReplyToBot = message.reference?.messageId
       ? (await message.channel.messages.fetch(message.reference.messageId).catch(() => null))?.author?.id === client.user.id
       : false;
-    const isAutoChannel = ai.autoReplyEnabled && ai.autoReplyChannelIds.includes(message.channel.id);
+    // A selected auto-reply channel counts when the mode is "channels"/"both" OR the Auto-Reply switch is on.
+    const isAutoChannel = ai.autoReplyChannelIds.includes(message.channel.id) &&
+      (ai.autoReplyEnabled || ai.replyMode === 'channels' || ai.replyMode === 'both');
 
     const shouldReply =
       (ai.replyMode === 'mention' && (isMentioned || isReplyToBot)) ||
       (ai.replyMode === 'channels' && isAutoChannel) ||
       (ai.replyMode === 'both' && (isMentioned || isReplyToBot || isAutoChannel));
 
-    if (!shouldReply) return;
+    if (!shouldReply) {
+      if (isMentioned) console.log(`[ai_jenny] mentioned but replyMode is "${ai.replyMode}" and this channel is not an auto-reply channel.`);
+      return;
+    }
+
+    // A keyword auto-trigger from the dashboard already answers this message.
+    if (triggerWillAnswer(settings, message)) return;
 
     // Remove both <@id> and <@!id> mention formats.
     const content = (message.content || '')
       .replace(new RegExp(`<@!?${client.user.id}>`, 'g'), '')
       .trim();
-    if (!content) return;
+    if (!content) return message.reply({ content: 'Yes? How can I help you?', allowedMentions: { parse: [] } }).catch(() => null);
     const lower = content.toLowerCase();
 
     if (CRISIS_PHRASES.some(p => lower.includes(p))) {
@@ -228,35 +302,18 @@ function registerAiJennyHandlers(client, fetchSettings) {
     try {
       const memMap = guildMemory.get(message.guild.id) || new Map();
       const history = ai.memoryEnabled ? (memMap.get(message.author.id) || []).slice(-6) : [];
-      const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          signal: AbortSignal.timeout(30000),
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: buildSystemPrompt(ai, speakerName, isOwner) }] },
-            contents: [
-              ...history.map(h => ({
-                role: h.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: h.content }]
-              })),
-              { role: 'user', parts: [{ text: content }] }
-            ],
-            generationConfig: { temperature: 0.7, maxOutputTokens: 600 }
-          })
-        }
-      );
-      if (!res.ok) {
-        const body = await res.text().catch(() => '');
-        throw new Error(`Gemini ${res.status} ${body.slice(0, 200)}`);
-      }
-      const data = await res.json();
-      const reply = (data.candidates?.[0]?.content?.parts || [])
-        .map(p => p.text || '')
-        .join('')
-        .trim() || ai.fallbackMessage;
+      message.channel.sendTyping().catch(() => null);
+      const reply = await askGemini(apiKey, {
+        systemInstruction: { parts: [{ text: buildSystemPrompt(ai, speakerName, isOwner) }] },
+        contents: [
+          ...history.map(h => ({
+            role: h.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: h.content }]
+          })),
+          { role: 'user', parts: [{ text: content }] }
+        ],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 800 }
+      });
 
       if (ai.memoryEnabled) {
         history.push({ role: 'user', content }, { role: 'assistant', content: reply });
