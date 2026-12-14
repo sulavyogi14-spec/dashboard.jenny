@@ -2184,6 +2184,8 @@ app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, as
     const baseColor = HEX_COLOR_PATTERN.test(String(raw.color || '')) ? raw.color : '#5865f2';
     const MAX_IMAGES = 40;
     const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+    // 'above' = images are sent as pictures before the embed (above its title); 'below' = inside the embed, under the description.
+    const imagePosition = raw.imagePosition === 'above' ? 'above' : 'below';
 
     // ---- Normal message text (outside the embed) ----
     const content = typeof req.body.content === 'string' ? req.body.content.trim().slice(0, 2000) : '';
@@ -2193,6 +2195,8 @@ app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, as
       .map(v => String(v || '').trim())
       .filter(Boolean)
       .slice(0, MAX_IMAGES);
+
+    await ensureUploadsOnDisk(rawImages);
 
     // If the dashboard has a real public address, Discord loads uploads from there.
     // On localhost, uploads are attached straight from disk instead.
@@ -2204,9 +2208,30 @@ app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, as
 
     // items: { ref: url or attachment://name, file?: { attachment, name } }
     const items = [];
+    const aboveFiles = []; // { attachment: path | Buffer, name, size }
     let totalBytes = 0;
     for (const [idx, src] of rawImages.entries()) {
       const localFile = toLocalUploadPath(src);
+      if (imagePosition === 'above') {
+        const safeName = n => `img-${idx + 1}-${String(n).replace(/[^A-Za-z0-9._-]/g, '_')}`;
+        if (localFile) {
+          let size = 0;
+          try { size = fsSync.statSync(localFile).size; } catch { /* ignore */ }
+          totalBytes += size;
+          if (totalBytes > MAX_TOTAL_BYTES) {
+            return res.status(400).json({ error: 'Uploaded images are over the 50 MB total limit.' });
+          }
+          aboveFiles.push({ attachment: localFile, name: safeName(path.basename(localFile)), size });
+          continue;
+        }
+        const remote = normalizeUrl(src);
+        if (remote && !remote.startsWith('/uploads/')) {
+          const fetched = await fetchRemoteImage(remote);
+          if (fetched) aboveFiles.push({ attachment: fetched.attachment, name: safeName(fetched.name), size: fetched.attachment.length });
+          else items.push({ ref: remote }); // could not download: Discord shows it inside the embed instead
+        }
+        continue;
+      }
       if (localFile) {
         try { totalBytes += fsSync.statSync(localFile).size; } catch { /* ignore */ }
         if (totalBytes > MAX_TOTAL_BYTES) {
@@ -2260,7 +2285,7 @@ app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, as
     }
 
     const embedIsEmpty = !raw.title && !raw.description && !raw.authorName && !raw.footerText &&
-      !thumbnailUrl && !items.length && !(embed.data.fields || []).length;
+      !thumbnailUrl && !items.length && !aboveFiles.length && !(embed.data.fields || []).length;
     if (embedIsEmpty && !content) {
       return res.status(400).json({ error: 'Add some message text, an embed, or an image first.' });
     }
@@ -2289,6 +2314,22 @@ app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, as
       });
       return { content: '', embeds, files };
     });
+
+    // 'Above' pictures: attached to the first message (up to 10 per message), shown under the text and above the embed.
+    if (aboveFiles.length) {
+      const groups = [];
+      let cur = [];
+      let curBytes = 0;
+      for (const f of aboveFiles) {
+        if (cur.length && (cur.length >= 10 || curBytes + f.size > 8 * 1024 * 1024)) { groups.push(cur); cur = []; curBytes = 0; }
+        cur.push({ attachment: f.attachment, name: f.name });
+        curBytes += f.size;
+      }
+      if (cur.length) groups.push(cur);
+      messages[0].files = [...messages[0].files, ...groups[0]];
+      const extra = groups.slice(1).map(files => ({ content: '', embeds: [], files }));
+      messages.splice(1, 0, ...extra);
+    }
 
     // @everyone / @here / roles / users in the normal message text really ping.
     const allowedMentions = { parse: ['everyone', 'roles', 'users'] };
@@ -2321,7 +2362,7 @@ app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, as
           payloadJson.attachments = msg.files.map((f, i) => ({ id: i, filename: f.name }));
           form.append('payload_json', JSON.stringify(payloadJson));
           msg.files.forEach((f, i) => {
-            form.append(`files[${i}]`, new Blob([fsSync.readFileSync(f.attachment)]), f.name);
+            form.append(`files[${i}]`, new Blob([Buffer.isBuffer(f.attachment) ? f.attachment : fsSync.readFileSync(f.attachment)]), f.name);
           });
           fetchOptions = { method: 'POST', body: form };
         } else {

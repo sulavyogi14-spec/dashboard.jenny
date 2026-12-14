@@ -2684,6 +2684,15 @@
                     <input id="ebThumbUrl" type="url" placeholder="Thumbnail URL">
                   </div>
 
+                  <div class="field" id="ebImagePosWrap">
+                    <label for="ebImagePos">Where should the image(s) go?</label>
+                    <select id="ebImagePos">
+                      <option value="below">Below the description (inside the embed)</option>
+                      <option value="above">Above the embed (before the title and description)</option>
+                    </select>
+                    <small style="color:var(--muted);">Discord always draws an embed's own image at the bottom of the embed. "Above" sends your images as pictures right before the embed, under the message text, so they sit above the title.</small>
+                  </div>
+
                   <div class="field">
                     <label for="ebImageUrl">Image URL</label>
                     <input id="ebImageUrl" type="url" placeholder="Image URL">
@@ -2744,7 +2753,15 @@
                       <button type="button" class="pill-btn dark" id="ebImportToggleBtn">📥 Paste embed code</button>
                     </div>
                     <div id="ebImportBox" hidden style="margin-top:10px;">
-                      <textarea id="ebImportText" rows="8" placeholder="Paste embed code here..." style="width:100%;"></textarea>
+                      <textarea id="ebImportText" rows="8" placeholder="Paste embed code here... or paste image links, one per line" style="width:100%;"></textarea>
+                      <div style="margin-top:10px;">
+                        <label style="font-size:13px;font-weight:600;">Import images from your device</label>
+                        <div class="pill-row" style="margin-top:6px;">
+                          <input id="ebImportFiles" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="max-width:250px;">
+                          <button type="button" class="pill-btn blue" id="ebImportFilesBtn">📥 Import images</button>
+                        </div>
+                        <small style="color:var(--muted);">Imported images are uploaded and added to this embed's image list. Pasting just image links in the box above also works.</small>
+                      </div>
                       <div class="pill-row" style="margin-top:8px;">
                         <button type="button" class="pill-btn blue" id="ebImportApplyBtn">Load embed</button>
                         <button type="button" class="pill-btn dark" id="ebImportCancelBtn">Cancel</button>
@@ -3749,6 +3766,7 @@
     const ebState = {
       content: '',
       images: [],
+      imagePosition: 'below',
       title: '',
       description: '',
       color: '#1ea7ff',
@@ -4187,12 +4205,34 @@
       }
 
       // Image / banner sits between the message text and the embed, like Discord shows attachments
-      if (!opts.plainTextOnly && (opts.aboveNode || opts.aboveImageUrl)) {
+      if (!opts.plainTextOnly && (opts.aboveNode || opts.aboveImageUrl || (opts.aboveImages && opts.aboveImages.length))) {
         const holder = document.createElement('div');
         holder.className = 'discord-above-media';
         holder.style.cssText = 'margin:4px 0 6px;max-width:100%;';
         const aboveSrc = safeImageUrl(opts.aboveImageUrl);
-        if (opts.aboveNode) holder.appendChild(opts.aboveNode);
+        const aboveList = (opts.aboveImages || []).map(safeImageUrl).filter(Boolean);
+        if (aboveList.length) {
+          const shown = aboveList.slice(0, 4);
+          if (shown.length === 1) {
+            const img = document.createElement('img');
+            img.className = 'discord-embed-image';
+            img.style.cssText = 'max-width:100%;max-height:300px;border-radius:8px;display:block;';
+            img.src = shown[0];
+            img.alt = '';
+            holder.appendChild(img);
+          } else {
+            const gal = document.createElement('div');
+            gal.className = `discord-gallery n${shown.length}`;
+            for (const src of shown) { const gi = document.createElement('img'); gi.src = src; gi.alt = ''; gal.appendChild(gi); }
+            holder.appendChild(gal);
+          }
+          if (aboveList.length > 4) {
+            const more = document.createElement('div');
+            more.style.cssText = 'color:#b5bac1;font-size:12px;margin-top:4px;';
+            more.textContent = `+${aboveList.length - 4} more picture${aboveList.length - 4 === 1 ? '' : 's'}`;
+            holder.appendChild(more);
+          }
+        } else if (opts.aboveNode) holder.appendChild(opts.aboveNode);
         else if (aboveSrc) {
           const img = document.createElement('img');
           img.className = 'discord-embed-image';
@@ -5084,7 +5124,6 @@
 
       const isText = msg.messageMode === 'text';
       const mediaUrl = msg.visualMode === 'media' ? (msg.mediaUrl || '') : '';
-      const bannerNode = (!isText && msg.visualMode === 'banner') ? buildBannerCard(msg, sampleReplace, false) : null;
 
       renderDiscordPreview(previewContainer, {
         plainTextOnly: isText,
@@ -5096,9 +5135,7 @@
         title: sampleReplace(msg.embed?.title || msg.bannerText || ''),
         description: sampleReplace(msg.embed?.description || msg.textContent || ''),
         thumbnailUrl: msg.embed?.thumbnailUrl || '',
-        imageUrl: isText ? mediaUrl : (msg.embed?.imageUrl || ''),
-        aboveImageUrl: isText ? '' : mediaUrl,
-        aboveNode: bannerNode,
+        imageUrl: mediaUrl || (msg.embed?.imageUrl || ''),
         footerText: sampleReplace(msg.embed?.footerText || ''),
         footerIconUrl: msg.embed?.footerIconUrl || '',
         fields: (msg.embed?.fields || []).map(f => ({
@@ -5108,7 +5145,7 @@
         }))
       });
 
-      if (isText && msg.visualMode === 'banner') {
+      if (msg.visualMode === 'banner') {
         const holder = document.createElement('div');
         holder.style.marginTop = '10px';
         holder.appendChild(buildBannerCard(msg, sampleReplace, false));
@@ -5268,9 +5305,11 @@
 
 
    function renderEmbedBuilderPreview() {
+      const above = ebState.imagePosition === 'above';
       renderDiscordPreview(document.getElementById('ebLivePreview'), {
         plainTextOnly: false,
-        ...ebState
+        ...ebState,
+        ...(above ? { imageUrl: '', images: [], aboveImages: ebAllImages(false) } : {})
       });
     }
 
@@ -6039,19 +6078,27 @@
       if (ebState.description) e.description = ebState.description;
       e.color = parseInt(hex.slice(1), 16);
       if (ebState.thumbnailUrl) e.thumbnail = { url: ebState.thumbnailUrl };
-      if (imgs[0]) e.image = { url: imgs[0] };
+      if (imgs[0] && ebState.imagePosition !== 'above') e.image = { url: imgs[0] };
       if (ebState.authorName) e.author = { name: ebState.authorName, ...(ebState.authorIconUrl ? { icon_url: ebState.authorIconUrl } : {}) };
       if (ebState.footerText) e.footer = { text: ebState.footerText, ...(ebState.footerIconUrl ? { icon_url: ebState.footerIconUrl } : {}) };
       if (ebState.fields.length) e.fields = ebState.fields.map(f => ({ name: f.name, value: f.value, inline: f.inline === true }));
       const embeds = [e];
       // Discord merges embeds that share the same `url` into one picture grid (4 per grid).
-      if (imgs.length > 1) {
+      if (imgs.length > 1 && ebState.imagePosition !== 'above') {
         const groupUrl = window.location.origin || 'https://discord.com';
         e.url = groupUrl;
         for (const extra of imgs.slice(1, 4)) embeds.push({ url: groupUrl, color: e.color, image: { url: extra } });
       }
       const out = { embeds };
       if (imgs.length > 1) out.images = imgs.slice(1);
+      if (ebState.imagePosition === 'above') {
+        // Images go before the embed, so they are not part of the embed itself.
+        delete e.image; delete e.url;
+        out.embeds = [e];
+        delete out.images;
+        out.images = imgs;
+        out.imagePosition = 'above';
+      }
       if (ebState.content) out.content = ebState.content;
       return out;
     }
@@ -6081,12 +6128,27 @@
         return ok;
       }
     }
+    function ebImportImagesOnly(raw) {
+      const urls = String(raw || '').split(/\s+/).map(s => s.trim()).filter(s => /^https?:\/\//i.test(s));
+      if (!urls.length) return false;
+      for (const u of urls) {
+        if (ebImageCount() >= EB_MAX_IMAGES) break;
+        if (!ebState.imageUrl) { ebState.imageUrl = u; const el = document.getElementById('ebImageUrl'); if (el) el.value = u; }
+        else ebState.images.push(u);
+      }
+      renderEbGallery();
+      renderEmbedBuilderPreview();
+      return true;
+    }
     function applyEmbedImport(raw) {
-      let data = JSON.parse(raw);
+      let data;
+      try { data = JSON.parse(raw); }
+      catch (err) { if (ebImportImagesOnly(raw)) return; throw err; }
       let importedContent = '';
       let importedExtra = [];
       if (Array.isArray(data)) data = data[0];
       const topImages = data && Array.isArray(data.images) ? data.images : null;
+      const importedPos = data && data.imagePosition === 'above' ? 'above' : 'below';
       if (data && typeof data.content === 'string') importedContent = data.content;
       if (data && Array.isArray(data.embeds)) {
         importedExtra = data.embeds.slice(1).map(x => x?.image?.url).filter(u => typeof u === 'string' && /^https?:\/\//i.test(u));
@@ -6095,18 +6157,31 @@
       if (data && data.embed && typeof data.embed === 'object') data = data.embed;
       if (!data || typeof data !== 'object') throw new Error('No embed found in that text.');
       const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
-      const url = v => (typeof v === 'string' && /^https?:\/\//i.test(v) ? v : '');
+      const url = v => {
+        if (typeof v !== 'string') return '';
+        if (/^https?:\/\//i.test(v)) return v;
+        if (v.startsWith('/uploads/')) return window.location.origin + v;
+        return '';
+      };
+      ebState.imagePosition = (data.imagePosition === 'above' || (typeof topImages !== 'undefined' && topImages && importedPos === 'above')) ? 'above' : 'below';
       let color = data.color;
       if (typeof color === 'number') color = '#' + (color & 0xffffff).toString(16).padStart(6, '0');
       if (!/^#[0-9a-fA-F]{6}$/.test(color || '')) color = ebState.color;
       ebState.content = str(importedContent, 2000);
+      const aboveMode = ebState.imagePosition === 'above';
       const extraImgs = (topImages || (Array.isArray(data.images) ? data.images : null) || importedExtra)
-        .filter(u => typeof u === 'string' && /^https?:\/\//i.test(u));
-      ebState.images = extraImgs.slice(0, EB_MAX_IMAGES - 1);
+        .map(url).filter(Boolean);
+      if (aboveMode && topImages) {
+        // exported 'above' code lists every picture in `images`
+        ebState.imageUrl = '';
+        ebState.images = extraImgs.slice(0, EB_MAX_IMAGES);
+      } else {
+        ebState.images = extraImgs.slice(0, EB_MAX_IMAGES - 1);
+      }
       ebState.title = str(data.title, 256);
       ebState.description = str(data.description, 4000);
       ebState.thumbnailUrl = url(data.thumbnailUrl ?? data.thumbnail?.url);
-      ebState.imageUrl = url(data.imageUrl ?? data.image?.url);
+      if (!(aboveMode && topImages)) ebState.imageUrl = url(data.imageUrl ?? data.image?.url);
       ebState.authorName = str(data.authorName ?? data.author?.name, 256);
       ebState.authorIconUrl = url(data.authorIconUrl ?? data.author?.icon_url);
       ebState.footerText = str(data.footerText ?? data.footer?.text, 2048);
@@ -6118,6 +6193,7 @@
       set('ebContent', ebState.content);
       set('ebTitle', ebState.title); set('ebDesc', ebState.description);
       set('ebThumbUrl', ebState.thumbnailUrl); set('ebImageUrl', ebState.imageUrl);
+      set('ebImagePos', ebState.imagePosition);
       set('ebAuthorName', ebState.authorName); set('ebAuthorIconUrl', ebState.authorIconUrl);
       set('ebFooterText', ebState.footerText); set('ebFooterIconUrl', ebState.footerIconUrl);
       setEbColor(color);
@@ -6126,7 +6202,7 @@
       renderEmbedBuilderPreview();
     }
     document.getElementById('ebCopyCodeBtn')?.addEventListener('click', async () => {
-      const ok = await copyToClipboard(JSON.stringify(ebToDiscordJson(), null, 2));
+      const ok = await copyToClipboard(JSON.stringify(ebToDiscordJson(true), null, 2));
       showNotice(document.getElementById('ebShareNotice'), ok ? 'Embed code copied. Paste it into the Embed Builder anywhere to load it.' : 'Could not copy. Select the text manually.', ok ? 'success' : 'error');
     });
     document.getElementById('ebCopyTextBtn')?.addEventListener('click', async () => {
@@ -6233,13 +6309,9 @@
       if (e.key === 'Enter') { e.preventDefault(); document.getElementById('ebGalleryAddUrlBtn')?.click(); }
     });
 
-    document.getElementById('ebGalleryUploadBtn')?.addEventListener('click', async () => {
-      const fileEl = document.getElementById('ebGalleryFile');
-      const notice = document.getElementById('ebGalleryNotice');
-      const btn = document.getElementById('ebGalleryUploadBtn');
-      const files = Array.from(fileEl?.files || []);
+    async function ebUploadFiles(files, notice, btn, fileEl) {
       if (!files.length) return showNotice(notice, 'Choose one or more image files first.', 'error');
-      btn.disabled = true;
+      if (btn) btn.disabled = true;
       let done = 0;
       let skippedSize = 0;
       let skippedCount = 0;
@@ -6260,13 +6332,28 @@
           showNotice(notice, err.message || 'Upload failed.', 'error');
         }
       }
-      btn.disabled = false;
-      fileEl.value = '';
+      if (btn) btn.disabled = false;
+      if (fileEl) fileEl.value = '';
       if (failed) return;
       const notes = [];
       if (skippedSize) notes.push(`${skippedSize} skipped (total size would pass 50 MB)`);
       if (skippedCount) notes.push(`${skippedCount} skipped (max ${EB_MAX_IMAGES} images)`);
       showNotice(notice, `Added ${done} image${done === 1 ? '' : 's'}.${notes.length ? ' ' + notes.join('; ') + '.' : ''}`, notes.length ? 'error' : 'success');
+    }
+
+    document.getElementById('ebGalleryUploadBtn')?.addEventListener('click', () => {
+      const fileEl = document.getElementById('ebGalleryFile');
+      ebUploadFiles(Array.from(fileEl?.files || []), document.getElementById('ebGalleryNotice'), document.getElementById('ebGalleryUploadBtn'), fileEl);
+    });
+
+    document.getElementById('ebImportFilesBtn')?.addEventListener('click', () => {
+      const fileEl = document.getElementById('ebImportFiles');
+      ebUploadFiles(Array.from(fileEl?.files || []), document.getElementById('ebShareNotice'), document.getElementById('ebImportFilesBtn'), fileEl);
+    });
+
+    document.getElementById('ebImagePos')?.addEventListener('change', e => {
+      ebState.imagePosition = e.target.value === 'above' ? 'above' : 'below';
+      renderEmbedBuilderPreview();
     });
 
     // Pure-JS HSL -> hex (h: 0-360, s/l: 0-100). No DOM access needed.
@@ -8710,7 +8797,7 @@
       const GROUPS = [
         { key: 'dest', icon: '📤', title: 'Destination & Send', sub: 'Choose a channel or webhook, then send.', ids: ['ebChannelWrap', 'ebWebhookWrap', 'ebModeChannel', 'ebModeWebhook'] },
         { key: 'content', icon: '📝', title: 'Message, Title, Description & Color', sub: 'Normal message text, embed text and accent color.', ids: ['ebContentWrap', 'ebTitle', 'ebDesc', 'ebColor'] },
-        { key: 'images', icon: '🖼️', title: 'Thumbnail & Images', sub: 'Thumbnail, main image and multi-image gallery.', ids: ['ebThumbUrl', 'ebImageUrl', 'ebGalleryWrap'] },
+        { key: 'images', icon: '🖼️', title: 'Thumbnail & Images', sub: 'Thumbnail, main image and multi-image gallery.', ids: ['ebThumbUrl', 'ebImagePosWrap', 'ebImageUrl', 'ebGalleryWrap'] },
         { key: 'meta', icon: '👤', title: 'Author & Footer', sub: 'Author line and footer text.', ids: ['ebAuthorName', 'ebAuthorIconUrl', 'ebFooterText', 'ebFooterIconUrl'] },
         { key: 'fields', icon: '📋', title: 'Fields', sub: 'Add name/value fields.', ids: ['ebFieldsList', 'ebAddFieldBtn'] },
         { key: 'share', icon: '🔗', title: 'Copy & Paste Embed', sub: 'Copy this embed as text, or paste one to load it.', ids: ['ebShareWrap'] }
