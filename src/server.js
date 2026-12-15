@@ -14,6 +14,7 @@ const multer = require('multer');
 const {
   Client,
   GatewayIntentBits,
+  Partials,
   EmbedBuilder,
   PermissionsBitField,
   ChannelType,
@@ -225,13 +226,14 @@ const intents = [
   GatewayIntentBits.GuildMessages,
   GatewayIntentBits.MessageContent,
   GatewayIntentBits.GuildModeration,
-  GatewayIntentBits.GuildInvites
+  GatewayIntentBits.GuildInvites,
+  GatewayIntentBits.GuildMessageReactions
 ];
 if (process.env.ENABLE_PRESENCE_INTENT === 'true') {
   intents.push(GatewayIntentBits.GuildPresences);
 }
 
-const client = new Client({ intents });
+const client = new Client({ intents, partials: [Partials.Message, Partials.Channel, Partials.Reaction] });
 
 function defaultEventConfig(enabled = false) {
   return { enabled, messages: [], groups: [] };
@@ -2510,6 +2512,48 @@ process.on('unhandledRejection', err => console.error('[unhandledRejection]', er
 registerLoggingHandlers(client, fetchSettings);
 registerAutoRoleHandlers(client, fetchSettings, saveAutoRoleState);
 registerAutoReactHandlers(client, fetchSettings);
+
+// Reaction-style Auto-React panels: react = get role, un-react = lose role
+async function handlePanelReaction(reaction, user, adding) {
+  try {
+    if (user.bot) return;
+    if (reaction.partial) reaction = await reaction.fetch().catch(() => null);
+    if (!reaction) return;
+    const msg = reaction.message.partial ? await reaction.message.fetch().catch(() => null) : reaction.message;
+    const guild = msg?.guild;
+    if (!guild) return;
+    const settings = await fetchSettings(guild.id);
+    const panel = (settings.autoReactPanels || []).find(p => p.messageId === msg.id && p.style === 'reactions');
+    if (!panel) return;
+    const key = emojiKey(reaction.emoji.id ? `<:${reaction.emoji.name}:${reaction.emoji.id}>` : reaction.emoji.name);
+    const choice = panel.choices.find(c => emojiKey(c.emoji) === key);
+    if (!choice) return;
+    const member = await guild.members.fetch(user.id).catch(() => null);
+    const botMember = guild.members.me || await guild.members.fetchMe().catch(() => null);
+    if (!member || !botMember?.permissions.has(PermissionsBitField.Flags.ManageRoles)) return;
+    const role = await guild.roles.fetch(choice.roleId).catch(() => null);
+    if (!isSafeAssignableRole(role, botMember, null)) return;
+    if (adding) {
+      if (panel.requiredRoleId && !member.roles.cache.has(panel.requiredRoleId)) { await reaction.users.remove(user.id).catch(() => null); return; }
+      const mine = panel.choices.map(c => c.roleId).filter(id => member.roles.cache.has(id));
+      if (panel.pickRule === 'max' && mine.length >= panel.maxChoices && !mine.includes(role.id)) { await reaction.users.remove(user.id).catch(() => null); return; }
+      if (panel.pickRule === 'single' && mine.length && !panel.permanent) {
+        for (const id of mine) if (id !== role.id) await member.roles.remove(id).catch(() => null);
+        for (const [, r] of msg.reactions.cache) {
+          if (r.emoji.name === reaction.emoji.name && r.emoji.id === reaction.emoji.id) continue;
+          await r.users.remove(user.id).catch(() => null);
+        }
+      } else if (panel.pickRule === 'single' && mine.length && !mine.includes(role.id)) { await reaction.users.remove(user.id).catch(() => null); return; }
+      await member.roles.add(role).catch(() => null);
+    } else if (!panel.permanent) {
+      await member.roles.remove(role).catch(() => null);
+    }
+  } catch (err) {
+    console.error('[autoreact] reaction handler failed:', err.message);
+  }
+}
+client.on(Events.MessageReactionAdd, (r, u) => handlePanelReaction(r, u, true));
+client.on(Events.MessageReactionRemove, (r, u) => handlePanelReaction(r, u, false));
 registerAiJennyHandlers(client, fetchSettings);
 registerAntiRaidHandlers(client, fetchSettings);
 
@@ -3066,11 +3110,35 @@ app.put('/api/bot-status', requireLogin, requireEditBotAccess, async (req, res) 
   res.json({ success: true, thoughts });
 });
 
+// Turns "1" into the keycap emoji, accepts real unicode emoji and <:name:id> server emoji; '' = invalid
+function normalizePanelEmoji(raw) {
+  const e = String(raw || '').trim();
+  if (!e) return '';
+  if (/^[0-9#*]$/.test(e)) return e + '\uFE0F\u20E3';
+  if (/^[0-9#*]\uFE0F?\u20E3$/.test(e)) return e;
+  if (/^<a?:\w{2,32}:\d{15,25}>$/.test(e)) return e;
+  if (/^[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3\uFE0F\u200D]+$/u.test(e) && /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3]/u.test(e)) return e;
+  return '';
+}
+function emojiKey(e) {
+  const m = String(e || '').match(/^<a?:\w+:(\d+)>$/);
+  return m ? m[1] : String(e || '').replace(/\uFE0F/g, '');
+}
+
 app.post('/api/guilds/:guildId/autoreact/publish', requireLogin, requireGuildAccess, requireModuleAccess('auto-react'), async (req, res) => {
   try {
     const panel = sanitizeAutoReactPanel(req.body?.panel);
     if (!panel.channelId) return res.status(400).json({ error: 'Select a destination channel.' });
     if (!panel.choices.length) return res.status(400).json({ error: 'Add at least one emoji-to-role choice.' });
+
+    const badEmoji = [];
+    for (const ch of panel.choices) {
+      const fixed = normalizePanelEmoji(ch.emoji);
+      if (!fixed) badEmoji.push(ch.emoji); else ch.emoji = fixed;
+    }
+    if (badEmoji.length) {
+      return res.status(400).json({ error: `These are not valid emojis: ${badEmoji.join(' ')}. Use a real emoji (like 🔵 or 1️⃣) or a server emoji.` });
+    }
 
     const botMember = req.guild.members.me || await req.guild.members.fetchMe().catch(() => null);
     const adminMember = await req.guild.members.fetch(req.session.user.id).catch(() => null);
@@ -3092,16 +3160,27 @@ app.post('/api/guilds/:guildId/autoreact/publish', requireLogin, requireGuildAcc
     if (panel.messageId) {
       const existingMsg = await channel.messages.fetch(panel.messageId).catch(() => null);
       if (existingMsg) {
-        sentMsg = await existingMsg.edit(payload);
+        sentMsg = await existingMsg.edit(payload).catch(err => { console.error('AutoReact edit failed, sending a new panel:', err.message); return null; });
+        if (sentMsg && panel.style === 'reactions') await sentMsg.reactions.removeAll().catch(() => null);
       }
     }
+    const failedReactions = [];
     if (!sentMsg) {
-      sentMsg = await channel.send(payload);
+      try {
+        sentMsg = await channel.send(payload);
+      } catch (err) {
+        console.error('AutoReact send failed:', err);
+        const msg = err.code === 50013 ? `Jenny is missing permissions in #${channel.name}. Give her View Channel, Send Messages, Embed Links, Add Reactions and Read Message History.`
+          : err.code === 50001 ? `Jenny cannot access #${channel.name}.`
+          : err.code === 50035 ? 'Discord rejected the panel (check the emojis, title and description).'
+          : 'Discord would not accept the panel message.';
+        return res.status(400).json({ error: msg });
+      }
       panel.messageId = sentMsg.id;
-      if (panel.style === 'reactions') {
-        for (const ch of panel.choices) {
-          await sentMsg.react(ch.emoji).catch(() => null);
-        }
+    }
+    if (panel.style === 'reactions') {
+      for (const ch of panel.choices) {
+        try { await sentMsg.react(ch.emoji); } catch { failedReactions.push(ch.emoji); }
       }
     }
 
@@ -3113,7 +3192,7 @@ app.post('/api/guilds/:guildId/autoreact/publish', requireLogin, requireGuildAcc
       { $set: { autoReactPanels: panels, updatedAt: new Date() } },
       { upsert: true }
     );
-    res.json({ success: true, panel, panels });
+    res.json({ success: true, panel, panels, warning: failedReactions.length ? `Published, but Jenny could not add these reactions: ${failedReactions.join(' ')}` : '' });
   } catch (error) {
     console.error('AutoReact publish failed:', error);
     res.status(500).json({ error: 'Could not publish Auto-React panel.' });

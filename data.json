@@ -1300,5 +1300,25 @@
       "text_message": "Hey {mention}, glad to have you here! ✨\nWhat you can do now Checkout:\n📜 Rules ➔ <#1553710938509549628>\n🌐 Dashboard ➔ <#1576276311201153105>\n📢 Updates ➔ <#1553712960805933247>\n\nInvite Jenny to your server anytime to manage your community.",
       "banner_url": "https://media.discordapp.net/attachments/1391005977393758218/1391011513854066769/km_20221111-2_480p_12f_20221111_230239.gif?ex=6b21c72c&is=6b2075ac&hm=2383ce213e123f07e96a302db446dac10bcddd2dc04eba5804c330936eda7e0b&width=640&height=361"
     }
+  },
+  "1544765342579040349": {
+    "memberEvents": [
+      {
+        "ts": 1797331426168,
+        "type": "join"
+      },
+      {
+        "ts": 1797335157604,
+        "type": "join"
+      }
+    ]
+  },
+  "1543203570994778134": {
+    "memberEvents": [
+      {
+        "ts": 1797334513076,
+        "type": "join"
+      }
+    ]
   }
 }
