@@ -2482,7 +2482,7 @@ async function sendStickyMessage(channel, sticky) {
     ...(text ? { content: text.slice(0, 1900) } : {}),
     ...(fileArg ? { files: [fileArg] } : {}),
     ...(stickerId ? { stickers: [stickerId] } : {}),
-    allowedMentions: { parse: [] }
+    allowedMentions: sticky.pingMentions === true ? { parse: ['users', 'roles'] } : { parse: [] }
   };
 
   if (!payload.content && !payload.files && !payload.stickers) return;
@@ -2531,7 +2531,7 @@ client.on(Events.MessageCreate, async message => {
       const msgPayload = {
         ...(text ? { content: text } : {}),
         ...(fileArg ? { files: [fileArg] } : {}),
-        allowedMentions: { parse: [], users: [message.author.id] }
+        allowedMentions: tr.pingMentions === false ? { parse: [], users: [message.author.id] } : { parse: ['users', 'roles'] }
       };
       if (!msgPayload.content && !msgPayload.files) continue;
       const targetCh = tr.replyChannelId && String(tr.replyChannelId) !== message.channel.id

@@ -1,7 +1,7 @@
 {
-  "ai_enabled": false,
+  "ai_enabled": true,
   "auto_reply_enabled": true,
-  "reply_mode": "both",
+  "reply_mode": "selected_channel",
   "auto_reply_channels": [
     1516694194025009200
   ],
