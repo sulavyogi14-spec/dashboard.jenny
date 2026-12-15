@@ -652,9 +652,9 @@
     "guildId": "1516694193513435257",
     "__v": 0,
     "aiJenny": {
-      "enabled": false,
+      "enabled": true,
       "autoReplyEnabled": true,
-      "replyMode": "both",
+      "replyMode": "channels",
       "modPaused": false,
       "personality": "Friendly, helpful, and concise Discord assistant named Jenny.",
       "preferredLanguages": [
@@ -845,6 +845,31 @@
     },
     "loggingHistory": [
       {
+        "at": "2026-12-15T03:05:07.415Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      },
+      {
+        "at": "2026-12-15T03:04:23.769Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      },
+      {
+        "at": "2026-12-15T03:00:45.136Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      },
+      {
+        "at": "2026-12-15T02:38:20.197Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      },
+      {
+        "at": "2026-12-14T05:23:25.290Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      },
+      {
         "at": "2026-12-14T05:08:39.242Z",
         "user": "alwaysnastyy",
         "summary": "Updated logging (OFF)"
@@ -1030,19 +1055,31 @@
       "triggers": [
         {
           "word": "dashboard",
-          "reply": "🔗 https://dashboard-jenny.onrender.com",
+          "reply": "Want Dashboard?\nHere you go:\n🔗 https://dashboard-jenny.onrender.com",
           "channelIds": [
             "1516694194025009184"
           ],
           "replyChannelId": "1516694194025009184",
           "imageUrl": "",
-          "id": "642c0be2-4c2a-4f7a-95c0-4a973fb4b809"
+          "id": "642c0be2-4c2a-4f7a-95c0-4a973fb4b809",
+          "pingMentions": true
+        },
+        {
+          "word": "bugs",
+          "reply": "Found bugs?\nPlease Send in <#1581578589839826964>",
+          "channelIds": [
+            "1516694194025009184"
+          ],
+          "replyChannelId": "1516694194025009184",
+          "imageUrl": "",
+          "pingMentions": true,
+          "id": "3c3d6fb6-96df-4820-8656-8cdda5b4ff3d"
         }
       ],
       "templates": []
     },
     "moderationEnabled": false,
-    "updatedAt": "2026-12-14T05:08:39.242Z",
+    "updatedAt": "2026-12-15T03:05:07.415Z",
     "welcomeBannerText": "To {server}",
     "welcomeChannelId": "1516757059356459029",
     "welcomeColor": "#595454",
@@ -1069,7 +1106,7 @@
             "channelId": "1516757059356459029",
             "channelName": "welcome",
             "messageMode": "embed",
-            "visualMode": "banner",
+            "visualMode": "media",
             "color": "#595454",
             "theme": "glass",
             "textContent": "Welcome {mention} to {server}!",
@@ -1077,7 +1114,7 @@
             "bannerText": "To {server}",
             "showAvatar": true,
             "showRing": false,
-            "mediaUrl": "",
+            "mediaUrl": "https://media.discordapp.net/attachments/1391005977393758218/1391011513854066769/km_20221111-2_480p_12f_20221111_230239.gif?ex=6b21c72c&is=6b2075ac&hm=2383ce213e123f07e96a302db446dac10bcddd2dc04eba5804c330936eda7e0b&width=640&height=361",
             "bannerTitle": "Welcome",
             "bannerName": "",
             "bannerBgUrl": "",
@@ -1120,11 +1157,11 @@
         "groups": []
       }
     },
-    "welcomeMediaUrl": "",
+    "welcomeMediaUrl": "https://media.discordapp.net/attachments/1391005977393758218/1391011513854066769/km_20221111-2_480p_12f_20221111_230239.gif?ex=6b21c72c&is=6b2075ac&hm=2383ce213e123f07e96a302db446dac10bcddd2dc04eba5804c330936eda7e0b&width=640&height=361",
     "welcomeMessage": "Hey {mention}, glad to have you here! ✨\nWhat you can do now Checkout:\n📜 Rules ➔ <#1553710938509549628>\n🌐 Dashboard ➔ <#1576276311201153105>\n📢 Updates ➔ <#1553712960805933247>\n\nInvite Jenny to your server anytime to manage your community.",
     "welcomeMessageMode": "embed",
     "welcomeTheme": "glass",
-    "welcomeVisualMode": "banner",
+    "welcomeVisualMode": "media",
     "antiRaid": {
       "enabled": false,
       "on": false,
@@ -1133,8 +1170,8 @@
       "bypassRoleIds": [],
       "trust_users": [],
       "bypass": {
-        "admin": false,
-        "manage_guild": true,
+        "admin": true,
+        "manage_guild": false,
         "mods": false
       },
       "mods": {
@@ -1256,12 +1293,12 @@
       "enabled": true,
       "channel_id": "1516757059356459029",
       "message_mode": "embed",
-      "visual_mode": "banner",
+      "visual_mode": "media",
       "theme_color": "glass",
       "embed_title": "Welcome in {server}",
       "embed_description": "Hey {mention}, glad to have you here! ✨\nWhat you can do now Checkout:\n📜 Rules ➔ <#1553710938509549628>\n🌐 Dashboard ➔ <#1576276311201153105>\n📢 Updates ➔ <#1553712960805933247>\n\nInvite Jenny to your server anytime to manage your community.",
       "text_message": "Hey {mention}, glad to have you here! ✨\nWhat you can do now Checkout:\n📜 Rules ➔ <#1553710938509549628>\n🌐 Dashboard ➔ <#1576276311201153105>\n📢 Updates ➔ <#1553712960805933247>\n\nInvite Jenny to your server anytime to manage your community.",
-      "banner_url": ""
+      "banner_url": "https://media.discordapp.net/attachments/1391005977393758218/1391011513854066769/km_20221111-2_480p_12f_20221111_230239.gif?ex=6b21c72c&is=6b2075ac&hm=2383ce213e123f07e96a302db446dac10bcddd2dc04eba5804c330936eda7e0b&width=640&height=361"
     }
   }
 }
