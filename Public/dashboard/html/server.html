@@ -1527,6 +1527,8 @@
     .section-view :has(.jenny-select.open) { position: relative; z-index: 50; }
     .jenny-select.open .jenny-select-menu { opacity: 1; }
     .mod-blacklist-banner.auto { margin: 10px 0 14px; padding: 12px 14px; border-radius: 12px; background: rgba(237,66,69,.12); border: 1px solid rgba(237,66,69,.45); color: #ffb4b6; font-size: 13px; }
+    .nav-channel.nav-locked { opacity: .55; }
+    .nav-channel.nav-locked::after { content: '🔒'; margin-left: auto; font-size: 12px; }
     .module-blocked > :not(h2):not(h3):not(.panel-description):not(.mod-blacklist-banner) { opacity: .4; filter: grayscale(.6); user-select: none; }
     .jenny-select-trigger {
       width: 100%; min-height: 40px; padding: 6px 12px; border-radius: 10px;
@@ -1846,6 +1848,62 @@
       [hidden] { display: none !important; }
     .cc-row { cursor: pointer; }
     .cc-edit-btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
+  
+    /* ===== Mobile-friendly layer (phones only; desktop untouched) ===== */
+    @media (max-width: 760px) {
+      body { font-size: 15px; }
+      .layout { padding: 8px; gap: 8px; }
+      .mobile-menu-toggle { position: sticky; top: 8px; z-index: 66; width: 100%; min-height: 46px; margin-bottom: 4px; border-radius: 14px; font-weight: 700; background: rgba(26,24,32,.96); border: 1px solid rgba(255,255,255,.14); color: #fff; backdrop-filter: blur(10px); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+      .sidebar.open { inset: 64px 10px 10px 10px; max-height: none; overflow-y: auto; grid-auto-rows: min-content; border-radius: 18px; animation: mSheetIn .22s cubic-bezier(.22,1,.36,1); }
+      .sidebar.open .nav-channel { min-height: 48px; width: 100%; }
+      .sidebar.open .sidebar-title { display: block; }
+      @keyframes mSheetIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+      .panel, .card, .builder-preview-pane { padding: 12px; border-radius: 16px; }
+      .panel h2 { font-size: 19px; }
+      .panel-description { font-size: 13px; margin-bottom: 14px; }
+      .sub-box { padding: 12px; border-radius: 14px; }
+      .field { margin-top: 12px; }
+      .field label, label { font-size: 13px; }
+      /* 16px inputs stop iOS from zooming on focus; larger tap targets */
+      input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size: 16px; min-height: 46px; padding: 10px 12px; }
+      textarea { min-height: 96px; }
+      .pill-btn, .save-btn, button.pill-btn { min-height: 44px; padding: 10px 16px; }
+      .pill-row { gap: 8px; }
+      .pill-row .pill-btn { flex: 1 1 auto; justify-content: center; text-align: center; }
+      .mention-bar .pill-btn { min-height: 38px; padding: 6px 10px; flex: 0 0 auto; }
+      .event-card { padding: 14px 12px; min-height: 64px; }
+      .event-card-sub { font-size: 12px; }
+      .event-card-right { font-size: 12px; }
+      .breadcrumb-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+      .back-modules-btn { width: 100%; min-height: 44px; }
+      .switch { transform: scale(1.1); transform-origin: right center; }
+      .toggle-row { padding: 10px 0; }
+      .jenny-select-trigger { min-height: 46px; }
+      .jenny-select-menu { max-height: 55vh; }
+      .cmd-toolbar { flex-direction: column; align-items: stretch; }
+      .cmd-toolbar > * { max-width: none !important; width: 100%; }
+      table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      pre, code { white-space: pre-wrap; word-break: break-word; }
+      /* Unsaved bar: full-width bottom sheet, thumb friendly */
+      .unsaved-bar { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-radius: 16px; }
+      .unsaved-bar span { flex: 1 1 100%; font-size: 13px !important; }
+      .unsaved-bar .pill-btn { flex: 1 1 0; }
+      /* Toasts above the bar, full width */
+      .toast-container { left: 8px !important; right: 8px !important; bottom: calc(86px + env(safe-area-inset-bottom)) !important; top: auto !important; align-items: stretch; }
+      .toast { max-width: none; width: 100%; }
+      /* Mention popovers become bottom sheets */
+      .mb-pop { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto; width: auto; margin: 0; z-index: 90; border-radius: 16px; padding: 12px; box-shadow: 0 -12px 40px rgba(0,0,0,.6); }
+      .mb-list { max-height: 40vh; }
+      .mb-item { padding: 12px 10px; font-size: 15px; }
+      .modal { width: calc(100vw - 20px); max-height: 90vh; overflow-y: auto; }
+      body { padding-bottom: 90px; }
+    }
+    @media (max-width: 400px) {
+      .topbar { padding: 8px 10px; }
+      .panel h2 { font-size: 18px; }
+      .event-card-left { gap: 10px; }
+    }
+    @media (hover: none) { .jenny-pill-x { padding: 4px 6px; } }
   </style>
 </head>
 
@@ -4052,7 +4110,7 @@
       mobileMenuToggle.setAttribute('aria-expanded', String(open));
     });
     sidebarBackdrop?.addEventListener('click', closeMobileMenu);
-    document.querySelectorAll('.nav-channel').forEach(btn => btn.addEventListener('click', closeMobileMenu));
+    document.querySelectorAll('.nav-channel').forEach(btn => btn.addEventListener('click', () => { closeMobileMenu(); if (window.innerWidth <= 760) setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 30); }));
 
     document.querySelectorAll('.quick-card[data-jump]').forEach(card => {
       card.addEventListener('click', () => switchSection(card.dataset.jump));
@@ -7193,6 +7251,10 @@
           return;
         }
         if (!response.ok) {
+          if (response.status === 403) {
+            const denied = await response.clone().json().catch(() => null);
+            if (denied && denied.blacklisted && denied.scope === 'dashboard') { applyEditBotAccessUI({ dashboardBlacklist: denied }); }
+          }
           throw new Error(await readError(response));
         }
         const savedData = await response.json().catch(() => ({}));
@@ -7204,6 +7266,9 @@
           setDirty(false);
           if (barSaveBtn) barSaveBtn.textContent = origBarSaveText;
         }, 900);
+        if (Array.isArray(savedData.blockedModules) && savedData.blockedModules.length) {
+          showToast('Some changes were not saved: you are blacklisted from ' + savedData.blockedModules.join(', ') + '.', 'error');
+        }
         showAllSaveNotices('Settings saved!', 'success');
         if (typeof showToast === 'function') showToast('Changes saved', 'success');
       } catch (error) {
@@ -8754,14 +8819,19 @@
     }
     // Locks a whole module when the user is blacklisted from it (keys match the server's blacklist scopes)
     function applyModuleBlacklistLocks() {
-      const map = { 'welcomer': 'welcome', 'anti-raid': 'antiraid', 'embed-builder': 'embedBuilder', 'auto-react': 'autoReact', 'auto-role': 'autorole', 'moderation': 'messages', 'logging': 'logs' };
-      const toggles = { welcome: 'navWelcomeToggle', autorole: 'navAutoRoleToggle', logs: 'navLoggingToggle', antiraid: 'navAntiRaidToggle', autoReact: 'navAutoReactToggle' };
+      // section id -> server blacklist keys that lock it (first match wins)
+      const map = {
+        welcome: ['welcomer'], antiraid: ['anti-raid'], embedBuilder: ['embed-builder'], autoReact: ['auto-react'],
+        autorole: ['auto-role'], messages: ['messages', 'moderation'], logs: ['logging'], aiJenny: ['ai-jenny']
+      };
+      const toggles = { welcome: 'navWelcomeToggle', autorole: 'navAutoRoleToggle', logs: 'navLoggingToggle', antiraid: 'navAntiRaidToggle', autoReact: 'navAutoReactToggle', aiJenny: 'navAiJennyToggle' };
       const bls = window.__moduleBlacklists || {};
-      for (const [modKey, sectionId] of Object.entries(map)) {
+      for (const [sectionId, keys] of Object.entries(map)) {
         const sec = document.getElementById('section-' + sectionId);
         if (!sec) continue;
-        const bl = bls[modKey];
+        const bl = keys.map(k => bls[k]).find(Boolean);
         const tog = toggles[sectionId] ? document.getElementById(toggles[sectionId]) : null;
+        const navBtn = document.querySelector(`.nav-channel[data-section="${sectionId}"]`) || document.querySelector(`.nav-channel[data-target="${sectionId}"]`);
         sec.querySelectorAll(':scope > .mod-blacklist-banner:not(.auto)').forEach(b => { b.hidden = true; });
         let banner = sec.querySelector(':scope > .mod-blacklist-banner.auto');
         if (!bl) {
@@ -8770,6 +8840,7 @@
             Array.from(sec.children).forEach(c => c.removeAttribute('inert'));
             if (tog) tog.disabled = false;
             banner?.remove();
+            navBtn?.classList.remove('nav-locked');
             applyModuleGating();
           }
           continue;
@@ -8785,17 +8856,22 @@
         const strong = document.createElement('strong');
         strong.textContent = 'Access restricted';
         const text = document.createElement('span');
-        text.textContent = ` · ${bl.reason || `You are blacklisted from this module.`}`;
+        text.textContent = ` · ${bl.reason || 'You are blacklisted from this module.'}`;
         const small = document.createElement('small');
         small.style.display = 'block';
         small.style.marginTop = '4px';
         small.textContent = `Since: ${when}`;
         banner.append(strong, text, small);
         sec.classList.add('module-blocked');
+        sec.classList.remove('module-off');
+        sec.querySelectorAll(':scope > .module-off-note').forEach(n => n.remove());
+        // lock everything except the heading/banner (also nested switch cards)
         Array.from(sec.children).forEach(c => {
           if (c === banner || c.matches('h2, h3, .panel-description, .mod-blacklist-banner')) return;
           c.setAttribute('inert', '');
         });
+        sec.querySelectorAll('.switch-card, #antiRaidEnabled, #loggingEnabled').forEach(el => el.setAttribute('inert', ''));
+        navBtn?.classList.add('nav-locked');
         if (tog) { tog.checked = false; tog.disabled = true; }
       }
     }

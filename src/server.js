@@ -339,6 +339,14 @@ async function requireGuildAccess(req, res, next) {
 
   req.managedServer = server;
   req.guild = guild;
+  try {
+    const bl = await getRequestBlacklist(req);
+    if (bl.dashboardBlacklisted) {
+      return sendBlacklistDenied(res, 'dashboard', bl.userDashboardBlacklist || bl.guildDashboardBlacklist);
+    }
+  } catch (err) {
+    console.error('[Blacklist] dashboard check failed:', err.message);
+  }
   next();
 }
 
@@ -728,6 +736,24 @@ function isEnabledAccessValue(value) {
   return value.enabled === true || value.allowed === true || value.granted === true || value.value === true;
 }
 
+const BLACKLIST_MODULE_KEYS = ['welcomer', 'anti-raid', 'edit-bot', 'embed-builder', 'auto-react', 'auto-role', 'moderation', 'logging', 'ai-jenny', 'messages'];
+const BLACKLIST_ALIASES = {
+  welcomer: 'welcomer', welcome: 'welcomer', welcomegreeting: 'welcomer', greeting: 'welcomer',
+  antiraid: 'anti-raid', raid: 'anti-raid',
+  editbot: 'edit-bot', botprofile: 'edit-bot',
+  embedbuilder: 'embed-builder', embed: 'embed-builder', embeds: 'embed-builder',
+  autoreact: 'auto-react', autoreactroles: 'auto-react', reactionroles: 'auto-react', autoreaction: 'auto-react',
+  autorole: 'auto-role', autoroles: 'auto-role',
+  moderation: 'moderation', mod: 'moderation',
+  logging: 'logging', logs: 'logging', log: 'logging', serverlogging: 'logging',
+  aijenny: 'ai-jenny', ai: 'ai-jenny', jennyai: 'ai-jenny', aiassistant: 'ai-jenny', airesponder: 'ai-jenny',
+  messages: 'messages', message: 'messages', messagechannel: 'messages', stickymessages: 'messages', sticky: 'messages', autotriggers: 'messages', triggers: 'messages', automessages: 'messages'
+};
+function normalizeBlacklistModule(m) {
+  const flat = String(m || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return BLACKLIST_ALIASES[flat] || String(m || '').toLowerCase().trim().replace(/[\s_]+/g, '-');
+}
+
 async function fetchEditBotGuildDoc(guildId, userId) {
   const gid = String(guildId || '').trim();
   const uid = String(userId || '').trim();
@@ -831,7 +857,7 @@ async function fetchEditBotGuildDoc(guildId, userId) {
         }
       }
       const moduleBlacklists = {};
-      const moduleKeys = ['welcomer', 'anti-raid', 'edit-bot', 'embed-builder', 'auto-react', 'auto-role', 'moderation', 'logging'];
+      const moduleKeys = BLACKLIST_MODULE_KEYS;
       if (uid || gid) {
         for (const modKey of moduleKeys) {
           const modBlacklist = await db.collection('dashboard_blacklists').findOne({
@@ -855,10 +881,7 @@ async function fetchEditBotGuildDoc(guildId, userId) {
       }
       // Owner panel entries: match ANY field holding this user/guild id, then read the modules from that entry
       try {
-        const normMod = m => {
-          const s = String(m || '').toLowerCase().trim().replace(/[\s_]+/g, '-');
-          return moduleKeys.find(k => k.replace(/-/g, '') === s.replace(/-/g, '')) || s;
-        };
+        const normMod = normalizeBlacklistModule;
         const all = await db.collection('dashboard_blacklists').find({}).limit(1000).toArray();
         const mine = all.filter(d => Object.values(d).some(v => v !== '' && v !== null && typeof v !== 'object' && (String(v) === uid || String(v) === gid)));
         for (const d of mine) {
@@ -947,6 +970,43 @@ function resolveBlacklistAccess(guildDoc, userId) {
     guildDashboardBlacklist,
     moduleBlacklists,
     moduleBlacklisted: (modKey) => Boolean(moduleBlacklists[modKey])
+  };
+}
+
+const __blCache = new Map();
+async function getRequestBlacklist(req) {
+  const uid = String(req.session?.user?.id || req.session?.user?.userId || '').trim();
+  const gid = String(req.guild?.id || req.params?.guildId || '').trim();
+  const key = `${uid}:${gid}`;
+  const hit = __blCache.get(key);
+  if (hit && Date.now() - hit.at < 3000) return hit.bl;
+  const doc = await fetchEditBotGuildDoc(gid, uid);
+  const bl = resolveBlacklistAccess(doc, uid);
+  __blCache.set(key, { at: Date.now(), bl });
+  if (__blCache.size > 500) __blCache.clear();
+  return bl;
+}
+function sendBlacklistDenied(res, scope, info) {
+  return res.status(403).json({
+    blacklisted: true,
+    scope,
+    reason: info?.reason || (scope === 'dashboard' ? 'You have been blacklisted from the dashboard.' : `You have been blacklisted from the ${scope} module.`),
+    when: info?.when || null,
+    supportInviteUrl: info?.supportInviteUrl || process.env.SUPPORT_SERVER_URL || 'https://discord.gg/support'
+  });
+}
+// Blocks an action route when the logged-in user is blacklisted from the module(s)
+function requireModuleAccess(...mods) {
+  return async (req, res, next) => {
+    try {
+      const bl = await getRequestBlacklist(req);
+      for (const m of mods) {
+        if (bl.moduleBlacklisted(m)) return sendBlacklistDenied(res, m, bl.moduleBlacklists[m]);
+      }
+    } catch (err) {
+      console.error('[Blacklist] module check failed:', err.message);
+    }
+    next();
   };
 }
 
@@ -1978,13 +2038,15 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
   // Per-module blacklist: settings that belong to a module this user is blacklisted from are ignored
   // (the stored values are kept), so the user can still save the modules they are allowed to use.
   const moduleWriteMap = {
-    welcomer: ['welcomeEnabled', 'welcomeChannelId', 'welcomeMessage', 'welcomeEvents'],
+    welcomer: ['welcomeEnabled', 'welcomeChannelId', 'welcomeMessage', 'welcomeMessageMode', 'welcomeVisualMode', 'welcomeColor', 'welcomeTheme', 'welcomeBannerText', 'welcomeMediaUrl', 'welcomeEvents'],
     'anti-raid': ['antiRaid'],
     'embed-builder': ['welcomeEmbed'],
     'auto-react': ['autoReactPanels'],
     'auto-role': ['autoRole'],
-    moderation: ['moderationEnabled', 'automodLinksEnabled'],
-    logging: ['logChannelId', 'logging']
+    moderation: ['moderationEnabled', 'automodLinksEnabled', 'messagesConfig'],
+    logging: ['logChannelId', 'logging', 'inviteTracker'],
+    'ai-jenny': ['aiJenny'],
+    messages: ['messagesConfig']
   };
   const writeMods = Object.keys(moduleWriteMap).filter(mod =>
     moduleWriteMap[mod].some(field => req.body[field] !== undefined)
@@ -2084,14 +2146,14 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       }
     }
 
-    res.json({ success: true, settings: saved });
+    res.json({ success: true, settings: saved, blockedModules: typeof blockedModules !== 'undefined' ? blockedModules : [] });
   } catch (error) {
     console.error('Settings save failed:', error);
     res.status(500).json({ error: 'Could not save server settings.' });
   }
 });
 
-app.post('/api/guilds/:guildId/autorole/verify', requireLogin, requireGuildAccess, async (req, res) => {
+app.post('/api/guilds/:guildId/autorole/verify', requireLogin, requireGuildAccess, requireModuleAccess('auto-role'), async (req, res) => {
   try {
     const settings = await fetchSettings(req.guild.id);
     const vf = settings.autoRole?.verification;
@@ -2133,7 +2195,7 @@ app.post(
 );
 
 // Preview/test either a passed message item (live before saving) or saved settings.
-app.post('/api/guilds/:guildId/welcome/test', requireLogin, requireGuildAccess, async (req, res) => {
+app.post('/api/guilds/:guildId/welcome/test', requireLogin, requireGuildAccess, requireModuleAccess('welcomer'), async (req, res) => {
   try {
     const settings = await fetchSettings(req.guild.id);
     const realMember = await req.guild.members.fetch(req.session.user.id).catch(() => null);
@@ -2180,7 +2242,7 @@ app.post('/api/guilds/:guildId/welcome/test', requireLogin, requireGuildAccess, 
   }
 });
 
-app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, async (req, res) => {
+app.post('/api/guilds/:guildId/embed/send', requireLogin, requireGuildAccess, requireModuleAccess('embed-builder'), async (req, res) => {
   try {
     const raw = req.body.embed || {};
     const baseColor = HEX_COLOR_PATTERN.test(String(raw.color || '')) ? raw.color : '#5865f2';
@@ -2927,7 +2989,7 @@ app.get('/api/guilds/:guildId/audit-logs', requireLogin, requireGuildAccess, asy
   }
 });
 
-app.post('/api/guilds/:guildId/ai-jenny/reset-memory', requireLogin, requireGuildAccess, (req, res) => {
+app.post('/api/guilds/:guildId/ai-jenny/reset-memory', requireLogin, requireGuildAccess, requireModuleAccess('ai-jenny'), (req, res) => {
   resetGuildMemory(req.guild.id);
   res.json({ success: true });
 });
@@ -3004,7 +3066,7 @@ app.put('/api/bot-status', requireLogin, requireEditBotAccess, async (req, res) 
   res.json({ success: true, thoughts });
 });
 
-app.post('/api/guilds/:guildId/autoreact/publish', requireLogin, requireGuildAccess, async (req, res) => {
+app.post('/api/guilds/:guildId/autoreact/publish', requireLogin, requireGuildAccess, requireModuleAccess('auto-react'), async (req, res) => {
   try {
     const panel = sanitizeAutoReactPanel(req.body?.panel);
     if (!panel.channelId) return res.status(400).json({ error: 'Select a destination channel.' });
@@ -3058,7 +3120,7 @@ app.post('/api/guilds/:guildId/autoreact/publish', requireLogin, requireGuildAcc
   }
 });
 
-app.delete('/api/guilds/:guildId/autoreact/:panelId', requireLogin, requireGuildAccess, async (req, res) => {
+app.delete('/api/guilds/:guildId/autoreact/:panelId', requireLogin, requireGuildAccess, requireModuleAccess('auto-react'), async (req, res) => {
   const settings = await fetchSettings(req.guild.id);
   const panels = (settings.autoReactPanels || []).filter(p => p.id !== req.params.panelId);
   await GuildSettings.findOneAndUpdate(
