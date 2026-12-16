@@ -1922,7 +1922,53 @@
       .sidebar-drawer-backdrop { z-index: 75; background: rgba(0,0,0,.6); backdrop-filter: blur(2px); }
       body.menu-open { overflow: hidden; }
     }
-  </style>
+      /* ===== Setup Your Server ===== */
+    .setup-steps { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0 18px; }
+    .setup-step-dot { font-size:12px; font-weight:700; padding:5px 11px; border-radius:999px; background:#111216; border:1px solid var(--border); color:var(--muted); }
+    .setup-step-dot.active { background:#2b2d31; color:#fff; border-color:#52525b; }
+    .setup-step-dot.done { color:var(--success); }
+    .setup-mod { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border:1px solid var(--border); border-radius:12px; background:#111216; cursor:pointer; }
+    .setup-mod.off { opacity:.55; }
+    .setup-mod input { margin-top:3px; }
+    .setup-mod strong { display:block; font-size:14px; }
+    .setup-mod small { color:var(--muted); display:block; margin-top:2px; }
+    .setup-mod .sum { margin-left:auto; font-size:12px; color:var(--muted); white-space:nowrap; padding-left:10px; }
+    .setup-grid { display:grid; gap:10px; }
+    .setup-group-title { font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:18px 0 8px; display:flex; align-items:center; gap:8px; }
+    .setup-count { background:#2b2d31; border-radius:999px; padding:1px 8px; font-size:11px; }
+    .setup-server { display:flex; align-items:center; gap:12px; padding:11px 14px; border:1px solid var(--border); border-radius:12px; background:#111216; }
+    .setup-server.pick { cursor:pointer; }
+    .setup-server.pick:hover { border-color:#52525b; }
+    .setup-server img, .setup-ico { width:38px; height:38px; border-radius:11px; background:#2b2d31; flex:none; object-fit:cover; display:grid; place-items:center; font-weight:800; }
+    .setup-server .meta { flex:1; min-width:0; }
+    .setup-server .meta b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .setup-server .meta span { font-size:12px; color:var(--muted); }
+    .setup-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:18px; }
+    a.pill-btn { display:inline-flex; align-items:center; text-decoration:none; }
+    .setup-card { border:1px solid var(--border); border-radius:14px; background:#111216; padding:16px; }
+    .setup-two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    @media (max-width:720px){ .setup-two { grid-template-columns:1fr; } }
+    .setup-kv { display:flex; justify-content:space-between; gap:10px; font-size:13px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.05); }
+    .setup-kv:last-child { border-bottom:0; }
+    .setup-kv span:first-child { color:var(--muted); }
+    .setup-ok { color:var(--success); } .setup-bad { color:var(--danger); } .setup-warn { color:#fcd34d; }
+    .setup-conflict { padding:8px 0; border-bottom:1px solid rgba(255,255,255,.05); font-size:13px; }
+    .setup-conflict:last-child { border-bottom:0; }
+    .setup-conflict small { display:block; color:var(--muted); }
+    .setup-mode { display:grid; gap:8px; margin-top:10px; }
+    .setup-mode label { display:flex; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; cursor:pointer; font-size:13px; }
+    .setup-mode label small { display:block; color:var(--muted); }
+    .setup-prog { display:flex; gap:10px; align-items:center; padding:9px 0; font-size:14px; border-bottom:1px solid rgba(255,255,255,.05); }
+    .setup-prog .ic { width:22px; text-align:center; }
+    .setup-prog .det { margin-left:auto; font-size:12px; color:var(--muted); }
+    .setup-spin { display:inline-block; width:14px; height:14px; border:2px solid #52525b; border-top-color:#fff; border-radius:50%; animation:setupspin .7s linear infinite; }
+    @keyframes setupspin { to { transform:rotate(360deg); } }
+    .diff-line { font-size:13px; padding:4px 0; }
+    .diff-add { color:#34d399; } .diff-update { color:#a78bfa; }
+    .setup-banner { padding:10px 12px; border-radius:10px; font-size:13px; margin-top:12px; background:#2a2314; border:1px solid #5c4a17; color:#fcd34d; }
+    .setup-banner.bad { background:#2a1517; border-color:#5a2328; color:#ffaaaa; }
+
+</style>
 </head>
 
 <body>
@@ -2008,6 +2054,10 @@
           </button>
           <button type="button" class="nav-channel" data-section="overview">
             <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6-6-6 M12 19h8"/></svg><span>Commands</span></span>
+          </button>
+
+          <button type="button" class="nav-channel" data-section="setup">
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12 M7 10l5 5 5-5 M4 21h16"/></svg><span>Setup Your Server</span></span>
           </button>
 
           <div class="sidebar-title">Modules</div>
@@ -2105,6 +2155,11 @@
             </div>
 
             <div class="quick-grid">
+              <button type="button" class="quick-card" data-jump="setup">
+                <div class="quick-card-head"><span>Setup Your Server</span><span>›</span></div>
+                <span class="quick-card-desc">Copy Jenny's channels, welcomer, AI, anti-raid and more to another server in seconds.</span>
+              </button>
+
               <button type="button" class="quick-card" data-jump="overview">
                 <div class="quick-card-head">
                   <span>Overview &amp; Commands</span><span>›</span>
@@ -2215,6 +2270,14 @@
                 <div id="msBarInvites" style="height:100%;background:#a78bfa;width:33.33%;transition:width 0.25s ease;"></div>
               </div>
             </div>
+          </section>
+
+          <!-- SETUP YOUR SERVER -->
+          <section class="section-view panel" id="section-setup" hidden>
+            <h2>Setup Your Server</h2>
+            <p class="panel-description">Copy Jenny's setup from <strong id="setupSourceName">this server</strong> to another server you manage. Jenny only builds what you configured through Jenny, and nothing changes until you confirm the plan.</p>
+            <div class="setup-steps" id="setupStepper"></div>
+            <div id="setupBody" class="setup-body">Loading…</div>
           </section>
 
           <!-- 2. OVERVIEW & COMMANDS CHANNEL -->
@@ -3786,7 +3849,7 @@
     let selectedRef = null;
     let ebTargetMode = 'channel';
 
-    const validSections = new Set(['home', 'overview', 'welcome', 'embedBuilder', 'messages', 'autoReact', 'autorole', 'aiJenny', 'logs', 'antiraid', 'editBot']);
+    const validSections = new Set(['home', 'overview', 'welcome', 'embedBuilder', 'messages', 'autoReact', 'autorole', 'aiJenny', 'logs', 'antiraid', 'setup', 'editBot']);
     let messagesConfigState = { sticky: [], triggers: [], templates: [] };
 
     let autoReactPanelsState = [];
@@ -10050,6 +10113,231 @@
       };
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
     })();
-  </script>
+      // ===== Setup Your Server =====
+    (function () {
+      const root = document.getElementById('section-setup');
+      if (!root || !guildId) return;
+      const body = document.getElementById('setupBody');
+      const stepper = document.getElementById('setupStepper');
+      const qs = new URLSearchParams(window.location.search);
+      const S = {
+        step: 'modules', overview: null, selected: new Set(), all: true,
+        targets: null, target: null, mode: 'skip', preview: null, run: null, poll: null, loaded: false, busy: false
+      };
+      const STEPS = [['modules', '1 · What to copy'], ['target', '2 · Pick server'], ['preview', '3 · Review plan'], ['run', '4 · Setup'], ['done', '5 · Result']];
+      const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      const api = async (url, opts) => {
+        const res = await fetch(url, { credentials: 'same-origin', ...(opts || {}), headers: { 'Content-Type': 'application/json', ...((opts || {}).headers || {}) } });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) { window.location.assign('/auth/discord?next=dashboard'); throw new Error('Signed out'); }
+        if (!res.ok) { const e = new Error(data.error || 'Something went wrong.'); e.data = data; throw e; }
+        return data;
+      };
+      const base = `/api/guilds/${encodeURIComponent(guildId)}/setup`;
+      const icon = (s) => s.icon ? `<img src="${esc(s.icon)}" alt="">` : `<div class="setup-ico">${esc((s.name || '?').charAt(0).toUpperCase())}</div>`;
+
+      function drawStepper() {
+        const idx = STEPS.findIndex(s => s[0] === S.step);
+        stepper.innerHTML = STEPS.map((s, i) => `<span class="setup-step-dot ${i === idx ? 'active' : i < idx ? 'done' : ''}">${i < idx ? '✓ ' : ''}${esc(s[1])}</span>`).join('');
+      }
+      const go = step => { S.step = step; render(); };
+
+      async function load() {
+        S.loaded = true;
+        try {
+          S.overview = await api(`${base}/overview`);
+          document.getElementById('setupSourceName').textContent = S.overview.source.name;
+          S.selected = new Set(S.overview.modules.filter(m => !m.blocked).map(m => m.id));
+          if (qs.get('setupTarget')) {
+            // returned from "Add Jenny": jump straight to that server
+            await loadTargets();
+            const all = [...S.targets.ready, ...S.targets.permissions];
+            const t = all.find(x => x.id === qs.get('setupTarget'));
+            if (qs.get('setupInvite') === 'cancelled') showToast('Adding Jenny was cancelled.', 'error');
+            if (t) { S.target = t; return startPreview(); }
+            showToast('Jenny is still joining that server. Re-check in a few seconds.', 'info');
+            S.step = 'target';
+          }
+        } catch (e) { body.innerHTML = `<div class="setup-banner bad">${esc(e.message)}</div>`; return; }
+        render();
+      }
+      async function loadTargets() { S.targets = await api(`${base}/targets`); }
+
+      function render() {
+        drawStepper();
+        if (S.step === 'modules') return renderModules();
+        if (S.step === 'target') return renderTarget();
+        if (S.step === 'preview') return renderPreview();
+        if (S.step === 'run') return renderRun();
+        if (S.step === 'done') return renderDone();
+      }
+
+      function renderModules() {
+        const mods = S.overview.modules;
+        body.innerHTML = `
+          <label class="setup-mod" style="margin-bottom:10px;"><input type="checkbox" id="setupAll" ${S.selected.size === mods.filter(m => !m.blocked).length ? 'checked' : ''}>
+            <span><strong>Copy my entire Jenny setup</strong><small>Everything below. Untick to choose specific modules.</small></span></label>
+          <div class="setup-grid">${mods.map(m => `
+            <label class="setup-mod ${m.blocked ? 'off' : ''}"><input type="checkbox" data-mod="${esc(m.id)}" ${S.selected.has(m.id) ? 'checked' : ''} ${m.blocked ? 'disabled' : ''}>
+              <span><strong>${esc(m.label)}</strong><small>${esc(m.blocked ? 'You are blacklisted from this module.' : m.desc)}</small></span>
+              <span class="sum">${esc(m.summary || '')}</span></label>`).join('')}</div>
+          <div class="setup-actions"><button type="button" class="pill-btn green" id="setupNext" ${S.selected.size ? '' : 'disabled'}>Choose server →</button></div>`;
+        const avail = mods.filter(m => !m.blocked).map(m => m.id);
+        body.querySelector('#setupAll').onchange = e => { S.selected = new Set(e.target.checked ? avail : []); renderModules(); };
+        body.querySelectorAll('[data-mod]').forEach(cb => cb.onchange = () => { cb.checked ? S.selected.add(cb.dataset.mod) : S.selected.delete(cb.dataset.mod); renderModules(); });
+        body.querySelector('#setupNext').onclick = async () => { try { await loadTargets(); go('target'); } catch (e) { showToast(e.message, 'error'); } };
+      }
+
+      function serverRow(s, extra, pick) {
+        return `<div class="setup-server ${pick ? 'pick' : ''}" ${pick ? `data-pick="${esc(s.id)}"` : ''}>${icon(s)}<div class="meta"><b>${esc(s.name)}</b><span>${extra || ''}</span></div>${pick ? '<span>›</span>' : ''}</div>`;
+      }
+      function renderTarget() {
+        const t = S.targets;
+        const none = !t.ready.length && !t.invite.length && !t.permissions.length;
+        body.innerHTML = `
+          ${none ? '<div class="setup-banner">You don\'t manage any other servers. You need Manage Server permission on a second server.</div>' : ''}
+          <div class="setup-group-title"><span class="setup-ok">●</span> Ready servers <span class="setup-count">${t.ready.length}</span></div>
+          <div class="setup-grid">${t.ready.map(s => serverRow(s, `Jenny is ready${s.memberCount ? ' · ' + s.memberCount + ' members' : ''}`, true)).join('') || '<div style="color:var(--muted);font-size:13px;">No ready servers yet.</div>'}</div>
+          <div class="setup-group-title"><span class="setup-warn">●</span> Needs bot invite <span class="setup-count">${t.invite.length}</span></div>
+          <div class="setup-grid">${t.invite.map(s => `<div class="setup-server">${icon(s)}<div class="meta"><b>${esc(s.name)}</b><span>Jenny isn't in this server yet</span></div><a class="pill-btn green" href="${esc(s.inviteUrl)}">Add Jenny</a></div>`).join('') || '<div style="color:var(--muted);font-size:13px;">None.</div>'}</div>
+          <div class="setup-group-title"><span class="setup-bad">●</span> Missing permissions <span class="setup-count">${t.permissions.length}</span></div>
+          <div class="setup-grid">${t.permissions.map(s => `<div class="setup-server" data-row="${esc(s.id)}">${icon(s)}<div class="meta"><b>${esc(s.name)}</b><span class="setup-bad">Missing: ${esc((s.missing || []).join(', '))}</span></div><button type="button" class="pill-btn dark" data-recheck="${esc(s.id)}">Re-check</button><a class="pill-btn green" href="${esc(s.fixUrl)}">Fix</a></div>`).join('') || '<div style="color:var(--muted);font-size:13px;">None.</div>'}</div>
+          <div class="setup-actions"><button type="button" class="pill-btn dark" id="setupBack">← Back</button><button type="button" class="pill-btn dark" id="setupRefresh">Refresh list</button></div>`;
+        body.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => { S.target = t.ready.find(x => x.id === el.dataset.pick); startPreview(); });
+        body.querySelectorAll('[data-recheck]').forEach(b => b.onclick = async () => {
+          b.disabled = true; b.textContent = 'Checking…';
+          try {
+            const r = await api(`${base}/targets/${encodeURIComponent(b.dataset.recheck)}/check`, { method: 'POST', body: '{}' });
+            if (r.group === 'ready') { showToast('Permissions look good.', 'success'); await loadTargets(); renderTarget(); }
+            else { showToast(r.group === 'invite' ? 'Jenny is not in that server.' : 'Still missing: ' + (r.missing || []).join(', '), 'error'); await loadTargets(); renderTarget(); }
+          } catch (e) { showToast(e.message, 'error'); b.disabled = false; b.textContent = 'Re-check'; }
+        });
+        body.querySelector('#setupBack').onclick = () => go('modules');
+        body.querySelector('#setupRefresh').onclick = async () => { try { await loadTargets(); renderTarget(); } catch (e) { showToast(e.message, 'error'); } };
+      }
+
+      async function startPreview() {
+        S.step = 'preview'; drawStepper();
+        body.innerHTML = '<div style="color:var(--muted);">Checking the target server…</div>';
+        try {
+          S.preview = await api(`${base}/preview`, { method: 'POST', body: JSON.stringify({ targetGuildId: S.target.id, modules: [...S.selected], mode: S.mode }) });
+          render();
+        } catch (e) {
+          if (e.data && e.data.inviteUrl) { showToast(e.message, 'error'); await loadTargets(); return go('target'); }
+          showToast(e.message, 'error'); go('target');
+        }
+      }
+
+      function renderPreview() {
+        const p = S.preview, t = p.target, pl = p.plan;
+        const modeOpt = (v, title, sub) => `<label><input type="radio" name="setupMode" value="${v}" ${S.mode === v ? 'checked' : ''}><span><b>${title}</b><small>${sub}</small></span></label>`;
+        body.innerHTML = `
+          <div class="setup-two">
+            <div class="setup-card">
+              <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">${icon(t)}<div><strong>${esc(t.name)}</strong><div style="font-size:12px;color:var(--muted);">Target server${t.memberCount ? ' · ' + t.memberCount + ' members' : ''}</div></div></div>
+              <div class="setup-kv"><span>Channels</span><span>${t.channels} (${t.categories} categories)</span></div>
+              <div class="setup-kv"><span>Roles</span><span>${t.roles}</span></div>
+              <div class="setup-kv"><span>Jenny permissions</span><span class="${t.bot.ok ? 'setup-ok' : 'setup-bad'}">${t.bot.ok ? '✓ All set' : 'Missing: ' + esc(t.bot.missing.join(', '))}</span></div>
+            </div>
+            <div class="setup-card">
+              <strong style="display:block;margin-bottom:8px;">Setup plan</strong>
+              ${p.modules.map(m => `<div class="setup-kv"><span>${esc(m.label)}</span><span class="${m.action === 'blocked' ? 'setup-bad' : m.action === 'skip' ? 'setup-warn' : 'setup-ok'}">${m.action === 'apply' ? 'Apply' : m.action === 'append' ? 'Add' : m.action === 'skip' ? 'Skip' : 'Blocked'}${m.note ? ' · ' + esc(m.note) : ''}</span></div>`).join('')}
+            </div>
+          </div>
+          <div class="setup-card" style="margin-top:12px;">
+            <strong>Conflict check</strong>
+            ${p.conflicts.length ? p.conflicts.slice(0, 40).map(c => `<div class="setup-conflict"><b>${esc(c.name)}</b> <span style="color:var(--muted);">— ${esc(c.existing)}</span><small>→ ${esc(c.outcome)}</small></div>`).join('') + (p.conflicts.length > 40 ? `<small style="color:var(--muted);">…and ${p.conflicts.length - 40} more</small>` : '') : '<div style="font-size:13px;color:var(--success);margin-top:6px;">✓ No conflicts found.</div>'}
+            <div style="margin-top:12px;font-size:12px;color:var(--muted);font-weight:700;">IF SOMETHING ALREADY EXISTS</div>
+            <div class="setup-mode">
+              ${modeOpt('skip', 'Skip existing', 'Leave existing items untouched and link settings to them.')}
+              ${modeOpt('merge', 'Rename / Merge', 'Create colliding channels/roles with a number (e.g. #chat-2); add to existing lists.')}
+              ${modeOpt('overwrite', 'Overwrite Jenny-managed items', 'Update only things Jenny created earlier. Your own channels and roles are never modified.')}
+            </div>
+          </div>
+          ${p.blockers.map(b => `<div class="setup-banner bad">⛔ ${esc(b)}</div>`).join('')}
+          ${p.warnings.map(w => `<div class="setup-banner">⚠ ${esc(w)}</div>`).join('')}
+          <div class="setup-banner" style="background:#111216;border-color:var(--border);color:var(--muted);">Jenny will only create or update what's listed above. Server name, icon, members, other bots and unrelated settings are never touched. You can undo everything afterwards.</div>
+          <div class="setup-actions">
+            <button type="button" class="pill-btn dark" id="setupBack">← Back</button>
+            <button type="button" class="pill-btn green" id="setupGo" ${p.canRun ? '' : 'disabled'}>Start setup (+${pl.channels} channels, +${pl.roles} roles)</button>
+          </div>`;
+        body.querySelectorAll('[name=setupMode]').forEach(r => r.onchange = () => { S.mode = r.value; startPreview(); });
+        body.querySelector('#setupBack').onclick = () => go('target');
+        body.querySelector('#setupGo').onclick = startRun;
+      }
+
+      async function startRun() {
+        if (S.busy) return; S.busy = true;
+        try {
+          const r = await api(`${base}/run`, { method: 'POST', body: JSON.stringify({ targetGuildId: S.target.id, modules: [...S.selected], mode: S.mode, confirm: true }) });
+          S.run = { runId: r.runId, steps: [] };
+          go('run'); poll();
+        } catch (e) { showToast(e.message, 'error'); }
+        S.busy = false;
+      }
+      function poll() {
+        clearTimeout(S.poll);
+        S.poll = setTimeout(async () => {
+          try {
+            const r = await api(`/api/setup/runs/${S.run.runId}`);
+            S.run = r;
+            if (r.status === 'running') { if (S.step === 'run') renderRun(); poll(); }
+            else go('done');
+          } catch (e) { showToast(e.message, 'error'); poll(); }
+        }, 800);
+      }
+      function renderRun() {
+        drawStepper();
+        const ic = s => s === 'done' ? '<span class="setup-ok">✓</span>' : s === 'error' ? '<span class="setup-bad">✕</span>' : s === 'skipped' ? '<span class="setup-warn">–</span>' : s === 'running' ? '<span class="setup-spin"></span>' : '<span style="color:var(--muted)">○</span>';
+        body.innerHTML = `<div class="setup-card"><strong>Setting up ${esc(S.target.name)}…</strong>
+          <div style="margin-top:8px;">${(S.run.steps || []).map(s => `<div class="setup-prog"><span class="ic">${ic(s.status)}</span><span>${esc(s.label)}</span><span class="det">${esc(s.detail || '')}</span></div>`).join('') || '<div style="color:var(--muted)">Starting…</div>'}</div></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:10px;">You can leave this page; setup keeps running.</div>`;
+      }
+
+      function renderDone() {
+        const r = S.run, b = r.before || {}, a = r.after || {};
+        const row = (label, bv, av) => `<div class="setup-kv"><span>${label}</span><span>${esc(bv)}${av !== undefined ? ` → <b class="${String(av) !== String(bv) ? 'diff-add' : ''}">${esc(av)}</b>` : ''}</span></div>`;
+        const title = r.rolledBack ? '↩ Setup undone' : r.status === 'completed' ? '✅ Setup complete' : r.status === 'partial' ? '⚠ Setup finished with issues' : '⛔ Setup failed';
+        body.innerHTML = `
+          <h3 style="margin:0 0 12px;">${title} <span style="font-weight:500;color:var(--muted);font-size:14px;">· ${esc(S.target.name)}</span></h3>
+          <div class="setup-two">
+            <div class="setup-card"><strong style="color:var(--muted);font-size:12px;">BEFORE</strong>
+              <div class="setup-kv"><span>Channels</span><span>${b.channels ?? '—'}</span></div>
+              <div class="setup-kv"><span>Roles</span><span>${b.roles ?? '—'}</span></div>
+              <div class="setup-kv"><span>Welcomer</span><span>${esc(b.welcomer)}</span></div>
+              <div class="setup-kv"><span>Anti-Raid</span><span>${esc(b.antiRaid)}</span></div>
+              <div class="setup-kv"><span>AI Jenny</span><span>${esc(b.aiJenny)}</span></div>
+              <div class="setup-kv"><span>Keyword triggers</span><span>${b.triggers ?? 0}</span></div>
+            </div>
+            <div class="setup-card"><strong style="color:var(--success);font-size:12px;">${r.rolledBack ? 'NOW (AFTER UNDO)' : 'AFTER'}</strong>
+              ${r.rolledBack ? '<div style="font-size:13px;color:var(--muted);margin-top:8px;">Jenny removed what it created and restored the settings it replaced.</div>' : `
+              ${row('Channels', b.channels, a.channels)}${row('Roles', b.roles, a.roles)}${row('Welcomer', b.welcomer, a.welcomer)}
+              ${row('Anti-Raid', b.antiRaid, a.antiRaid)}${row('AI Jenny', b.aiJenny, a.aiJenny)}${row('Keyword triggers', b.triggers, a.triggers)}`}
+            </div>
+          </div>
+          ${r.rolledBack ? '' : `<div class="setup-card" style="margin-top:12px;"><strong>What Jenny changed</strong><div style="margin-top:6px;">${(r.changes || []).map(c => `<div class="diff-line ${c.kind === 'add' ? 'diff-add' : c.kind === 'update' ? 'diff-update' : ''}">${c.kind === 'add' ? '＋' : c.kind === 'update' ? '↻' : '•'} ${esc(c.text)}</div>`).join('')}</div></div>`}
+          ${(r.warnings || []).map(w => `<div class="setup-banner">⚠ ${esc(w)}</div>`).join('')}
+          <div class="setup-actions">
+            <a class="pill-btn green" href="/html/server.html?guild_id=${encodeURIComponent(S.target.id)}">Open ${esc(S.target.name)} dashboard</a>
+            ${r.canRollback ? '<button type="button" class="pill-btn danger" id="setupUndo">Undo Jenny changes</button>' : ''}
+            <button type="button" class="pill-btn dark" id="setupAgain">Set up another server</button>
+          </div>`;
+        const undo = body.querySelector('#setupUndo');
+        if (undo) undo.onclick = async () => {
+          if (!confirm('Undo this setup? Jenny will delete the channels/roles it created in this run and restore the settings it replaced.')) return;
+          undo.disabled = true; undo.textContent = 'Undoing…';
+          try { await api(`/api/setup/runs/${S.run.runId}/rollback`, { method: 'POST', body: '{}' }); S.run = await api(`/api/setup/runs/${S.run.runId}`); showToast('Setup undone.', 'success'); renderDone(); }
+          catch (e) { showToast(e.message, 'error'); undo.disabled = false; undo.textContent = 'Undo Jenny changes'; }
+        };
+        body.querySelector('#setupAgain').onclick = async () => { S.target = null; S.run = null; try { await loadTargets(); } catch {} go('modules'); };
+      }
+
+      // lazy-load when the section becomes visible
+      const maybeLoad = () => { if (!root.hidden && !S.loaded) load(); };
+      new MutationObserver(maybeLoad).observe(root, { attributes: true, attributeFilter: ['hidden'] });
+      maybeLoad();
+    })();
+
+</script>
 </body>
 </html>
