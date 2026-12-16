@@ -72,6 +72,30 @@
       {
         "ts": 1797157647335,
         "type": "join"
+      },
+      {
+        "ts": 1797345886880,
+        "type": "join"
+      },
+      {
+        "ts": 1797346188967,
+        "type": "leave"
+      },
+      {
+        "ts": 1797347587684,
+        "type": "join"
+      },
+      {
+        "ts": 1797347890958,
+        "type": "leave"
+      },
+      {
+        "ts": 1797350896297,
+        "type": "join"
+      },
+      {
+        "ts": 1797430125727,
+        "type": "join"
       }
     ]
   },
@@ -79,6 +103,10 @@
     "memberEvents": [
       {
         "ts": 1797084293962,
+        "type": "join"
+      },
+      {
+        "ts": 1797348589523,
         "type": "join"
       }
     ]
@@ -612,6 +640,10 @@
       {
         "ts": 1797146369372,
         "type": "join"
+      },
+      {
+        "ts": 1797345915581,
+        "type": "join"
       }
     ]
   },
@@ -643,6 +675,10 @@
       },
       {
         "ts": 1797151679429,
+        "type": "join"
+      },
+      {
+        "ts": 1797433010494,
         "type": "join"
       }
     ]
@@ -1310,6 +1346,26 @@
       {
         "ts": 1797335157604,
         "type": "join"
+      },
+      {
+        "ts": 1797341013546,
+        "type": "join"
+      },
+      {
+        "ts": 1797341614268,
+        "type": "leave"
+      },
+      {
+        "ts": 1797345382117,
+        "type": "leave"
+      },
+      {
+        "ts": 1797433127287,
+        "type": "join"
+      },
+      {
+        "ts": 1797433279153,
+        "type": "join"
       }
     ]
   },
@@ -1318,6 +1374,350 @@
       {
         "ts": 1797334513076,
         "type": "join"
+      }
+    ]
+  },
+  "1508068926003613776": {
+    "_id": "6b22109dec5e437b3a3c10de",
+    "guildId": "1508068926003613776",
+    "__v": 0,
+    "aiJenny": {
+      "enabled": true,
+      "autoReplyEnabled": false,
+      "replyMode": "mention",
+      "modPaused": false,
+      "personality": "Friendly, helpful, and concise Discord assistant named Jenny.",
+      "preferredLanguages": [
+        "English",
+        "Nepali"
+      ],
+      "ownerInfo": "",
+      "fallbackMessage": "Sorry, I am having trouble reaching my AI brain right now.",
+      "unknownChannelMessage": "I could not find a matching public channel for that.",
+      "autoReplyChannelIds": [],
+      "excludedChannelIds": [],
+      "excludedCategoryIds": [],
+      "channelTopics": [],
+      "faqs": [],
+      "autoRules": [],
+      "blockedPhrases": [],
+      "blockedAction": "ignore",
+      "gameAliases": [],
+      "cooldownSeconds": 5,
+      "maxRepliesPerUser": 5,
+      "memoryEnabled": false
+    },
+    "antiRaid": {
+      "enabled": false,
+      "joinLimit": 5,
+      "timeWindowSec": 10,
+      "minAccountAgeDays": 3,
+      "action": "kick",
+      "logChannelId": "",
+      "bypassRoleIds": []
+    },
+    "autoReactPanels": [],
+    "autoRole": {
+      "joinRole": {
+        "enabled": false,
+        "roleId": ""
+      },
+      "boostMilestone": {
+        "enabled": false,
+        "roleId": "",
+        "milestone": 1
+      },
+      "verification": {
+        "enabled": false,
+        "roleId": "",
+        "mode": "status",
+        "requiredStatus": "",
+        "requiredTag": ""
+      },
+      "boostEndedAlert": {
+        "enabled": false,
+        "channelId": "",
+        "pingType": "none",
+        "pingTargetId": ""
+      },
+      "boostCounts": {},
+      "seenBoostMessageIds": []
+    },
+    "automodLinksEnabled": false,
+    "botBio": "",
+    "commandPrefix": "!",
+    "communityBoost": {
+      "lastBoostAt": 0,
+      "expiresAt": 0,
+      "reminderSent": false,
+      "remindChannelId": "",
+      "remindPingId": ""
+    },
+    "customCommands": [],
+    "inviteTracker": {
+      "enabled": false,
+      "channelId": "",
+      "joinMessage": "{user} joined! Invited by {inviter} ({invites} invites).",
+      "leaveMessage": "{user} left. Invited by {inviter} ({invites} invites)."
+    },
+    "logChannelId": "",
+    "logging": {
+      "enabled": false,
+      "ignoreBots": true,
+      "categoryChannels": {
+        "channels": "",
+        "invites": "",
+        "messages": "",
+        "moderation": "",
+        "roles": "",
+        "voice": ""
+      },
+      "events": {
+        "channelCreate": {
+          "enabled": false,
+          "channelId": "",
+          "template": "Channel {channel} was created."
+        },
+        "channelDelete": {
+          "enabled": false,
+          "channelId": "",
+          "template": "Channel {channel} was deleted."
+        },
+        "channelUpdate": {
+          "enabled": false,
+          "channelId": "",
+          "template": "Channel {channel} was updated."
+        },
+        "memberJoin": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} joined {server} (Members: {memberCount}). Invite: {inviteCode} by {inviter}."
+        },
+        "memberLeave": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} left {server} (Members: {memberCount})."
+        },
+        "messageEdit": {
+          "enabled": false,
+          "channelId": "",
+          "template": "Message by {userTag} edited in {channel}."
+        },
+        "messageDelete": {
+          "enabled": false,
+          "channelId": "",
+          "template": "Message by {userTag} deleted in {channel}."
+        },
+        "messageBulkDelete": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{count} messages deleted in {channel}."
+        },
+        "modKick": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} was kicked by {moderator}. Reason: {reason}"
+        },
+        "modBan": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} was banned by {moderator}. Reason: {reason}"
+        },
+        "modUnban": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} was unbanned by {moderator}."
+        },
+        "modTimeout": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} was timed out by {moderator}. Reason: {reason}"
+        },
+        "modUntimeout": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} timeout was removed by {moderator}."
+        },
+        "modMute": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} was server muted."
+        },
+        "modUnmute": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} was server unmuted."
+        },
+        "roleCreate": {
+          "enabled": false,
+          "channelId": "",
+          "template": "Role {role} was created by {moderator}."
+        },
+        "roleDelete": {
+          "enabled": false,
+          "channelId": "",
+          "template": "Role {role} was deleted by {moderator}."
+        },
+        "roleUpdate": {
+          "enabled": false,
+          "channelId": "",
+          "template": "Role {role} was updated by {moderator}."
+        },
+        "memberRoleUpdate": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} roles updated ({action}: {role}) by {moderator}."
+        },
+        "voiceJoin": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} joined voice channel {channel}."
+        },
+        "voiceLeave": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} left voice channel {channel}."
+        },
+        "voiceMove": {
+          "enabled": false,
+          "channelId": "",
+          "template": "{userTag} moved voice channels ({channel})."
+        }
+      }
+    },
+    "loggingHistory": [],
+    "messagesConfig": {
+      "sticky": [],
+      "triggers": [],
+      "templates": []
+    },
+    "moderationEnabled": false,
+    "updatedAt": "2026-12-16T04:16:23.762Z",
+    "welcomeBannerText": "TO OUR {server}",
+    "welcomeChannelId": "1582612256191946902",
+    "welcomeColor": "#00e5ff",
+    "welcomeEmbed": {
+      "title": "Welcome To Our Server",
+      "description": "Welcome to {server}, {user}!",
+      "thumbnailUrl": "",
+      "imageUrl": "",
+      "authorName": "",
+      "authorIconUrl": "",
+      "footerText": "",
+      "footerIconUrl": "",
+      "fields": []
+    },
+    "welcomeEnabled": true,
+    "welcomeEvents": {
+      "join": {
+        "enabled": false,
+        "messages": [
+          {
+            "id": "078ceb3d-6da1-463e-9e17-6b7ffbad3bfa",
+            "enabled": true,
+            "destination": "server",
+            "channelId": "1582612256191946902",
+            "channelName": "🐼┃staff-chat",
+            "messageMode": "embed",
+            "visualMode": "banner",
+            "color": "#00e5ff",
+            "theme": "default",
+            "textContent": "Welcome {mention} to {server}!",
+            "embedContent": "",
+            "bannerText": "TO OUR {server}",
+            "showAvatar": true,
+            "showRing": false,
+            "mediaUrl": "",
+            "bannerTitle": "",
+            "bannerName": "",
+            "bannerBgUrl": "",
+            "bannerBgColor": "#111216",
+            "bgDim": 25,
+            "bannerHeight": 420,
+            "bgZoom": 100,
+            "bgPosX": 50,
+            "bgPosY": 50,
+            "bannerLayout": {
+              "avatar": {
+                "x": 49.4,
+                "y": 26,
+                "size": 185,
+                "color": ""
+              },
+              "title": {
+                "x": 50.6,
+                "y": 58.4,
+                "size": 56,
+                "color": "#ffffff"
+              }
+            },
+            "roleAction": "both",
+            "roleFilterId": "",
+            "embed": {
+              "title": "Welcome To Our Server",
+              "description": "Welcome to {server}, {user}!",
+              "thumbnailUrl": "",
+              "imageUrl": "",
+              "authorName": "",
+              "authorIconUrl": "",
+              "footerText": "",
+              "footerIconUrl": "",
+              "fields": []
+            }
+          }
+        ],
+        "groups": []
+      },
+      "leave": {
+        "enabled": false,
+        "messages": [],
+        "groups": []
+      },
+      "boost": {
+        "enabled": false,
+        "messages": [],
+        "groups": []
+      },
+      "role": {
+        "enabled": false,
+        "messages": [],
+        "groups": []
+      }
+    },
+    "welcomeMediaUrl": "",
+    "welcomeMessage": "Welcome to {server}, {user}!",
+    "welcomeMessageMode": "embed",
+    "welcomeTheme": "default",
+    "welcomeVisualMode": "banner",
+    "welcome": {
+      "enabled": true,
+      "channel_id": "1582612256191946902",
+      "message_mode": "embed",
+      "visual_mode": "banner",
+      "theme_color": "default",
+      "embed_title": "Welcome To Our Server",
+      "embed_description": "Welcome to {server}, {user}!",
+      "text_message": "Welcome to {server}, {user}!",
+      "banner_url": ""
+    }
+  },
+  "1505074594036322427": {
+    "memberEvents": [
+      {
+        "ts": 1797429405321,
+        "type": "join"
+      },
+      {
+        "ts": 1797429426937,
+        "type": "leave"
+      }
+    ]
+  },
+  "1582621627521302731": {
+    "memberEvents": [
+      {
+        "ts": 1797429889530,
+        "type": "leave"
       }
     ]
   }

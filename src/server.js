@@ -53,6 +53,7 @@ const {
   registerAiJennyHandlers
 } = require('./ai_jenny');
 const { registerAntiRaidHandlers } = require('./antiraid');
+const { registerSetupRoutes } = require('./setup_clone');
 let buildWelcomeBanner = null;
 try {
   ({ buildWelcomeBanner } = require('./welcomeBanner'));
@@ -1726,6 +1727,14 @@ app.get('/auth/discord', (req, res) => {
 app.get('/auth/callback', async (req, res) => {
   const { code, state, error } = req.query;
 
+  // Returning from the "Add Jenny" invite started in Setup Your Server -> go back to that setup screen.
+  const inv = req.session.botInvite;
+  if (inv && state && state === inv.state) {
+    delete req.session.botInvite;
+    const back = `/html/server.html?guild_id=${encodeURIComponent(inv.source)}&setupTarget=${encodeURIComponent(inv.target)}${error ? '&setupInvite=cancelled' : ''}#setup`;
+    return req.session.save(() => res.redirect(back));
+  }
+
   if (error || !code) {
     return res.status(400).send('Discord login was cancelled or failed.');
   }
@@ -1988,6 +1997,55 @@ app.get('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
   }
 });
 
+function syncSavedSettings(guildId, saved) {
+    try {
+      const { updateGuildData } = require('./dataStore');
+      updateGuildData(guildId, {
+        ...saved,
+        welcome: {
+          enabled: saved.welcomeEnabled === true,
+          channel_id: String(saved.welcomeChannelId || ''),
+          message_mode: saved.welcomeMessageMode || 'embed',
+          visual_mode: saved.welcomeVisualMode || 'banner',
+          theme_color: saved.welcomeTheme || 'Cyan',
+          embed_title: saved.welcomeEmbed?.title || '',
+          embed_description: saved.welcomeEmbed?.description || saved.welcomeMessage || '',
+          text_message: saved.welcomeMessage || '',
+          banner_url: saved.welcomeMediaUrl || ''
+        }
+      });
+    } catch (djErr) {
+      console.warn('data.json sync skipped:', djErr.message);
+    }
+
+    if (saved?.aiJenny) {
+      try {
+        const cfgDir = path.join(__dirname, '..', 'jenny_configs');
+        fsSync.mkdirSync(cfgDir, { recursive: true });
+        const cfgPath = path.join(cfgDir, `${guildId}.json`);
+        let existingPy = {};
+        if (fsSync.existsSync(cfgPath)) {
+          existingPy = JSON.parse(fsSync.readFileSync(cfgPath, 'utf8'));
+        }
+        const ai = saved.aiJenny;
+        const modeMap = { mention: 'mention_only', channels: 'selected_channel', both: 'both' };
+        const updatedPy = {
+          ...existingPy,
+          ai_enabled: ai.enabled !== false,
+          auto_reply_enabled: Boolean(ai.autoReplyEnabled),
+          reply_mode: modeMap[ai.replyMode] || 'mention_only',
+          auto_reply_channels: (ai.autoReplyChannelIds || []).map(id => Number(id)).filter(Boolean),
+          excluded_channels: (ai.excludedChannelIds || []).map(id => Number(id)).filter(Boolean),
+          memory_enabled: Boolean(ai.memoryEnabled),
+          personality: ai.personality || existingPy.personality || 'friendly and helpful'
+        };
+        fsSync.writeFileSync(cfgPath, JSON.stringify(updatedPy, null, 2), 'utf8');
+      } catch (syncErr) {
+        console.warn('AI Jenny config file sync skipped:', syncErr.message);
+      }
+    }
+}
+
 app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async (req, res) => {
   const validation = validateSettings(req.body);
   if (validation.error) {
@@ -2101,52 +2159,7 @@ app.put('/api/guilds/:guildId/settings', requireLogin, requireGuildAccess, async
       { upsert: true, new: true, runValidators: true }
     ).lean();
 
-    try {
-      const { updateGuildData } = require('./dataStore');
-      updateGuildData(req.guild.id, {
-        ...saved,
-        welcome: {
-          enabled: saved.welcomeEnabled === true,
-          channel_id: String(saved.welcomeChannelId || ''),
-          message_mode: saved.welcomeMessageMode || 'embed',
-          visual_mode: saved.welcomeVisualMode || 'banner',
-          theme_color: saved.welcomeTheme || 'Cyan',
-          embed_title: saved.welcomeEmbed?.title || '',
-          embed_description: saved.welcomeEmbed?.description || saved.welcomeMessage || '',
-          text_message: saved.welcomeMessage || '',
-          banner_url: saved.welcomeMediaUrl || ''
-        }
-      });
-    } catch (djErr) {
-      console.warn('data.json sync skipped:', djErr.message);
-    }
-
-    if (saved?.aiJenny) {
-      try {
-        const cfgDir = path.join(__dirname, '..', 'jenny_configs');
-        fsSync.mkdirSync(cfgDir, { recursive: true });
-        const cfgPath = path.join(cfgDir, `${req.guild.id}.json`);
-        let existingPy = {};
-        if (fsSync.existsSync(cfgPath)) {
-          existingPy = JSON.parse(fsSync.readFileSync(cfgPath, 'utf8'));
-        }
-        const ai = saved.aiJenny;
-        const modeMap = { mention: 'mention_only', channels: 'selected_channel', both: 'both' };
-        const updatedPy = {
-          ...existingPy,
-          ai_enabled: ai.enabled !== false,
-          auto_reply_enabled: Boolean(ai.autoReplyEnabled),
-          reply_mode: modeMap[ai.replyMode] || 'mention_only',
-          auto_reply_channels: (ai.autoReplyChannelIds || []).map(id => Number(id)).filter(Boolean),
-          excluded_channels: (ai.excludedChannelIds || []).map(id => Number(id)).filter(Boolean),
-          memory_enabled: Boolean(ai.memoryEnabled),
-          personality: ai.personality || existingPy.personality || 'friendly and helpful'
-        };
-        fsSync.writeFileSync(cfgPath, JSON.stringify(updatedPy, null, 2), 'utf8');
-      } catch (syncErr) {
-        console.warn('AI Jenny config file sync skipped:', syncErr.message);
-      }
-    }
+    syncSavedSettings(req.guild.id, saved);
 
     res.json({ success: true, settings: saved, blockedModules: typeof blockedModules !== 'undefined' ? blockedModules : [] });
   } catch (error) {
@@ -2497,6 +2510,13 @@ app.get('/api/user-info', requireLogin, (req, res) => {
 
 app.get('/invite', (_req, res) => {
   res.redirect(getBotInviteUrl());
+});
+
+registerSetupRoutes({
+  app, client, mongoose, GuildSettings, PermissionsBitField,
+  requireLogin, requireGuildAccess, ID_PATTERN,
+  fetchSettings, validateSettings, fetchEditBotGuildDoc, resolveBlacklistAccess,
+  syncSavedSettings
 });
 
 app.use((error, _req, res, _next) => {
