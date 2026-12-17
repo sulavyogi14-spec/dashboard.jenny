@@ -170,8 +170,8 @@ function registerSetupRoutes(deps) {
     return { ok: missing.length === 0, missing, topRolePosition: me.roles.highest?.position ?? -1, isAdmin, bits: me.permissions.bitfield };
   }
 
-  function setupInviteUrl(guildId, state) {
-    const bits = REQUIRED_PERMS.reduce((acc, p) => acc | F[p], BigInt(process.env.BOT_PERMISSIONS || '268443712'));
+  function setupInviteUrl(guildId, state, extra = 0n) {
+    const bits = REQUIRED_PERMS.reduce((acc, p) => acc | F[p], BigInt(process.env.BOT_PERMISSIONS || '268443712')) | extra;
     const u = new URL('https://discord.com/oauth2/authorize');
     u.searchParams.set('client_id', process.env.DISCORD_CLIENT_ID);
     u.searchParams.set('permissions', bits.toString());
@@ -717,8 +717,13 @@ function registerSetupRoutes(deps) {
     const servers = req.session.servers || [];
     if (!servers.some(s => s.id === target) || !servers.some(s => s.id === source)) return res.status(403).send('You cannot manage that Discord server.');
     const state = crypto.randomBytes(24).toString('hex');
-    req.session.botInvite = { state, target, source, at: Date.now() };
-    req.session.save(() => res.redirect(setupInviteUrl(target, state)));
+    const forProtection = ['nukeguard', 'antiraid'].includes(String(req.query.for));
+    // Anti-Raid + Nuke Guard need: ban/kick/timeout, webhooks (replay messages), audit log (who did it)
+    const extra = forProtection
+      ? (F.ManageWebhooks | F.ViewAuditLog | F.ReadMessageHistory | F.BanMembers | F.KickMembers | F.ModerateMembers | F.ManageMessages)
+      : 0n;
+    req.session.botInvite = { state, target, source, at: Date.now(), returnTo: forProtection ? String(req.query.for) : 'setup' };
+    req.session.save(() => res.redirect(setupInviteUrl(target, state, extra)));
   });
 
   // =====================================================================================

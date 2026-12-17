@@ -96,6 +96,18 @@
       {
         "ts": 1797430125727,
         "type": "join"
+      },
+      {
+        "ts": 1797510557442,
+        "type": "join"
+      },
+      {
+        "ts": 1797513891374,
+        "type": "join"
+      },
+      {
+        "ts": 1797516355755,
+        "type": "join"
       }
     ]
   },
@@ -107,6 +119,10 @@
       },
       {
         "ts": 1797348589523,
+        "type": "join"
+      },
+      {
+        "ts": 1797513822494,
         "type": "join"
       }
     ]
@@ -137,20 +153,19 @@
       "maxRepliesPerUser": 5,
       "memoryEnabled": false,
       "preferredLanguages": [
-        "English",
-        "Nepali"
+        "English"
       ]
     },
     "antiRaid": {
-      "enabled": false,
-      "on": false,
+      "enabled": true,
+      "on": true,
       "logChannelId": "",
       "log": "",
       "bypassRoleIds": [],
       "trust_users": [],
       "bypass": {
-        "admin": false,
-        "manage_guild": true,
+        "admin": true,
+        "manage_guild": false,
         "mods": false
       },
       "mods": {
@@ -306,10 +321,10 @@
     },
     "logChannelId": "",
     "logging": {
-      "enabled": false,
+      "enabled": true,
       "ignoreBots": true,
       "categoryChannels": {
-        "channels": "",
+        "channels": "1538428991072112650",
         "invites": "",
         "messages": "",
         "moderation": "",
@@ -318,17 +333,17 @@
       },
       "events": {
         "channelCreate": {
-          "enabled": false,
+          "enabled": true,
           "channelId": "",
           "template": "Channel {channel} was created."
         },
         "channelDelete": {
-          "enabled": false,
+          "enabled": true,
           "channelId": "",
           "template": "Channel {channel} was deleted."
         },
         "channelUpdate": {
-          "enabled": false,
+          "enabled": true,
           "channelId": "",
           "template": "Channel {channel} was updated."
         },
@@ -431,6 +446,16 @@
     },
     "loggingHistory": [
       {
+        "at": "2026-12-17T03:23:29.466Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (ON)"
+      },
+      {
+        "at": "2026-12-17T03:20:24.723Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      },
+      {
         "at": "2026-12-13T10:53:33.049Z",
         "user": "alwaysnastyy",
         "summary": "Updated logging (OFF)"
@@ -492,7 +517,7 @@
       "templates": []
     },
     "moderationEnabled": false,
-    "updatedAt": "2026-12-13T10:53:33.049Z",
+    "updatedAt": "2026-12-17T03:23:29.465Z",
     "welcomeBannerText": "TO OUR {server}",
     "welcomeChannelId": "1538428991072112650",
     "welcomeColor": "#00e5ff",
@@ -523,6 +548,7 @@
             "color": "#00e5ff",
             "theme": "default",
             "textContent": "Welcome {mention} to {server}!",
+            "embedContent": "",
             "bannerText": "TO OUR {server}",
             "showAvatar": true,
             "showRing": false,
@@ -644,6 +670,10 @@
       {
         "ts": 1797345915581,
         "type": "join"
+      },
+      {
+        "ts": 1797514437269,
+        "type": "leave"
       }
     ]
   },
@@ -679,6 +709,10 @@
       },
       {
         "ts": 1797433010494,
+        "type": "join"
+      },
+      {
+        "ts": 1797511330181,
         "type": "join"
       }
     ]
@@ -1366,6 +1400,34 @@
       {
         "ts": 1797433279153,
         "type": "join"
+      },
+      {
+        "ts": 1797507326927,
+        "type": "join"
+      },
+      {
+        "ts": 1797511338828,
+        "type": "join"
+      },
+      {
+        "ts": 1797512513238,
+        "type": "join"
+      },
+      {
+        "ts": 1797514550022,
+        "type": "join"
+      },
+      {
+        "ts": 1797515414757,
+        "type": "join"
+      },
+      {
+        "ts": 1797515459188,
+        "type": "leave"
+      },
+      {
+        "ts": 1797516389023,
+        "type": "leave"
       }
     ]
   },
@@ -1388,8 +1450,7 @@
       "modPaused": false,
       "personality": "Friendly, helpful, and concise Discord assistant named Jenny.",
       "preferredLanguages": [
-        "English",
-        "Nepali"
+        "English"
       ],
       "ownerInfo": "",
       "fallbackMessage": "Sorry, I am having trouble reaching my AI brain right now.",
@@ -1408,13 +1469,125 @@
       "memoryEnabled": false
     },
     "antiRaid": {
-      "enabled": false,
+      "enabled": true,
       "joinLimit": 5,
       "timeWindowSec": 10,
-      "minAccountAgeDays": 3,
+      "minAccountAgeDays": 0,
       "action": "kick",
       "logChannelId": "",
-      "bypassRoleIds": []
+      "bypassRoleIds": [],
+      "on": true,
+      "log": "",
+      "trust_users": [],
+      "bypass": {
+        "admin": true,
+        "manage_guild": false,
+        "mods": false
+      },
+      "mods": {
+        "spam": {
+          "on": true,
+          "action": "timeout",
+          "limit": 6,
+          "seconds": 6,
+          "mins": 10,
+          "delete": true
+        },
+        "mentions": {
+          "on": true,
+          "action": "timeout",
+          "limit": 5,
+          "mins": 10,
+          "everyone": true
+        },
+        "channels": {
+          "on": true,
+          "action": "ban",
+          "limit": 3,
+          "seconds": 15,
+          "mins": 10
+        },
+        "roles": {
+          "on": true,
+          "action": "ban",
+          "limit": 3,
+          "seconds": 15,
+          "mins": 10,
+          "guard": true
+        },
+        "raids": {
+          "on": true,
+          "action": "kick",
+          "limit": 6,
+          "seconds": 20,
+          "age": 24,
+          "mins": 10,
+          "lock": true
+        },
+        "bots": {
+          "on": true,
+          "action": "kick",
+          "mins": 10
+        },
+        "nsfw": {
+          "on": false,
+          "action": "none",
+          "mins": 10,
+          "delete": true,
+          "level": "normal"
+        }
+      },
+      "spam": {
+        "on": true,
+        "action": "timeout",
+        "limit": 6,
+        "seconds": 6,
+        "mins": 10,
+        "delete": true
+      },
+      "mentions": {
+        "on": true,
+        "action": "timeout",
+        "limit": 5,
+        "mins": 10,
+        "everyone": true
+      },
+      "channels": {
+        "on": true,
+        "action": "ban",
+        "limit": 3,
+        "seconds": 15,
+        "mins": 10
+      },
+      "roles": {
+        "on": true,
+        "action": "ban",
+        "limit": 3,
+        "seconds": 15,
+        "mins": 10,
+        "guard": true
+      },
+      "raids": {
+        "on": true,
+        "action": "kick",
+        "limit": 6,
+        "seconds": 20,
+        "age": 24,
+        "mins": 10,
+        "lock": true
+      },
+      "bots": {
+        "on": true,
+        "action": "kick",
+        "mins": 10
+      },
+      "nsfw": {
+        "on": false,
+        "action": "none",
+        "mins": 10,
+        "delete": true,
+        "level": "normal"
+      }
     },
     "autoReactPanels": [],
     "autoRole": {
@@ -1585,14 +1758,20 @@
         }
       }
     },
-    "loggingHistory": [],
+    "loggingHistory": [
+      {
+        "at": "2026-12-17T12:18:27.620Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      }
+    ],
     "messagesConfig": {
       "sticky": [],
       "triggers": [],
       "templates": []
     },
     "moderationEnabled": false,
-    "updatedAt": "2026-12-16T04:16:23.762Z",
+    "updatedAt": "2026-12-17T12:18:27.620Z",
     "welcomeBannerText": "TO OUR {server}",
     "welcomeChannelId": "1582612256191946902",
     "welcomeColor": "#00e5ff",
@@ -1717,6 +1896,50 @@
     "memberEvents": [
       {
         "ts": 1797429889530,
+        "type": "leave"
+      }
+    ]
+  },
+  "1582335853118754887": {
+    "memberEvents": [
+      {
+        "ts": 1797507210279,
+        "type": "join"
+      },
+      {
+        "ts": 1797507601997,
+        "type": "join"
+      },
+      {
+        "ts": 1797508046474,
+        "type": "leave"
+      },
+      {
+        "ts": 1797509685618,
+        "type": "join"
+      },
+      {
+        "ts": 1797509731930,
+        "type": "leave"
+      },
+      {
+        "ts": 1797509838652,
+        "type": "join"
+      },
+      {
+        "ts": 1797510067713,
+        "type": "join"
+      },
+      {
+        "ts": 1797512803233,
+        "type": "join"
+      },
+      {
+        "ts": 1797513111122,
+        "type": "join"
+      },
+      {
+        "ts": 1797513129243,
         "type": "leave"
       }
     ]

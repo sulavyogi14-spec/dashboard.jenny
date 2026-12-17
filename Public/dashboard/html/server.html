@@ -1968,6 +1968,75 @@
     .setup-banner { padding:10px 12px; border-radius:10px; font-size:13px; margin-top:12px; background:#2a2314; border:1px solid #5c4a17; color:#fcd34d; }
     .setup-banner.bad { background:#2a1517; border-color:#5a2328; color:#ffaaaa; }
 
+    /* ===== Nuke Guard / Owner Panel ===== */
+    .nk-badge { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:800; padding:5px 11px; border-radius:999px; background:#111216; border:1px solid var(--border); }
+    .nk-badge.auth { color:#fcd34d; border-color:#5c4a17; background:#2a2314; }
+    .nk-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid rgba(255,255,255,.05); }
+    .nk-row:last-child { border-bottom:0; }
+    .nk-row small { display:block; color:var(--muted); margin-top:2px; }
+    .nk-list { max-height:190px; overflow:auto; border:1px solid var(--border); border-radius:10px; padding:6px 10px; background:#0d0e11; margin-top:8px; }
+    .nk-list label { display:flex; gap:8px; align-items:center; padding:4px 0; font-size:13px; cursor:pointer; }
+    .nk-in { width:90px; }
+    .nk-card { margin-top:12px; }
+    .nk-snap { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid rgba(255,255,255,.05); font-size:13px; }
+    .nk-snap:last-child { border-bottom:0; }
+    .nk-snap .grow { flex:1; }
+    .nk-snap small { color:var(--muted); display:block; }
+    .nk-chip { font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; background:#2b2d31; }
+    .nk-chip.manual { background:#1e2a44; color:#9bb8ff; }
+    .nk-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:10px; }
+    .nk-stat { background:#0d0e11; border:1px solid var(--border); border-radius:10px; padding:10px 12px; }
+    .nk-stat b { display:block; font-size:20px; }
+    .nk-stat span { font-size:12px; color:var(--muted); }
+
+    /* ===== Nuke Guard v2: modes, channel picker, pill pickers ===== */
+    .nk-modes { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+    @media (max-width:720px){ .nk-modes { grid-template-columns:1fr; } }
+    .nk-mode { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border:1px solid var(--border); border-radius:12px; background:#0d0e11; cursor:pointer; }
+    .nk-mode.on { border-color:#5865f2; background:#14162b; }
+    .nk-mode small { display:block; color:var(--muted); margin-top:4px; line-height:1.45; }
+    .nk-note { font-size:12.5px; color:var(--muted); margin-top:10px; line-height:1.5; }
+    .nk-pick-title { font-weight:800; font-size:14px; display:flex; align-items:center; gap:8px; }
+    .nk-pick-help { font-size:12px; color:var(--muted); margin:3px 0 10px; }
+    .nk-search { width:100%; box-sizing:border-box; }
+    .nk-filters { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 6px; }
+    .nk-fchip { font-size:12px; font-weight:700; padding:5px 12px; border-radius:999px; border:1px solid var(--border); background:#111216; color:var(--muted); cursor:pointer; }
+    .nk-fchip.on { background:#2b2d31; color:#fff; border-color:#52525b; }
+    .nk-bulk { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+    .nk-bulk .nk-search { flex:1; min-width:180px; width:auto; }
+    .nk-fold { background:none; border:0; color:inherit; font:inherit; text-transform:inherit; cursor:pointer; padding:0; }
+    .nk-rule { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:10px 0; font-size:13px; }
+    .nk-rule input, .nk-rule select { width:110px; margin-left:4px; }
+    #unsavedBar:not([hidden]) ~ #nkBar { bottom:96px; }
+    .nk-bulk .pill-btn { padding:5px 12px; font-size:12px; }
+    .nk-list.nk-pick { max-height:300px; }
+    .nk-list.dim .nk-st { opacity:.45; }
+    .nk-cat { display:flex !important; gap:8px; align-items:center; padding:8px 0 4px !important; margin-top:4px; font-size:11px !important; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); border-bottom:1px solid rgba(255,255,255,.06); }
+    .nk-cat span { margin-left:auto; font-weight:700; }
+    .nk-ch { padding-left:6px; }
+    .nk-chname { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .nk-tag { font-size:10px; font-weight:800; padding:1px 7px; border-radius:999px; background:#2b2d31; color:#b5bac1; }
+    .nk-tag.staff { background:#2a2314; color:#fcd34d; } .nk-tag.logs { background:#1e2a44; color:#9bb8ff; }
+    .nk-st { font-size:11px; font-weight:700; white-space:nowrap; }
+    .nk-st.ok { color:#34d399; } .nk-st.no { color:var(--muted); }
+    .pk-box { position:relative; border:1px solid var(--border); border-radius:12px; background:#0d0e11; padding:8px; }
+    .pk-pills { display:flex; flex-wrap:wrap; gap:6px; }
+    .pk-pills:empty { display:none; }
+    .pk-pill { display:inline-flex; align-items:center; gap:6px; background:#1b1d23; border:1px solid var(--border); border-radius:999px; padding:3px 4px 3px 6px; font-size:13px; }
+    .pk-pill img, .pk-av { width:20px; height:20px; border-radius:50%; background:#2b2d31; display:grid; place-items:center; font-size:11px; font-weight:800; object-fit:cover; }
+    .pk-pill i { font-style:normal; font-size:9px; font-weight:800; background:#5865f2; color:#fff; border-radius:4px; padding:0 4px; }
+    .pk-pill button { border:0; background:#2b2d31; color:#fff; width:18px; height:18px; border-radius:50%; cursor:pointer; line-height:1; font-size:13px; padding:0; }
+    .pk-pill button:hover { background:#ed4245; }
+    .pk-dot { width:10px; height:10px; border-radius:50%; flex:none; }
+    .pk-search { width:100%; box-sizing:border-box; margin-top:6px; }
+    .pk-pills:empty + .pk-search { margin-top:0; }
+    .pk-menu { position:absolute; left:8px; right:8px; top:100%; margin-top:4px; z-index:30; max-height:240px; overflow:auto; background:#15161a; border:1px solid var(--border); border-radius:12px; box-shadow:0 12px 32px rgba(0,0,0,.45); padding:4px; }
+    .pk-opt { display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:none; border:0; color:inherit; padding:7px 10px; border-radius:8px; cursor:pointer; font:inherit; }
+    .pk-opt:hover { background:#23252b; }
+    .pk-opt img { width:28px; height:28px; border-radius:50%; }
+    .pk-opt small { display:block; color:var(--muted); font-size:11px; }
+    .pk-empty { padding:10px; font-size:12.5px; color:var(--muted); }
+
 </style>
 </head>
 
@@ -2093,6 +2162,9 @@
           </button>
           <button type="button" class="nav-channel editbot-gated" data-section="editBot" hidden>
             <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Edit Bot</span></span>
+          </button>
+          <button type="button" class="nav-channel" data-section="ownerPanel" hidden>
+            <span class="nav-channel-left"><svg class="nav-svg nav-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18l-2-10-5 4-2-7-2 7-5-4z"/></svg><span>Owner Panel</span></span>
           </button>
         </nav>
         <div class="sidebar-drawer-backdrop" id="sidebarBackdrop"></div>
@@ -2278,6 +2350,27 @@
             <p class="panel-description">Copy Jenny's setup from <strong id="setupSourceName">this server</strong> to another server you manage. Jenny only builds what you configured through Jenny, and nothing changes until you confirm the plan.</p>
             <div class="setup-steps" id="setupStepper"></div>
             <div id="setupBody" class="setup-body">Loading…</div>
+          </section>
+
+          <!-- NUKE GUARD (reached from the Anti-Raid tab) -->
+          <section class="section-view panel" id="section-nukeguard" hidden>
+            <div class="breadcrumb-bar" style="margin-bottom:14px;">
+              <div class="breadcrumb-trail">
+                <button type="button" class="breadcrumb-link" onclick="switchSection('antiraid')">Anti-Raid</button><span>›</span>
+                <span class="breadcrumb-current">Nuke Guard &amp; Channel Backups</span>
+              </div>
+              <button type="button" class="back-modules-btn" onclick="switchSection('antiraid')">← Back to Anti-Raid</button>
+            </div>
+            <h2>🧨 Nuke Guard &amp; Channel Backups</h2>
+            <p class="panel-description">If someone mass-deletes channels, Jenny recreates them (name, topic, order, permissions) and replays the last backed-up messages. Deleted channels are recreated automatically whenever Anti-Raid is on. Saving recent messages is optional and <strong>off until you turn it on</strong>.</p>
+            <div id="nkBody" class="nk-body">Loading…</div>
+          </section>
+
+          <!-- OWNER PANEL (only shown to BOT_OWNER_ID) -->
+          <section class="section-view panel" id="section-ownerPanel" hidden>
+            <h2>👑 Owner Panel</h2>
+            <p class="panel-description">Authorize individual servers for a deeper message backup (50 per channel instead of 25) and manual checkpoints. Takes effect immediately, no restart or code edit needed.</p>
+            <div id="ownBody" class="nk-body">Loading…</div>
           </section>
 
           <!-- 2. OVERVIEW & COMMANDS CHANNEL -->
@@ -3249,6 +3342,10 @@
                     <span class="event-card-left"><span>🚪</span><span><span class="event-card-title">Bypass Rules &amp; Log Channel</span><span class="event-card-sub">Configure staff exemptions, trusted users, bypass roles, and logs.</span></span></span>
                     <span class="event-card-right">Configure ›</span>
                   </button>
+                  <button type="button" class="event-card" onclick="switchSection('nukeguard')">
+                    <span class="event-card-left"><span>🧨</span><span><span class="event-card-title">Nuke Guard &amp; Channel Backups</span><span class="event-card-sub">Auto-restore deleted channels with their last messages, set trusted staff and backup scope.</span></span></span>
+                    <span class="event-card-right">Configure ›</span>
+                  </button>
                 </div>
               </div>
 
@@ -3315,7 +3412,7 @@
                     <label style="display:flex;align-items:center;gap:8px;"><input id="arBypassMods" type="checkbox"> 🛡️ Moderators (Kick/Ban)</label>
                   </div>
                   <div class="field" style="margin-top:10px;">
-                    <label for="antiRaidTrustUsers">Trusted User IDs (comma-separated)</label>
+                    <label for="antiRaidTrustUsers">Trusted Users<br><small style="color:var(--muted);font-weight:400;">The owner and Jenny are always trusted. Administrators are <b>not</b> automatically trusted for channel/role protection, so add your real staff here. Nuke Guard uses this same list. Type a name to search, or paste an ID.</small></label>
                     <input id="antiRaidTrustUsers" type="text" placeholder="123456789012345678, 987654321098765432">
                   </div>
 
@@ -3325,8 +3422,8 @@
                       <select id="antiRaidLogChannel"><option value="">None (disabled)</option></select>
                     </div>
                     <div class="field" style="margin-top:0;">
-                      <label for="antiRaidBypassRoles">Whitelisted / Bypass Roles (Ctrl+click)</label>
-                      <select id="antiRaidBypassRoles" multiple size="4" style="min-height:92px;"></select>
+                      <label for="antiRaidBypassRoles">Trusted / Bypass Roles</label>
+                      <select id="antiRaidBypassRoles" multiple size="4" style="min-height:92px;" data-no-enhance="1"></select>
                     </div>
                   </div>
                 </div>
@@ -3836,6 +3933,28 @@
   </div>
 
   <script>
+    // ---- Permission watcher: if the signed-in user loses access, refresh automatically ----
+    (function () {
+      const nativeFetch = window.fetch.bind(window);
+      let tripped = false;
+      function permissionLost(message) {
+        if (tripped) return; tripped = true;
+        const box = document.createElement('div');
+        box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(8,8,10,.92);display:grid;place-items:center;padding:24px;text-align:center;color:#fff;font-family:inherit;';
+        box.innerHTML = '<div style="max-width:420px"><div style="font-size:40px">🔒</div><h2 style="margin:10px 0">Your permissions changed</h2><p style="color:#aaa4b2;line-height:1.5">' + (message || 'You no longer have access to manage this server.') + '</p><p style="color:#aaa4b2">Refreshing…</p><button type="button" style="margin-top:10px;padding:10px 18px;border-radius:10px;border:0;background:#5865f2;color:#fff;font-weight:700;cursor:pointer">Refresh now</button></div>';
+        const go = () => window.location.assign('/auth/discord?next=dashboard');
+        box.querySelector('button').onclick = go;
+        document.body.appendChild(box);
+        setTimeout(go, 2500);
+      }
+      window.fetch = async function (...args) {
+        const res = await nativeFetch(...args);
+        if (res.status === 403) {
+          try { const j = await res.clone().json(); if (j && j.code === 'PERMISSION_LOST') permissionLost(j.error); } catch { /* not json */ }
+        }
+        return res;
+      };
+    })();
     const guildId = new URLSearchParams(window.location.search).get('guild_id');
 
     const loading = document.getElementById('loading');
@@ -3849,7 +3968,7 @@
     let selectedRef = null;
     let ebTargetMode = 'channel';
 
-    const validSections = new Set(['home', 'overview', 'welcome', 'embedBuilder', 'messages', 'autoReact', 'autorole', 'aiJenny', 'logs', 'antiraid', 'setup', 'editBot']);
+    const validSections = new Set(['home', 'overview', 'welcome', 'embedBuilder', 'messages', 'autoReact', 'autorole', 'aiJenny', 'logs', 'antiraid', 'setup', 'nukeguard', 'ownerPanel', 'editBot']);
     let messagesConfigState = { sticky: [], triggers: [], templates: [] };
 
     let autoReactPanelsState = [];
@@ -7866,15 +7985,22 @@
     }
 
     const AR_MODS_META = [
-      { key: 'spam', emoji: '💬', name: 'Stop Spam', about: 'Catches people flooding chat with fast messages.', num: [['limit', 'Messages allowed'], ['seconds', 'Within seconds'], ['mins', 'Mute (mins)']], tog: [['delete', 'Delete spam messages']], def: { on: false, action: 'timeout', limit: 6, seconds: 6, mins: 10, delete: true } },
-      { key: 'mentions', emoji: '📢', name: 'Stop Mass Pings', about: 'Catches messages that ping too many people or @everyone/@here.', num: [['limit', 'Pings allowed'], ['mins', 'Mute (mins)']], tog: [['everyone', 'Block @everyone / @here']], def: { on: false, action: 'timeout', limit: 5, mins: 10, everyone: true } },
-      { key: 'channels', emoji: '📺', name: 'Protect Channels', about: 'Stops anyone creating or deleting lots of channels quickly.', num: [['limit', 'Changes allowed'], ['seconds', 'Within seconds'], ['mins', 'Mute (mins)']], tog: [], def: { on: false, action: 'ban', limit: 3, seconds: 15, mins: 10 } },
-      { key: 'roles', emoji: '🎭', name: 'Protect Roles', about: 'Stops role spam and undoes anyone handing out admin-level powers.', num: [['limit', 'Changes allowed'], ['seconds', 'Within seconds'], ['mins', 'Mute (mins)']], tog: [['guard', 'Undo dangerous role edits']], def: { on: false, action: 'ban', limit: 3, seconds: 15, mins: 10, guard: true } },
-      { key: 'raids', emoji: '🚨', name: 'Stop Raids', about: 'Spots lots of people joining at once, especially brand-new accounts.', num: [['limit', 'Joins allowed'], ['seconds', 'Within seconds'], ['age', 'Account age (hours)'], ['mins', 'Mute (mins)']], tog: [['lock', 'Lock server during raid']], def: { on: false, action: 'kick', limit: 6, seconds: 20, age: 24, mins: 10, lock: true } },
-      { key: 'bots', emoji: '🤖', name: 'Block Unknown Bots', about: 'Removes any bot added to the server that is not on your Trusted list.', num: [['mins', 'Mute (mins)']], tog: [], def: { on: false, action: 'kick', mins: 10 } },
+      { key: 'spam', emoji: '💬', name: 'Stop Spam', about: 'Catches people flooding chat with fast messages.', num: [['limit', 'Messages allowed'], ['seconds', 'Within seconds'], ['mins', 'Mute (mins)']], tog: [['delete', 'Delete spam messages']], def: { on: true, action: 'timeout', limit: 6, seconds: 6, mins: 10, delete: true } },
+      { key: 'mentions', emoji: '📢', name: 'Stop Mass Pings', about: 'Catches messages that ping too many people or @everyone/@here.', num: [['limit', 'Pings allowed'], ['mins', 'Mute (mins)']], tog: [['everyone', 'Block @everyone / @here']], def: { on: true, action: 'timeout', limit: 5, mins: 10, everyone: true } },
+      { key: 'channels', emoji: '📺', name: 'Protect Channels', about: 'Stops anyone creating or deleting lots of channels quickly. These same numbers decide when Nuke Guard restores deleted channels.', num: [['limit', 'Changes allowed'], ['seconds', 'Within seconds'], ['mins', 'Mute (mins)']], tog: [], def: { on: true, action: 'ban', limit: 3, seconds: 15, mins: 10 } },
+      { key: 'roles', emoji: '🎭', name: 'Protect Roles', about: 'Stops role spam and undoes anyone handing out admin-level powers.', num: [['limit', 'Changes allowed'], ['seconds', 'Within seconds'], ['mins', 'Mute (mins)']], tog: [['guard', 'Undo dangerous role edits']], def: { on: true, action: 'ban', limit: 3, seconds: 15, mins: 10, guard: true } },
+      { key: 'raids', emoji: '🚨', name: 'Stop Raids', about: 'Spots lots of people joining at once, especially brand-new accounts.', num: [['limit', 'Joins allowed'], ['seconds', 'Within seconds'], ['age', 'Account age (hours)'], ['mins', 'Mute (mins)']], tog: [['lock', 'Lock server during raid']], def: { on: true, action: 'kick', limit: 6, seconds: 20, age: 24, mins: 10, lock: true } },
+      { key: 'bots', emoji: '🤖', name: 'Block Unknown Bots', about: 'Removes any bot added to the server that is not on your Trusted list.', num: [['mins', 'Mute (mins)']], tog: [], def: { on: true, action: 'kick', mins: 10 } },
       { key: 'nsfw', emoji: '🔞', name: 'Block Adult Images', about: 'Checks images posted outside age-restricted channels.', num: [['mins', 'Mute (mins)']], tog: [['delete', 'Delete the image']], hasLevel: true, def: { on: false, action: 'none', mins: 10, delete: true, level: 'normal' } }
     ];
     let antiRaidModsState = {};
+    window.addEventListener('nk-channel-rule', e => {
+      antiRaidModsState.channels = { ...(antiRaidModsState.channels || {}), ...e.detail };
+      const wasDirty = isDirty;
+      renderAntiRaidModsUI();
+      enhanceSelects();
+      if (!wasDirty) setDirty(false);
+    });
 
     function renderAntiRaidModsUI() {
       const wrap = document.getElementById('antiRaidModsWrap');
@@ -7896,7 +8022,15 @@
         const sl = document.createElement('span');
         sl.className = 'slider';
         sw.append(chk, sl);
-        hdr.appendChild(sw);
+        if (m.key === 'channels' || m.key === 'roles') {
+          s.on = true;                       // nuke protection is always on while Anti-Raid is on
+          const tag = document.createElement('span');
+          tag.className = 'nk-badge';
+          tag.textContent = '🔒 Always on';
+          hdr.appendChild(tag);
+        } else {
+          hdr.appendChild(sw);
+        }
         card.appendChild(hdr);
 
         const grid = document.createElement('div');
@@ -8037,7 +8171,7 @@
 
     function enhanceSelects() {
       document.querySelectorAll('select').forEach(sel => {
-        if (sel.closest('.jenny-select')) return;
+        if (sel.closest('.jenny-select') || sel.dataset.noEnhance === '1') return;   // pickers that draw their own UI opt out
         let wrap = sel.nextElementSibling;
 
         function renderOptions(list, q = '') {
@@ -10336,6 +10470,473 @@
       const maybeLoad = () => { if (!root.hidden && !S.loaded) load(); };
       new MutationObserver(maybeLoad).observe(root, { attributes: true, attributeFilter: ['hidden'] });
       maybeLoad();
+    })();
+
+    // ===== Nuke Guard (per-server) + Owner Panel =====
+    (function () {
+      const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      const api = async (url, opts) => {
+        const res = await fetch(url, { credentials: 'same-origin', ...(opts || {}), headers: { 'Content-Type': 'application/json', ...((opts || {}).headers || {}) } });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) { window.location.assign('/auth/discord?next=dashboard'); throw new Error('Signed out'); }
+        if (!res.ok) { const e = new Error(data.error || 'Something went wrong.'); e.data = data; throw e; }
+        return data;
+      };
+      const when = d => { try { return new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
+
+      // ---------------------------------------------------------- Nuke Guard
+      const nkRoot = document.getElementById('section-nukeguard');
+      if (nkRoot && guildId) {
+        const body = document.getElementById('nkBody');
+        const base = `/api/guilds/${encodeURIComponent(guildId)}/nuke`;
+        const S = { data: null, loaded: false, draft: null, pk: { q: '', open: false, closed: new Set() } };
+        const DEFAULTS = { mode: 'auto', backupMessages: false, scope: 'public', includedChannelIds: [], excludedChannelIds: [], deletes: 3, seconds: 15 };
+        const UNITS = { sec: 1, min: 60, hr: 3600 };
+        const unitFor = s => (s % 3600 === 0 ? 'hr' : s % 60 === 0 ? 'min' : 'sec');
+        const saved = () => ({ ...S.data.config, deletes: S.data.shared.deletes, seconds: S.data.shared.seconds });
+        const norm = o => JSON.stringify(Object.keys(DEFAULTS).map(k => (Array.isArray(o[k]) ? [...o[k]].sort() : o[k])));
+        const isChanged = () => norm(S.draft) !== norm(saved());
+        const bar = document.createElement('div');
+        bar.id = 'nkBar';
+        bar.className = 'unsaved-bar';
+        bar.hidden = true;
+        bar.innerHTML = '<span id="nkNotice" role="status" style="font-weight:700;font-size:14px;"></span><button type="button" class="pill-btn dark" id="nkReset">Reset</button><button type="button" class="pill-btn green" id="nkSave">Save changes</button>';
+        document.body.appendChild(bar);
+        function markDirty() {
+          bar.hidden = nkRoot.hidden || !S.draft || !isChanged();
+          bar.querySelector('#nkNotice').textContent = 'Careful — you have unsaved changes!';
+        }
+        const ANN_RE = /rules|announce|info|welcome|news/i;     // same rule the server uses for "announcements only"
+
+        async function load(keepDraft) {
+          try {
+            const data = await api(base);
+            const keep = keepDraft && S.draft && isChanged();
+            S.data = data;
+            if (!keep) { S.draft = JSON.parse(JSON.stringify(saved())); S.unit = unitFor(S.draft.seconds); }
+            S.loaded = true;
+            render();
+          } catch (e) { body.innerHTML = `<div class="setup-banner bad">${esc(e.message)}</div>`; }
+        }
+
+        // ---- channel picker ------------------------------------------------
+        const pickKey = () => (S.draft.scope === 'custom' ? 'includedChannelIds' : 'excludedChannelIds');
+
+        // Will this channel actually be backed up with the current choices? (mirrors the server rules)
+        function statusOf(ch) {
+          const d = S.draft, custom = d.scope === 'custom';
+          if (ch.nsfw) return { ok: false, why: 'age-restricted' };
+          if (custom) return d.includedChannelIds.includes(ch.id) ? { ok: true } : { ok: false, why: 'not selected' };
+          if (d.excludedChannelIds.includes(ch.id)) return { ok: false, why: 'excluded' };
+          if (ch.isPrivate) return { ok: false, why: 'private' };
+          if (d.scope === 'announcements' && !(ch.type === 5 || ANN_RE.test(ch.name))) return { ok: false, why: 'not an announcement' };
+          return { ok: true };
+        }
+        const KIND_LABEL = { public: 'Public', staff: 'Staff', logs: 'Logs' };
+        const visibleChannels = () => {
+          const q = S.pk.q.trim().toLowerCase();
+          return S.data.channels.filter(c => !q || c.name.toLowerCase().includes(q) || (c.categoryName || '').toLowerCase().includes(q));
+        };
+
+        function renderPickerShell() {
+          const wrap = body.querySelector('#nkPicker');
+          if (!wrap) return;
+          const custom = S.draft.scope === 'custom';
+          if (!custom && !S.pk.open) {
+            wrap.innerHTML = `<button type="button" class="pill-btn dark" id="nkOpen">Exclude channels (${S.draft.excludedChannelIds.length})</button>`;
+            wrap.querySelector('#nkOpen').onclick = () => { S.pk.open = true; renderPickerShell(); };
+            return;
+          }
+          wrap.innerHTML = `
+            <div class="nk-pick-title">${custom ? 'Include only these channels' : 'Exclude these channels'} <span class="nk-chip" id="nkPickCount"></span></div>
+            <div class="nk-bulk">
+              <input type="search" id="nkPickSearch" class="nk-search" placeholder="Search channels or categories…" value="${esc(S.pk.q)}" autocomplete="off">
+              <button type="button" class="pill-btn dark" data-bulk="all">Select all</button>
+              <button type="button" class="pill-btn dark" data-bulk="clear">Clear</button>
+              ${custom ? '' : '<button type="button" class="pill-btn dark" id="nkClose">Hide</button>'}
+            </div>
+            <div class="nk-list nk-pick" id="nkPickList"></div>`;
+          wrap.querySelector('#nkPickSearch').oninput = e => { S.pk.q = e.target.value; renderPickerList(); };
+          const close = wrap.querySelector('#nkClose');
+          if (close) close.onclick = () => { S.pk.open = false; renderPickerShell(); };
+          wrap.querySelectorAll('[data-bulk]').forEach(b => b.onclick = () => {
+            const key = pickKey(), set = new Set(S.draft[key]);
+            visibleChannels().forEach(c => (b.dataset.bulk === 'all' ? set.add(c.id) : set.delete(c.id)));
+            S.draft[key] = [...set];
+            renderPickerList(); markDirty();
+          });
+          const list = wrap.querySelector('#nkPickList');
+          list.onclick = e => {
+            const t = e.target.closest('[data-fold]');
+            if (!t) return;
+            const id = t.dataset.fold;
+            S.pk.closed.has(id) ? S.pk.closed.delete(id) : S.pk.closed.add(id);
+            renderPickerList();
+          };
+          list.onchange = e => {
+            const t = e.target, key = pickKey(), set = new Set(S.draft[key]);
+            if (t.dataset.ch) { t.checked ? set.add(t.dataset.ch) : set.delete(t.dataset.ch); }
+            else if (t.dataset.cat !== undefined) {
+              const cat = t.dataset.cat === '' ? null : t.dataset.cat;
+              visibleChannels().filter(c => (c.categoryId || null) === cat).forEach(c => (t.checked ? set.add(c.id) : set.delete(c.id)));
+            } else return;
+            S.draft[key] = [...set];
+            renderPickerList(); markDirty();
+          };
+          renderPickerList();
+        }
+
+        function renderPickerList() {
+          const list = body.querySelector('#nkPickList');
+          if (!list) return;
+          const keep = list.scrollTop;
+          const sel = new Set(S.draft[pickKey()]);
+          const vis = visibleChannels();
+          const groups = new Map();
+          vis.forEach(c => { const k = c.categoryId || ''; if (!groups.has(k)) groups.set(k, { name: c.categoryName || 'No category', items: [] }); groups.get(k).items.push(c); });
+          list.classList.toggle('dim', !S.draft.backupMessages);
+          list.innerHTML = [...groups.entries()].map(([gid, g]) => {
+            const n = g.items.filter(c => sel.has(c.id)).length;
+            const shut = !S.pk.q.trim() && S.pk.closed.has(gid);
+            return `<div class="nk-cat"><input type="checkbox" data-cat="${esc(gid)}" ${n === g.items.length ? 'checked' : ''}> <button type="button" class="nk-fold" data-fold="${esc(gid)}" aria-expanded="${!shut}">${shut ? '▸' : '▾'} ${esc(g.name)}</button> <span>${n}/${g.items.length}</span></div>` +
+              (shut ? [] : g.items).map(c => {
+                const st = statusOf(c);
+                return `<label class="nk-ch"><input type="checkbox" data-ch="${esc(c.id)}" ${sel.has(c.id) ? 'checked' : ''}> <span class="nk-chname"># ${esc(c.name)}</span> <span class="nk-tag ${esc(c.kind)}">${KIND_LABEL[c.kind]}</span> <span class="nk-st ${st.ok ? 'ok' : 'no'}">${st.ok ? '✓ backed up' : '✕ ' + esc(st.why)}</span></label>`;
+              }).join('');
+          }).join('') || '<div style="color:var(--muted);font-size:13px;padding:8px 2px;">No channels match.</div>';
+          list.querySelectorAll('[data-cat]').forEach(cb => {
+            const items = groups.get(cb.dataset.cat)?.items || [];
+            const n = items.filter(c => sel.has(c.id)).length;
+            cb.indeterminate = n > 0 && n < items.length;
+          });
+          list.scrollTop = keep;
+          const cnt = body.querySelector('#nkPickCount');
+          if (cnt) cnt.textContent = `${sel.size} selected`;
+        }
+
+        // ---- page ----------------------------------------------------------
+        function render() {
+          const d = S.data, c = S.draft, p = d.plan, sh = d.shared;
+          const backupState = d.backupOn ? 'ON' : (d.config.backupMessages && !d.antiRaidOn ? 'saved ON, paused because Anti-Raid is off' : 'OFF');
+          const scopeOpt = (v, t, sub) => `<label class="setup-mod" style="margin-top:8px;"><input type="radio" name="nkScope" value="${v}" ${c.scope === v ? 'checked' : ''}><span><strong>${t}</strong><small>${sub}</small></span></label>`;
+          const modeOpt = (v, t, tag, sub) => `<label class="nk-mode ${c.mode === v ? 'on' : ''}"><input type="radio" name="nkMode" value="${v}" ${c.mode === v ? 'checked' : ''}><span><b>${t}</b>${tag ? ` <span class="nk-chip">${tag}</span>` : ''}<small>${sub}</small></span></label>`;
+          body.innerHTML = `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span class="nk-badge ${p.authorized ? 'auth' : ''}">${p.authorized ? '⭐ Authorized Server' : 'Current Plan'}: ${p.backupLimit} Messages / Channel</span>
+              <span class="nk-badge">${d.active ? '<span class="setup-ok">●</span> Channel restore: ON' : '<span class="setup-warn">●</span> Channel restore: OFF'}</span>
+              <span class="nk-badge">${d.backupOn ? '<span class="setup-ok">●</span> Message backups: ON' : `<span class="setup-warn">●</span> Message backups: ${backupState}`}</span>
+            </div>
+            ${!d.antiRaidOn ? '<div class="setup-banner">Anti-Raid is turned <b>off</b>, so Jenny is not watching for deleted channels. Turn it on in the Anti-Raid tab.</div>' : ''}
+            ${!d.readiness.ok ? `<div class="setup-banner bad">Jenny is missing permissions for this feature: <b>${esc(d.readiness.missing.join(', '))}</b>. <a class="pill-btn green" style="margin-left:6px;" href="/auth/setup-invite?target=${encodeURIComponent(guildId)}&source=${encodeURIComponent(guildId)}&for=nukeguard">Fix permissions</a> <button type="button" class="pill-btn dark" id="nkRecheck">Re-check</button></div>` : ''}
+
+            <div class="setup-card nk-card">
+              <strong>Restore mode</strong>
+              <div class="nk-modes">
+                ${modeOpt('auto', '⚡ Auto Mode', 'Recommended', 'Saves layout checkpoints automatically when channels change, and restores the missing channels the moment a nuke trigger fires.')}
+                ${modeOpt('manual', '🖐 Manual Mode', '', 'Only saves a snapshot when you click <b>Save backup now</b>, and only restores when you click <b>Restore</b>. Handy if you rearrange channels a lot and don\'t want an auto-restore firing mid-edit.')}
+              </div>
+              <div class="nk-note" id="nkModeNote"></div>
+            </div>
+
+            <div class="setup-card nk-card">
+              <div class="nk-row"><div><strong>Also save recent messages (optional)</strong><small>Keeps the last ${p.backupLimit} text messages per channel so Jenny can replay them after restoring a channel. Off by default.</small></div>
+                <label class="switch"><input type="checkbox" id="nkEnabled" ${c.backupMessages ? 'checked' : ''}><span class="slider"></span></label></div>
+              <div style="font-size:12px;color:var(--muted);font-weight:700;margin-top:10px;">WHICH CHANNELS</div>
+              ${scopeOpt('public', 'All public channels', 'Channels everyone can see. Private and age-restricted channels are never included automatically.')}
+              ${scopeOpt('announcements', 'Rules &amp; announcements only', 'Announcement channels and channels named like rules, info, welcome or news.')}
+              ${scopeOpt('custom', 'Custom selection', 'You choose exactly which channels (private ones too).')}
+              <div id="nkPicker" style="margin-top:14px;"></div>
+            </div>
+
+            <div class="setup-card nk-card">
+              <strong>When does Jenny restore?</strong>
+              <div class="nk-rule">
+                <label>Channel changes <input type="number" id="nkCount" class="nk-in" min="2" max="50" value="${c.deletes}"></label>
+                <label>Within <input type="number" id="nkWindow" class="nk-in" min="1" value="${c.seconds / UNITS[S.unit]}"></label>
+                <select id="nkUnit" aria-label="Time unit">${[['sec', 'Seconds'], ['min', 'Minutes'], ['hr', 'Hours']].map(([v, l]) => `<option value="${v}" ${S.unit === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+              </div>
+              <p class="nk-note">5 seconds to 24 hours. This also changes Anti-Raid's <b>Protect Channels</b> rule, including its punishment, so long windows can catch staff doing normal channel cleanup.</p>
+              <p style="font-size:13px;color:var(--muted);margin:0 0 10px;">Trusted: the server owner, Jenny, and the <b>${sh.trustedUsers}</b> user(s) and <b>${sh.trustedRoles}</b> role(s) on your Anti-Raid Trusted list.</p>
+              <button type="button" class="pill-btn dark" id="nkGoRaid">Punishment settings ›</button>
+              <button type="button" class="pill-btn dark" id="nkDefaults">Reset to defaults</button>
+            </div>
+
+            <div class="setup-card nk-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <strong>Backups &amp; restore</strong>
+                <button type="button" class="pill-btn sky" id="nkSnap" ${p.manualCheckpoints ? '' : 'disabled title="Manual checkpoints are unlocked for authorized servers"'}>${p.manualCheckpoints ? '💾 Save backup now' : '🔒 Save backup now'}</button>
+              </div>
+              ${p.manualCheckpoints ? '' : '<small style="color:var(--muted);">Manual checkpoints are available on authorized servers.</small>'}
+              ${d.recentlyDeleted.count ? `<div class="setup-banner" style="margin-top:12px;"><b>${d.recentlyDeleted.count} recently deleted channel${d.recentlyDeleted.count === 1 ? '' : 's'}</b> can still be restored: ${d.recentlyDeleted.names.map(esc).join(', ')}<br><button type="button" class="pill-btn green" id="nkRestoreDeleted" style="margin-top:8px;">Restore these</button></div>` : ''}
+              <div class="nk-grid"><div class="nk-stat"><b>${d.stats.messagesStored}</b><span>messages stored</span></div><div class="nk-stat"><b>${d.stats.channelsTracked}</b><span>channels tracked</span></div><div class="nk-stat"><b>${p.retentionDays}d</b><span>max retention</span></div></div>
+              <div style="font-size:12px;color:var(--muted);font-weight:700;margin:14px 0 4px;">RESTORE HISTORY (saved layouts)</div>
+              ${d.snapshots.map(s => `<div class="nk-snap"><div class="grow"><b>${s.channelCount} channels · ${s.categoryCount} categories</b><small>${esc(when(s.createdAt))}</small></div><span class="nk-chip ${s.kind === 'manual' ? 'manual' : ''}">${s.kind === 'manual' ? 'Manual' : 'Auto'}</span><button type="button" class="pill-btn dark" data-restore="${esc(s.id)}">Restore missing</button></div>`).join('') || '<div style="color:var(--muted);font-size:13px;padding:6px 0;">No saved layout yet.</div>'}
+              <small style="color:var(--muted);">Restoring only recreates channels that are <b>missing</b>. Existing channels are never changed or deleted.</small>
+              ${d.events.length ? `<div style="font-size:12px;color:var(--muted);font-weight:700;margin:14px 0 4px;">RECENT RESTORES</div>${d.events.map(e => `<div class="nk-snap"><div class="grow"><b>${e.channelsRestored} channels · ${e.messagesRestored} messages</b><small>${esc(when(e.at))}${e.actorTag ? ' · ' + esc(e.actorTag) : ''}</small></div><span class="nk-chip">${e.kind === 'auto' ? 'Automatic' : 'Manual'}</span></div>`).join('')}` : ''}
+            </div>
+
+            <div class="setup-card nk-card">
+              <strong>Privacy</strong>
+              <p style="font-size:13px;color:var(--muted);margin:6px 0 10px;">Only text content, author name/avatar and attachment links are kept. Edits and deletions are mirrored. Backups of channels deleted normally are erased after 30 minutes (longer if your time window is longer), everything expires after ${p.retentionDays} days, and turning message backups off erases them immediately.</p>
+              <button type="button" class="pill-btn danger" id="nkWipe">Delete all stored message backups</button>
+            </div>
+`;
+          bind();
+          renderPickerShell();
+          updateModeNote();
+          markDirty();
+        }
+
+        function updateModeNote() {
+          const n = body.querySelector('#nkModeNote');
+          if (!n) return;
+          const manual = S.draft.mode === 'manual', p = S.data.plan;
+          n.innerHTML = manual
+            ? `In Manual mode Jenny still <b>alerts your log channel</b> and Anti-Raid still punishes the attacker, but nothing is restored on its own. After a deletion, use <b>Restore these</b> below.${p.manualCheckpoints ? '' : ' Manual snapshots are an authorized-server feature, but restoring recently deleted channels works on every server.'}`
+            : 'Jenny keeps a saved layout up to date and restores deleted channels automatically.';
+        }
+
+        function bind() {
+          const note = t => { const n = bar.querySelector('#nkNotice'); if (n) n.textContent = t; };
+          const readRule = () => {
+            S.unit = body.querySelector('#nkUnit').value;
+            S.draft.deletes = Math.min(50, Math.max(2, Math.round(Number(body.querySelector('#nkCount').value)) || 3));
+            S.draft.seconds = Math.min(86400, Math.max(5, Math.round((Number(body.querySelector('#nkWindow').value) || 15) * UNITS[S.unit])));
+            markDirty();
+          };
+          ['#nkCount', '#nkWindow'].forEach(q => { body.querySelector(q).oninput = readRule; body.querySelector(q).onchange = () => { readRule(); render(); }; });
+          body.querySelector('#nkUnit').onchange = () => { readRule(); render(); };
+          bar.querySelector('#nkReset').onclick = () => {
+            S.draft = JSON.parse(JSON.stringify(saved())); S.unit = unitFor(S.draft.seconds);
+            render();
+          };
+          body.querySelector('#nkDefaults').onclick = () => {
+            S.draft = JSON.parse(JSON.stringify(DEFAULTS)); S.unit = 'sec'; S.pk.q = ''; S.pk.open = false;
+            render();
+          };
+          body.querySelectorAll('[name=nkMode]').forEach(r => r.onchange = () => {
+            S.draft.mode = r.value;
+            body.querySelectorAll('.nk-mode').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+            updateModeNote(); markDirty();
+          });
+          body.querySelectorAll('[name=nkScope]').forEach(r => r.onchange = () => { S.draft.scope = r.value; renderPickerShell(); markDirty(); });
+          body.querySelector('#nkEnabled').onchange = e => { S.draft.backupMessages = e.target.checked; renderPickerList(); markDirty(); };
+          body.querySelector('#nkGoRaid').onclick = () => switchSection('antiraid');
+          bar.querySelector('#nkSave').onclick = async () => {
+            const draft = S.draft;
+            if (draft.backupMessages && !S.data.config.backupMessages && !confirm('Turn on message backups for this server? Jenny will store recent text messages from the selected channels so she can restore them after a mass deletion. You can turn this off and erase everything at any time.')) return;
+            if (!draft.backupMessages && S.data.config.backupMessages && !confirm('Saving with message backups off permanently deletes all stored messages for this server. Continue?')) return;
+            const ruleChanged = draft.deletes !== S.data.shared.deletes || draft.seconds !== S.data.shared.seconds;
+            const rule = ruleChanged ? { deletes: draft.deletes, seconds: draft.seconds } : {};
+            try {
+              await api(`${base}/config`, { method: 'PUT', body: JSON.stringify({ mode: draft.mode, backupMessages: draft.backupMessages, scope: draft.scope, includedChannelIds: draft.includedChannelIds, excludedChannelIds: draft.excludedChannelIds, ...rule }) });
+              if (ruleChanged) window.dispatchEvent(new CustomEvent('nk-channel-rule', { detail: { limit: draft.deletes, seconds: draft.seconds } }));
+              showToast('Nuke Guard saved.', 'success'); await load(false);
+            } catch (e) { note(e.message); showToast(e.message, 'error'); }
+          };
+          const rc = body.querySelector('#nkRecheck'); if (rc) rc.onclick = () => load(true);
+          const snap = body.querySelector('#nkSnap');
+          if (snap) snap.onclick = async () => { snap.disabled = true; try { await api(`${base}/snapshots`, { method: 'POST', body: '{}' }); showToast('Backup saved.', 'success'); await load(true); } catch (e) { showToast(e.message, 'error'); snap.disabled = false; } };
+          const rd = body.querySelector('#nkRestoreDeleted');
+          if (rd) rd.onclick = async () => {
+            if (!confirm('Recreate the recently deleted channels (with their last backed-up messages, if saved)?')) return;
+            rd.disabled = true; rd.textContent = 'Restoring…';
+            try {
+              const r = await api(`${base}/restore-deleted`, { method: 'POST', body: JSON.stringify({ confirm: true }) });
+              const x = r.result || {};
+              showToast(`Restored ${x.channelsRestored || 0} channels, ${x.messagesRestored || 0} messages.`, 'success');
+              await load(true);
+            } catch (e) { showToast(e.message, 'error'); rd.disabled = false; rd.textContent = 'Restore these'; }
+          };
+          body.querySelectorAll('[data-restore]').forEach(b => b.onclick = async () => {
+            if (!confirm('Recreate any channels from this saved layout that are missing? Existing channels will not be touched.')) return;
+            b.disabled = true; b.textContent = 'Restoring…';
+            try {
+              const r = await api(`${base}/snapshots/${encodeURIComponent(b.dataset.restore)}/restore`, { method: 'POST', body: JSON.stringify({ confirm: true }) });
+              const x = r.result || {};
+              showToast(`Restored ${x.channelsRestored || 0} channels, ${x.messagesRestored || 0} messages.${(x.warnings || []).length ? ' See log for warnings.' : ''}`, (x.warnings || []).length ? 'info' : 'success');
+              await load(true);
+            } catch (e) { showToast(e.message, 'error'); b.disabled = false; b.textContent = 'Restore missing'; }
+          });
+          body.querySelector('#nkWipe').onclick = async () => {
+            if (!confirm('Permanently delete all stored message backups for this server?')) return;
+            try { await api(`${base}/data`, { method: 'DELETE' }); showToast('Message backups deleted.', 'success'); await load(true); } catch (e) { showToast(e.message, 'error'); }
+          };
+        }
+
+        const maybe = () => { if (nkRoot.hidden) bar.hidden = true; else load(S.loaded); };
+        new MutationObserver(maybe).observe(nkRoot, { attributes: true, attributeFilter: ['hidden'] });
+        maybe();
+      }
+
+      // ---------------------------------------------------------- Pill pickers for Anti-Raid (trusted users + roles)
+      // The original <input>/<select> stay in the page (hidden) so the existing save/load code keeps working;
+      // these widgets read from them and write back to them, then fire the normal input/change events.
+      (function () {
+        if (!guildId) return;
+        const gid = encodeURIComponent(guildId);
+        const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
+        const initial = n => esc((n || '?').trim().charAt(0).toUpperCase());
+        const closeOnOutside = (box, menu) => document.addEventListener('mousedown', e => { if (!box.contains(e.target)) menu.hidden = true; });
+
+        function mountUsers(input) {
+          input.style.display = 'none';
+          const box = document.createElement('div');
+          box.className = 'pk-box';
+          box.innerHTML = '<div class="pk-pills"></div><input type="text" class="pk-search" placeholder="Type a name, or paste a user ID and press Enter…" autocomplete="off"><div class="pk-menu" hidden></div>';
+          input.insertAdjacentElement('afterend', box);
+          const pills = box.querySelector('.pk-pills'), search = box.querySelector('.pk-search'), menu = box.querySelector('.pk-menu');
+          closeOnOutside(box, menu);
+          const known = new Map();
+          const MAX = 25;
+          let ids = [], last = null, timer = null;
+          const parse = () => input.value.split(',').map(s => s.trim()).filter(x => /^\d{16,21}$/.test(x));
+          function write(next) { ids = [...new Set(next)].slice(0, MAX); last = ids.join(', '); input.value = last; fire(input, 'input'); drawPills(); }
+          function drawPills() {
+            pills.innerHTML = ids.map(id => {
+              const m = known.get(id);
+              const label = m?.name ? esc(m.name) : `Unknown user · ${esc(id.slice(-4))}`;
+              const av = m?.avatar ? `<img src="${esc(m.avatar)}" alt="">` : `<span class="pk-av">${initial(m?.name)}</span>`;
+              return `<span class="pk-pill">${av}<span>${label}${m?.bot ? ' <i>BOT</i>' : ''}</span><button type="button" data-rm="${esc(id)}" aria-label="Remove">×</button></span>`;
+            }).join('');
+            pills.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => write(ids.filter(x => x !== b.dataset.rm)));
+          }
+          async function resolveMissing() {
+            const need = ids.filter(id => !known.has(id));
+            if (!need.length) return;
+            try { (await api(`/api/guilds/${gid}/members/resolve`, { method: 'POST', body: JSON.stringify({ ids: need }) })).members.forEach(m => known.set(m.id, m)); }
+            catch { need.forEach(id => known.set(id, { id, name: null })); }
+            drawPills();
+          }
+          const add = card => { known.set(card.id, card); if (ids.length >= MAX) return showToast(`You can trust up to ${MAX} users.`, 'error'); write([...ids, card.id]); search.value = ''; menu.hidden = true; };
+          function showMenu(items, emptyText) {
+            menu.innerHTML = items.length ? items.map((m, i) => `<button type="button" data-i="${i}" class="pk-opt"><img src="${esc(m.avatar)}" alt=""><span><b>${esc(m.name)}</b><small>@${esc(m.username)}${m.bot ? ' · BOT' : ''}</small></span></button>`).join('') : `<div class="pk-empty">${emptyText}</div>`;
+            menu.hidden = false;
+            menu.querySelectorAll('[data-i]').forEach(b => b.onmousedown = e => { e.preventDefault(); add(items[Number(b.dataset.i)]); });
+          }
+          async function addById(id) {
+            try { const r = await api(`/api/guilds/${gid}/members/resolve`, { method: 'POST', body: JSON.stringify({ ids: [id] }) }); add(r.members[0] || { id, name: null, avatar: null }); }
+            catch { add({ id, name: null, avatar: null }); }
+          }
+          search.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const v = search.value.trim(); if (/^\d{16,21}$/.test(v)) addById(v); } });
+          search.addEventListener('input', () => {
+            clearTimeout(timer);
+            const v = search.value.trim();
+            if (/^\d{16,21}$/.test(v)) { menu.innerHTML = '<button type="button" class="pk-opt" id="pkById"><span><b>Add this user ID</b><small>' + esc(v) + '</small></span></button>'; menu.hidden = false; menu.querySelector('#pkById').onmousedown = e => { e.preventDefault(); addById(v); }; return; }
+            if (v.length < 2) { menu.hidden = true; return; }
+            timer = setTimeout(async () => {
+              try { const r = await api(`/api/guilds/${gid}/members/search?q=${encodeURIComponent(v)}`); showMenu(r.members.filter(m => !ids.includes(m.id)), 'No members found. You can also paste a user ID.'); }
+              catch (e) { showMenu([], esc(e.message)); }
+            }, 250);
+          });
+          setInterval(() => { if (input.value !== last) { ids = parse(); last = input.value; drawPills(); resolveMissing(); } }, 500);   // follows settings loads
+        }
+
+        let roleColors = null;
+        async function loadRoleColors() {
+          if (roleColors) return roleColors;
+          roleColors = new Map();
+          try { (await api(`/api/guilds/${gid}/roles`)).roles.forEach(r => roleColors.set(String(r.id), r.color)); } catch { /* dots stay grey */ }
+          return roleColors;
+        }
+        function mountRoles(sel) {
+          sel.style.display = 'none';
+          const box = document.createElement('div');
+          box.className = 'pk-box';
+          box.innerHTML = '<div class="pk-pills"></div><input type="text" class="pk-search" placeholder="Search roles…" autocomplete="off"><div class="pk-menu" hidden></div>';
+          sel.insertAdjacentElement('afterend', box);
+          const pills = box.querySelector('.pk-pills'), search = box.querySelector('.pk-search'), menu = box.querySelector('.pk-menu');
+          closeOnOutside(box, menu);
+          const dot = id => { const c = roleColors?.get(String(id)); return `<span class="pk-dot" style="background:${c && c !== '#000000' ? esc(c) : '#6b7280'}"></span>`; };
+          const sig = () => [...sel.options].map(o => o.value + (o.selected ? '1' : '0')).join('|');
+          let last = '';
+          function draw() {
+            last = sig();
+            pills.innerHTML = [...sel.options].filter(o => o.selected).map(o => `<span class="pk-pill">${dot(o.value)}<span>${esc(o.textContent)}</span><button type="button" data-rm="${esc(o.value)}" aria-label="Remove">×</button></span>`).join('');
+            pills.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const o = [...sel.options].find(x => x.value === b.dataset.rm); if (o) { o.selected = false; fire(sel, 'change'); draw(); } });
+          }
+          function drawMenu() {
+            const q = search.value.trim().toLowerCase();
+            const opts = [...sel.options].filter(o => !o.selected && (!q || o.textContent.toLowerCase().includes(q))).slice(0, 40);
+            menu.innerHTML = opts.map(o => `<button type="button" class="pk-opt" data-v="${esc(o.value)}">${dot(o.value)}<span><b>${esc(o.textContent)}</b></span></button>`).join('') || '<div class="pk-empty">No roles found.</div>';
+            menu.hidden = false;
+            menu.querySelectorAll('[data-v]').forEach(b => b.onmousedown = e => { e.preventDefault(); const o = [...sel.options].find(x => x.value === b.dataset.v); if (o) { o.selected = true; fire(sel, 'change'); } search.value = ''; draw(); drawMenu(); });
+          }
+          search.addEventListener('focus', drawMenu);
+          search.addEventListener('input', drawMenu);
+          loadRoleColors().then(draw);
+          setInterval(() => { if (sig() !== last) draw(); }, 500);   // follows role list refreshes and settings loads
+        }
+
+        const tu = document.getElementById('antiRaidTrustUsers');
+        const br = document.getElementById('antiRaidBypassRoles');
+        if (tu) mountUsers(tu);
+        if (br) mountRoles(br);
+      })();
+
+      // ---------------------------------------------------------- Owner panel
+      const ownRoot = document.getElementById('section-ownerPanel');
+      if (ownRoot) {
+        const ownBody = document.getElementById('ownBody');
+        const navBtn = document.querySelector('.nav-channel[data-section="ownerPanel"]');
+        api('/api/owner/status').then(r => { if (r.isOwner && navBtn) navBtn.hidden = false; }).catch(() => {});
+
+        async function loadOwn() {
+          try {
+            const d = await api('/api/owner/backup-limits');
+            ownBody.innerHTML = `
+              <div class="setup-card">
+                <strong>Authorize a server</strong>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px;">
+                  <div><label for="ownGuild">Server ID</label><input id="ownGuild" type="text" style="width:230px;" placeholder="123456789012345678"></div>
+                  <div><label for="ownLimit">Backup depth</label><select id="ownLimit"><option value="50">${d.authorizedLimit} messages / channel</option><option value="25">${d.defaultLimit} messages / channel (default)</option></select></div>
+                  <label style="display:flex;gap:6px;align-items:center;margin-bottom:10px;"><input type="checkbox" id="ownManual" checked> Manual checkpoints</label>
+                  <button type="button" class="pill-btn green" id="ownSave">Save</button>
+                </div>
+                <div class="notice" id="ownNotice"></div>
+              </div>
+              <div class="setup-card nk-card"><strong>Authorized servers (${d.guilds.length})</strong>
+                ${d.guilds.map(g => `<div class="nk-snap"><div class="grow"><b>${esc(g.name || 'Unknown server')}</b> <span class="nk-chip">${g.backupLimit} / channel</span> ${g.manualCheckpoints ? '<span class="nk-chip manual">checkpoints</span>' : ''}<small>${esc(g.guildId)}${g.inBot ? '' : ' · Jenny is not in this server'} · ${esc(when(g.updatedAt))}</small></div><button type="button" class="pill-btn danger" data-revoke="${esc(g.guildId)}">Revoke</button></div>`).join('') || '<div style="color:var(--muted);font-size:13px;padding:8px 0;">No servers authorized yet. Everyone is on the default ' + d.defaultLimit + '.</div>'}
+              </div>`;
+            ownBody.querySelector('#ownSave').onclick = async () => {
+              const n = ownBody.querySelector('#ownNotice');
+              try {
+                const r = await api('/api/owner/backup-limits', { method: 'PUT', body: JSON.stringify({ guildId: ownBody.querySelector('#ownGuild').value.trim(), backupLimit: Number(ownBody.querySelector('#ownLimit').value), manualCheckpoints: ownBody.querySelector('#ownManual').checked }) });
+                showToast(`${r.name || r.guildId} set to ${r.backupLimit} per channel.`, 'success'); loadOwn();
+              } catch (e) { n.textContent = e.message; n.className = 'notice error'; }
+            };
+            ownBody.querySelectorAll('[data-revoke]').forEach(b => b.onclick = async () => {
+              if (!confirm('Revert this server to the default plan?')) return;
+              try { await api(`/api/owner/backup-limits/${encodeURIComponent(b.dataset.revoke)}`, { method: 'DELETE' }); loadOwn(); } catch (e) { showToast(e.message, 'error'); }
+            });
+          } catch (e) { ownBody.innerHTML = `<div class="setup-banner bad">${esc(e.message)}</div>`; }
+        }
+        new MutationObserver(() => { if (!ownRoot.hidden) loadOwn(); }).observe(ownRoot, { attributes: true, attributeFilter: ['hidden'] });
+        if (!ownRoot.hidden) loadOwn();
+      }
+    })();
+
+    // ---- Keep checking access + Jenny's own permissions while the dashboard is open ----
+    (function () {
+      if (!guildId) return;
+      let bannerShown = '';
+      async function check() {
+        try {
+          const r = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/access-check`, { credentials: 'same-origin', cache: 'no-store' });
+          if (!r.ok) return;                       // PERMISSION_LOST is handled by the fetch wrapper
+          const d = await r.json();
+          const missing = d.bot && !d.bot.ok ? d.bot.missing.join(', ') : '';
+          let bar = document.getElementById('botPermBanner');
+          if (!missing) { if (bar) bar.remove(); bannerShown = ''; return; }
+          if (bannerShown === missing) return;
+          bannerShown = missing;
+          if (!bar) { bar = document.createElement('div'); bar.id = 'botPermBanner'; bar.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;max-width:92vw;background:#2a1517;border:1px solid #5a2328;color:#ffaaaa;padding:10px 14px;border-radius:12px;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.4);'; document.body.appendChild(bar); }
+          bar.innerHTML = '⚠️ <b>Jenny lost permissions</b> (' + missing.replace(/[<>&]/g, '') + '). Anti-Raid may not work. <a class="pill-btn green" style="margin-left:8px;padding:4px 10px;" href="/auth/setup-invite?target=' + encodeURIComponent(guildId) + '&source=' + encodeURIComponent(guildId) + '&for=antiraid">Fix permissions</a> <button type="button" style="margin-left:6px;background:none;border:0;color:inherit;cursor:pointer;" onclick="this.parentNode.remove()">✕</button>';
+        } catch { /* offline: try again next time */ }
+      }
+      setInterval(() => { if (!document.hidden) check(); }, 20000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      setTimeout(check, 4000);
     })();
 
 </script>

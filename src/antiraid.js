@@ -1,79 +1,66 @@
+'use strict';
+/**
+ * ANTI-RAID — how this file works (plain English)
+ * ------------------------------------------------------------------
+ *  1. A server admin turns Anti-Raid ON in the dashboard. That ONE switch protects the server.
+ *  2. Jenny then watches for 6 things and punishes whoever causes them:
+ *        spam        – too many messages too fast
+ *        mentions    – mass pings / @everyone
+ *        channels    – someone deleting or creating channels too fast   (ALWAYS on)
+ *        roles       – someone deleting/creating roles too fast, or giving a role admin powers (ALWAYS on)
+ *        raids       – a flood of people joining at once
+ *        bots        – a bot added that is not on the Trusted list
+ *  3. WHO IS SAFE ("trusted"): the server owner, Jenny, and anyone on the Trusted Users / Trusted Roles list.
+ *     Administrators are NOT automatically safe for channel/role protection, because a hacked or
+ *     "rage-baited" admin account is the most common way servers get nuked. Add real staff to Trusted Users.
+ *  4. Every setting comes from the same database the dashboard saves to (cached for 5 seconds), so changes
+ *     apply almost immediately — no restart.
+ *
+ * Deleting channels is ALSO handled by nukeguard.js, which recreates them. This file punishes, that one restores.
+ */
+
 const fs = require('fs');
 const path = require('path');
 const { Events, EmbedBuilder, PermissionsBitField, AuditLogEvent, GuildVerificationLevel } = require('discord.js');
 
-const BASE = path.resolve(__dirname, '..');
-const CFG_FILE = path.join(BASE, 'antiraid-config.json');
-const LOG_FILE = path.join(BASE, 'antiraid-activity.json');
+const F = PermissionsBitField.Flags;
+const LOG_FILE = path.join(path.resolve(__dirname, '..'), 'antiraid-activity.json');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const DANGER_PERMS = [
-  PermissionsBitField.Flags.Administrator,
-  PermissionsBitField.Flags.BanMembers,
-  PermissionsBitField.Flags.KickMembers,
-  PermissionsBitField.Flags.ManageGuild,
-  PermissionsBitField.Flags.ManageRoles,
-  PermissionsBitField.Flags.ManageWebhooks,
-  PermissionsBitField.Flags.ManageChannels
-];
+/* ============================================================
+ * 1. SETTINGS
+ * ============================================================ */
 
-function buildDefault(on = false) {
-  return {
-    on,
-    log: null,
-    trust_users: [],
-    trust_roles: [],
-    bypass: { admin: true, manage_guild: false, mods: false },
-    spam: { on, mins: 10, action: 'timeout', limit: 6, seconds: 6, delete: true, allow_users: [], allow_roles: [] },
-    mentions: { on, mins: 10, action: 'timeout', limit: 5, everyone: true, allow_users: [], allow_roles: [] },
-    channels: { on, mins: 10, action: 'ban', limit: 3, seconds: 15, allow_users: [], allow_roles: [] },
-    roles: { on, mins: 10, action: 'ban', limit: 3, seconds: 15, guard: true, allow_users: [], allow_roles: [] },
-    raids: { on, mins: 10, action: 'kick', limit: 6, seconds: 20, age: 24, lock: true, allow_users: [], allow_roles: [] },
-    bots: { on, mins: 10, action: 'kick', allow_users: [], allow_roles: [] },
-    nsfw: { on, mins: 10, action: 'none', delete: true, level: 'normal', allow_users: [], allow_roles: [] }
-  };
-}
+// What each protection does when the dashboard hasn't said otherwise.
+const DEFAULTS = {
+  spam:     { on: true, action: 'timeout', limit: 6, seconds: 6, mins: 10, delete: true, allow_users: [], allow_roles: [] },
+  mentions: { on: true, action: 'timeout', limit: 5, mins: 10, everyone: true, allow_users: [], allow_roles: [] },
+  channels: { on: true, action: 'ban', limit: 3, seconds: 15, mins: 10, allow_users: [], allow_roles: [] },
+  roles:    { on: true, action: 'ban', limit: 3, seconds: 15, mins: 10, guard: true, allow_users: [], allow_roles: [] },
+  raids:    { on: true, action: 'kick', limit: 6, seconds: 20, age: 24, mins: 10, lock: true, allow_users: [], allow_roles: [] },
+  bots:     { on: true, action: 'kick', mins: 10, allow_users: [], allow_roles: [] }
+};
+const ALWAYS_ON = ['channels', 'roles'];   // nuke protection has no off-switch while Anti-Raid is on
 
-function loadJson(file, fallback) {
-  try {
-    if (!fs.existsSync(file)) return fallback;
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return fallback;
-  }
-}
+const strings = list => (Array.isArray(list) ? list : []).map(String);
 
-function saveJson(file, data) {
-  fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
-}
-
-// Settings now come from the SAME database the website saves to (via fetchSettings),
-// so toggling Anti-Raid on the dashboard changes the bot's behaviour immediately.
-let fetchSettingsRef = null;
-const cfgCache = new Map(); // guildId -> { at, cfg }
-const CFG_TTL_MS = 5000;
-
-function mapDashboardConfig(ar) {
-  const def = buildDefault(false);
-  const src = ar && typeof ar === 'object' ? ar : {};
+/** Turns what the dashboard saved (settings.antiRaid) into one simple config object. */
+function readConfig(saved) {
+  const src = saved && typeof saved === 'object' ? saved : {};
   const mods = src.mods && typeof src.mods === 'object' ? src.mods : {};
-  const on = src.on === true || src.enabled === true;
-  const pick = key => ({ ...def[key], ...(src[key] && typeof src[key] === 'object' ? src[key] : {}), ...(mods[key] || {}) });
+
   const cfg = {
-    ...def,
-    on,
+    on: src.on === true || src.enabled === true,
     log: src.log || src.logChannelId || null,
-    trust_users: Array.isArray(src.trust_users) ? src.trust_users.map(String) : [],
-    trust_roles: [...new Set([...(src.trust_roles || []), ...(src.bypassRoleIds || [])].map(String))],
-    bypass: { ...def.bypass, ...(src.bypass || {}) },
-    spam: pick('spam'),
-    mentions: pick('mentions'),
-    channels: pick('channels'),
-    roles: pick('roles'),
-    raids: pick('raids'),
-    bots: pick('bots'),
-    nsfw: pick('nsfw')
+    trustedUsers: strings(src.trust_users),
+    trustedRoles: [...new Set([...strings(src.trust_roles), ...strings(src.bypassRoleIds)])],
+    bypass: { admin: true, manage_guild: false, mods: false, ...(src.bypass || {}) }   // only used by spam / pings / joins
   };
-  // Dashboard "Join Flood" fields apply to the raid module unless it has its own values.
+  for (const key of Object.keys(DEFAULTS)) {
+    cfg[key] = { ...DEFAULTS[key], ...(src[key] || {}), ...(mods[key] || {}) };
+    if (ALWAYS_ON.includes(key)) cfg[key].on = true;
+  }
+  // Older "Join Flood" fields still feed the raid rule unless it has its own values.
   if (src.joinLimit && !mods.raids?.limit) cfg.raids.limit = Number(src.joinLimit);
   if (src.timeWindowSec && !mods.raids?.seconds) cfg.raids.seconds = Number(src.timeWindowSec);
   if (src.minAccountAgeDays !== undefined && !mods.raids?.age) cfg.raids.age = Number(src.minAccountAgeDays) * 24;
@@ -81,191 +68,267 @@ function mapDashboardConfig(ar) {
   return cfg;
 }
 
+let fetchSettingsRef = null;
+const cache = new Map();   // guildId -> { at, cfg }
+
 async function getAntiRaidConfig(guildId) {
-  const gid = String(guildId);
-  const hit = cfgCache.get(gid);
-  if (hit && Date.now() - hit.at < CFG_TTL_MS) return hit.cfg;
-  let cfg = buildDefault(false);
+  const id = String(guildId);
+  const hit = cache.get(id);
+  if (hit && Date.now() - hit.at < 5000) return hit.cfg;
+  let cfg = readConfig(null);
   try {
-    if (fetchSettingsRef) {
-      const settings = await fetchSettingsRef(gid);
-      cfg = mapDashboardConfig(settings?.antiRaid);
-    }
+    if (fetchSettingsRef) cfg = readConfig((await fetchSettingsRef(id))?.antiRaid);
   } catch (e) {
     console.error('[antiraid] could not load settings:', e?.message || e);
     if (hit) return hit.cfg;
   }
-  cfgCache.set(gid, { at: Date.now(), cfg });
+  cache.set(id, { at: Date.now(), cfg });
   return cfg;
 }
 
-const hits = new Map();
-const prevVerification = new Map();
+/* ============================================================
+ * 2. HELPERS
+ * ============================================================ */
 
-function recordHit(key, windowSec) {
-  const now = Date.now();
-  const arr = hits.get(key) || [];
-  const filtered = arr.filter(t => now - t <= windowSec * 1000);
-  filtered.push(now);
-  hits.set(key, filtered);
-  return filtered.length;
-}
-
-function isTrusted(member, c, checkPerms = true) {
-  if (!member) return false;
-  if (member.id === member.guild.ownerId || member.id === member.guild.members.me?.id) return true;
-  if ((c.trust_users || []).includes(member.id)) return true;
-  if (member.roles?.cache?.some(r => (c.trust_roles || []).includes(r.id))) return true;
-  if (checkPerms && member.permissions) {
-    if (member.permissions.has(PermissionsBitField.Flags.Administrator)) return Boolean(c.bypass?.admin);
-    if (c.bypass?.manage_guild && member.permissions.has(PermissionsBitField.Flags.ManageGuild)) return true;
-    if (c.bypass?.mods && (member.permissions.has(PermissionsBitField.Flags.BanMembers) || member.permissions.has(PermissionsBitField.Flags.KickMembers))) return true;
+/**
+ * Is this person safe from Anti-Raid?
+ * `adminCounts` = whether the "Administrators bypass" option applies (spam/pings/joins only).
+ */
+function isTrusted(guild, userId, member, cfg, adminCounts) {
+  if (userId === guild.ownerId || userId === guild.client.user.id) return true;
+  if (cfg.trustedUsers.includes(userId)) return true;
+  if (member?.roles?.cache?.some(r => cfg.trustedRoles.includes(r.id))) return true;
+  if (adminCounts && member?.permissions) {
+    if (cfg.bypass.admin && member.permissions.has(F.Administrator)) return true;
+    if (cfg.bypass.manage_guild && member.permissions.has(F.ManageGuild)) return true;
+    if (cfg.bypass.mods && (member.permissions.has(F.BanMembers) || member.permissions.has(F.KickMembers))) return true;
   }
   return false;
 }
 
-function isAllowed(member, c, modKey) {
-  const s = c[modKey];
-  if (!s) return false;
-  if ((s.allow_users || []).includes(member.id)) return true;
-  return Boolean(member.roles?.cache?.some(r => (s.allow_roles || []).includes(r.id)));
+/** Per-rule exemption list set in the dashboard. */
+function isExempt(member, rule) {
+  if (!member) return false;
+  if (rule.allow_users.includes(member.id)) return true;
+  return Boolean(member.roles?.cache?.some(r => rule.allow_roles.includes(r.id)));
 }
 
-async function punish(member, action, reason, mins = 10) {
+/** Counts how many times something happened inside a time window. */
+const hits = new Map();
+function countHit(key, seconds) {
+  const now = Date.now();
+  const recent = (hits.get(key) || []).filter(t => now - t <= seconds * 1000);
+  recent.push(now);
+  hits.set(key, recent);
+  return recent.length;
+}
+
+/** Punish a user. Works even if they already left (bans by id). */
+async function punish(guild, userId, member, action, why, mins = 10) {
   try {
-    if (action === 'timeout') await member.timeout(mins * 60 * 1000, reason);
-    else if (action === 'kick') await member.kick(reason);
-    else if (action === 'ban') await member.ban({ reason, deleteMessageSeconds: 300 });
-  } catch {}
-}
-
-async function sendAlert(guild, title, who, why) {
-  const log = loadJson(LOG_FILE, {});
-  const gid = String(guild.id);
-  const entries = Array.isArray(log[gid]) ? log[gid] : [];
-  entries.push({ t: title, w: who ? `${who.user?.tag || who.tag || who.id} (${who.id})` : 'Unknown', y: why, at: Math.floor(Date.now() / 1000) });
-  log[gid] = entries.slice(-15);
-  saveJson(LOG_FILE, log);
-
-  const c = await getAntiRaidConfig(guild.id);
-  if (!c.log) return;
-  const ch = guild.channels.cache.get(String(c.log));
-  if (!ch?.isTextBased()) return;
-  const embed = new EmbedBuilder().setTitle(title).setDescription(why).setColor('#ef4444').setTimestamp();
-  if (who) embed.addFields({ name: 'Who', value: `<@${who.id}> (\`${who.id}\`)` });
-  await ch.send({ embeds: [embed] }).catch(() => null);
-}
-
-async function findAuditActor(guild, type, targetId) {
-  await new Promise(r => setTimeout(r, 1000));
-  try {
-    const logs = await guild.fetchAuditLogs({ type, limit: 6 });
-    const entry = logs.entries.find(e => e.target?.id === targetId && Date.now() - e.createdTimestamp < 15000);
-    return entry?.executor || null;
-  } catch {
-    return null;
+    if (action === 'ban') await guild.members.ban(userId, { reason: why, deleteMessageSeconds: 300 });
+    else if (action === 'kick' && member) await member.kick(why);
+    else if (action === 'timeout' && member) await member.timeout(mins * 60 * 1000, why);
+  } catch (e) {
+    console.warn(`[antiraid] could not ${action} ${userId} in ${guild.id}: ${e.message}`);
   }
 }
+
+/**
+ * Finds WHO did something by reading the audit log.
+ * The log can lag a second or two, so we try twice. One shared lookup per server per type
+ * keeps us from hammering Discord during a big nuke.
+ */
+const auditCache = new Map();
+async function whoDid(guild, type, targetId) {
+  const find = entries => entries?.find(e => e.target?.id === targetId && Date.now() - e.createdTimestamp < 20000)?.executor || null;
+  const fetchLogs = async wait => {
+    await sleep(wait);
+    try { return (await guild.fetchAuditLogs({ type, limit: 10 })).entries; } catch { return null; }
+  };
+  const key = `${guild.id}:${type}`;
+  let shared = auditCache.get(key);
+  if (!shared || Date.now() - shared.at > 1500) { shared = { at: Date.now(), p: fetchLogs(800) }; auditCache.set(key, shared); }
+  return find(await shared.p) || find(await fetchLogs(1800));
+}
+
+/** Writes to the dashboard activity list and the server's log channel. */
+async function alert(guild, title, user, why) {
+  try {
+    const all = fs.existsSync(LOG_FILE) ? JSON.parse(fs.readFileSync(LOG_FILE, 'utf8')) : {};
+    const list = Array.isArray(all[guild.id]) ? all[guild.id] : [];
+    list.push({ t: title, w: user ? `${user.tag || user.user?.tag || user.id} (${user.id})` : 'Unknown', y: why, at: Math.floor(Date.now() / 1000) });
+    all[guild.id] = list.slice(-15);
+    fs.writeFileSync(LOG_FILE, JSON.stringify(all, null, 2), 'utf8');
+  } catch { /* activity list is optional */ }
+
+  const cfg = await getAntiRaidConfig(guild.id);
+  const channel = cfg.log && guild.channels.cache.get(String(cfg.log));
+  if (!channel?.isTextBased?.()) return;
+  const embed = new EmbedBuilder().setTitle(title).setDescription(why).setColor('#ef4444').setTimestamp();
+  if (user) embed.addFields({ name: 'Who', value: `<@${user.id}> (\`${user.id}\`)` });
+  await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => null);
+}
+
+/* ============================================================
+ * 3. WHAT JENNY NEEDS (and a warning if she loses it)
+ * ============================================================ */
+
+const NEEDED = {
+  BanMembers: 'Ban Members', KickMembers: 'Kick Members', ModerateMembers: 'Timeout Members',
+  ManageChannels: 'Manage Channels', ManageRoles: 'Manage Roles', ViewAuditLog: 'View Audit Log', ManageMessages: 'Manage Messages'
+};
+
+/** List of permissions Jenny is missing in this server (empty = all good). */
+function botProblems(guild) {
+  const me = guild.members.me;
+  if (!me) return ['Jenny could not be found in this server'];
+  if (me.permissions.has(F.Administrator)) return [];
+  return Object.keys(NEEDED).filter(p => !me.permissions.has(F[p])).map(p => NEEDED[p]);
+}
+
+/* ============================================================
+ * 4. THE WATCHERS
+ * ============================================================ */
 
 function registerAntiRaidHandlers(client, fetchSettings) {
   fetchSettingsRef = fetchSettings;
+
+  // ---- spam + mass pings ------------------------------------------------
   client.on(Events.MessageCreate, async message => {
-    if (!message.guild || message.author.bot || !message.member) return;
-    const c = await getAntiRaidConfig(message.guild.id);
-    if (!c.on || isTrusted(message.member, c)) return;
+    try {
+      if (!message.guild || message.author.bot || !message.member) return;
+      const cfg = await getAntiRaidConfig(message.guild.id);
+      if (!cfg.on || isTrusted(message.guild, message.author.id, message.member, cfg, true)) return;
 
-    const s = c.spam;
-    if (s.on && !isAllowed(message.member, c, 'spam')) {
-      const cnt = recordHit(`spam:${message.guild.id}:${message.author.id}`, s.seconds);
-      if (cnt > s.limit) {
-        hits.delete(`spam:${message.guild.id}:${message.author.id}`);
-        if (s.delete) {
-          await message.channel.bulkDelete(Math.min(cnt + 2, 20), true).catch(() => null);
+      const spam = cfg.spam;
+      if (spam.on && !isExempt(message.member, spam)) {
+        const key = `spam:${message.guild.id}:${message.author.id}`;
+        const count = countHit(key, spam.seconds);
+        if (count > spam.limit) {
+          hits.delete(key);
+          if (spam.delete) await message.channel.bulkDelete(Math.min(count + 2, 20), true).catch(() => null);
+          await punish(message.guild, message.author.id, message.member, spam.action, 'Anti-Raid: spam', spam.mins);
+          await alert(message.guild, '💬 Spam caught', message.author, `${count} messages in ${spam.seconds}s`);
         }
-        await punish(message.member, s.action, 'Anti-Raid: Spam', s.mins);
-        await sendAlert(message.guild, '💬 Spam caught', message.author, `${cnt} messages within ${s.seconds}s`);
       }
-    }
 
-    const p = c.mentions;
-    const pings = message.mentions.users.size + message.mentions.roles.size;
-    if (p.on && !isAllowed(message.member, c, 'mentions') && (pings > p.limit || (p.everyone && message.mentions.everyone))) {
-      await message.delete().catch(() => null);
-      await punish(message.member, p.action, 'Anti-Raid: Mass pings', p.mins);
-      await sendAlert(message.guild, '📢 Mass pings caught', message.author, `${pings} pings${message.mentions.everyone ? ' including @everyone/@here' : ''}`);
-    }
+      const pings = cfg.mentions;
+      const total = message.mentions.users.size + message.mentions.roles.size;
+      if (pings.on && !isExempt(message.member, pings) && (total > pings.limit || (pings.everyone && message.mentions.everyone))) {
+        await message.delete().catch(() => null);
+        await punish(message.guild, message.author.id, message.member, pings.action, 'Anti-Raid: mass pings', pings.mins);
+        await alert(message.guild, '📢 Mass pings caught', message.author, `${total} pings${message.mentions.everyone ? ' (including @everyone/@here)' : ''}`);
+      }
+    } catch (e) { console.error('[antiraid] message handler:', e.message); }
   });
 
-  async function handleBurst(guild, modKey, auditType, targetId, label) {
-    const c = await getAntiRaidConfig(guild.id);
-    const s = c[modKey];
-    if (!c.on || !s?.on) return;
-    const actor = await findAuditActor(guild, auditType, targetId);
-    if (!actor || actor.id === guild.members.me?.id) return;
-    const mem = await guild.members.fetch(actor.id).catch(() => null);
-    if (mem && (isTrusted(mem, c) || isAllowed(mem, c, modKey))) return;
-    const n = recordHit(`${modKey}:${guild.id}:${actor.id}`, s.seconds);
-    if (n > s.limit) {
-      hits.delete(`${modKey}:${guild.id}:${actor.id}`);
-      if (mem) await punish(mem, s.action, `Anti-Raid: Too many ${label}`, s.mins);
-      await sendAlert(guild, `🚨 Too many ${label}`, actor, `${n} within ${s.seconds}s`);
-    }
+  // ---- channel + role nukes ---------------------------------------------
+  // key = 'channels' | 'roles'. Triggers when the SAME person does `limit` of them within `seconds`.
+  async function watchBurst(guild, key, auditType, targetId, label) {
+    try {
+      const cfg = await getAntiRaidConfig(guild.id);
+      const rule = cfg[key];
+      if (!cfg.on || !rule.on) return;
+
+      const actor = await whoDid(guild, auditType, targetId);
+      if (!actor) return;                                      // can't tell who -> don't punish a guess
+      const member = await guild.members.fetch(actor.id).catch(() => null);
+      if (isTrusted(guild, actor.id, member, cfg, false) || isExempt(member, rule)) return;
+
+      const bucket = `${key}:${guild.id}:${actor.id}`;
+      if (countHit(bucket, rule.seconds) >= rule.limit) {
+        hits.delete(bucket);
+        await punish(guild, actor.id, member, rule.action, `Anti-Raid: too many ${label}`, rule.mins);
+        await alert(guild, `🚨 Too many ${label}`, actor, `${rule.limit}+ ${label} within ${rule.seconds}s. Action: ${rule.action}.`);
+      }
+    } catch (e) { console.error('[antiraid] burst watcher:', e.message); }
+  }
+  client.on(Events.ChannelCreate, ch => ch.guild && watchBurst(ch.guild, 'channels', AuditLogEvent.ChannelCreate, ch.id, 'channel changes'));
+  client.on(Events.ChannelDelete, ch => ch.guild && watchBurst(ch.guild, 'channels', AuditLogEvent.ChannelDelete, ch.id, 'channel changes'));
+  client.on(Events.GuildRoleCreate, r => watchBurst(r.guild, 'roles', AuditLogEvent.RoleCreate, r.id, 'role changes'));
+  client.on(Events.GuildRoleDelete, r => watchBurst(r.guild, 'roles', AuditLogEvent.RoleDelete, r.id, 'role changes'));
+
+  // ---- someone gives a role dangerous powers -> undo it ------------------
+  const DANGEROUS = [F.Administrator, F.BanMembers, F.KickMembers, F.ManageGuild, F.ManageRoles, F.ManageWebhooks, F.ManageChannels];
+  client.on(Events.GuildRoleUpdate, async (before, after) => {
+    try {
+      const cfg = await getAntiRaidConfig(after.guild.id);
+      if (!cfg.on || !cfg.roles.guard) return;
+      const gained = DANGEROUS.filter(p => after.permissions.has(p) && !before.permissions.has(p));
+      if (!gained.length) return;
+
+      const actor = await whoDid(after.guild, AuditLogEvent.RoleUpdate, after.id);
+      if (!actor || actor.id === client.user.id) return;
+      const member = await after.guild.members.fetch(actor.id).catch(() => null);
+      if (isTrusted(after.guild, actor.id, member, cfg, false) || isExempt(member, cfg.roles)) return;
+
+      await after.setPermissions(before.permissions, 'Anti-Raid: undid a dangerous role edit').catch(() => null);
+      await punish(after.guild, actor.id, member, cfg.roles.action, 'Anti-Raid: dangerous role edit', cfg.roles.mins);
+      await alert(after.guild, '🎭 Dangerous role edit undone', actor, `Role **${after.name}** was given dangerous permissions.`);
+    } catch (e) { console.error('[antiraid] role guard:', e.message); }
+  });
+
+  // ---- joins: unknown bots + raid floods ---------------------------------
+  client.on(Events.GuildMemberAdd, async member => {
+    try {
+      const guild = member.guild;
+      const cfg = await getAntiRaidConfig(guild.id);
+      if (!cfg.on || isTrusted(guild, member.id, member, cfg, !member.user.bot)) return;
+
+      if (member.user.bot) {                                       // a bot nobody approved
+        if (cfg.bots.on && !isExempt(member, cfg.bots)) {
+          const adder = await whoDid(guild, AuditLogEvent.BotAdd, member.id);
+          await punish(guild, member.id, member, cfg.bots.action, 'Anti-Raid: bot not on the Trusted list', cfg.bots.mins);
+          await alert(guild, '🤖 Unknown bot caught', adder || member.user, `**${member.user.tag}** was added.`);
+        }
+        return;
+      }
+
+      const raid = cfg.raids;
+      if (!raid.on || isExempt(member, raid)) return;
+      const joins = countHit(`raids:${guild.id}`, raid.seconds);
+      if (joins < raid.limit) return;
+
+      const ageHours = (Date.now() - member.user.createdTimestamp) / 3600000;
+      if (ageHours < raid.age) await punish(guild, member.id, member, raid.action, 'Anti-Raid: raid join', raid.mins);
+      if (raid.lock) await lockServer(guild, member.user, joins, raid.seconds);
+    } catch (e) { console.error('[antiraid] join handler:', e.message); }
+  });
+
+  // Raise the verification level for 10 minutes, then put it back.
+  const locked = new Map();   // guildId -> previous level
+  async function lockServer(guild, who, joins, seconds) {
+    if (locked.has(guild.id)) return;
+    locked.set(guild.id, guild.verificationLevel);
+    await guild.setVerificationLevel(GuildVerificationLevel.VeryHigh, 'Anti-Raid: raid detected').catch(() => null);
+    await alert(guild, '🚨 Raid! Server locked', who, `${joins} joins within ${seconds}s. Unlocks automatically in 10 minutes.`);
+    setTimeout(async () => {
+      const old = locked.get(guild.id);
+      locked.delete(guild.id);
+      if (old !== undefined) await guild.setVerificationLevel(old, 'Anti-Raid: auto-unlock').catch(() => null);
+    }, 10 * 60 * 1000).unref?.();
   }
 
-  client.on(Events.ChannelCreate, ch => ch.guild && handleBurst(ch.guild, 'channels', AuditLogEvent.ChannelCreate, ch.id, 'channel changes'));
-  client.on(Events.ChannelDelete, ch => ch.guild && handleBurst(ch.guild, 'channels', AuditLogEvent.ChannelDelete, ch.id, 'channel changes'));
-  client.on(Events.RoleCreate, r => handleBurst(r.guild, 'roles', AuditLogEvent.RoleCreate, r.id, 'role changes'));
-  client.on(Events.RoleDelete, r => handleBurst(r.guild, 'roles', AuditLogEvent.RoleDelete, r.id, 'role changes'));
-
-  client.on(Events.RoleUpdate, async (before, after) => {
-    const c = await getAntiRaidConfig(after.guild.id);
-    if (!c.on || !c.roles.on || !c.roles.guard) return;
-    const gained = DANGER_PERMS.filter(p => after.permissions.has(p) && !before.permissions.has(p));
-    if (!gained.length) return;
-    const actor = await findAuditActor(after.guild, AuditLogEvent.RoleUpdate, after.id);
-    if (!actor || actor.id === after.guild.members.me?.id) return;
-    const mem = await after.guild.members.fetch(actor.id).catch(() => null);
-    if (mem && (isTrusted(mem, c) || isAllowed(mem, c, 'roles'))) return;
-    await after.setPermissions(before.permissions, 'Anti-Raid: undid dangerous role edit').catch(() => null);
-    if (mem) await punish(mem, c.roles.action, 'Anti-Raid: Dangerous role edit', c.roles.mins);
-    await sendAlert(after.guild, '🎭 Dangerous role edit undone', actor, `Role **${after.name}** gained dangerous permissions.`);
-  });
-
-  client.on(Events.GuildMemberAdd, async member => {
-    const c = await getAntiRaidConfig(member.guild.id);
-    if (!c.on || isTrusted(member, c, !member.user.bot)) return;
-
-    if (member.user.bot) {
-      if (c.bots.on && !isAllowed(member, c, 'bots')) {
-        const actor = await findAuditActor(member.guild, AuditLogEvent.BotAdd, member.id);
-        await punish(member, c.bots.action, 'Anti-Raid: Bot not on Trusted list', c.bots.mins);
-        await sendAlert(member.guild, '🤖 Unknown bot caught', actor || member.user, `**${member.user.tag}** was added.`);
+  // ---- warn if Jenny loses the permissions she needs ---------------------
+  // Fires when Jenny's roles change or a role she has is edited/deleted.
+  const lastWarned = new Map();   // guildId -> "missing,perms" we already warned about
+  async function checkJennyPermissions(guild) {
+    try {
+      const cfg = await getAntiRaidConfig(guild.id);
+      if (!cfg.on) return;
+      const missing = botProblems(guild);
+      const sig = missing.join(',');
+      if (lastWarned.get(guild.id) === sig) return;
+      lastWarned.set(guild.id, sig);
+      if (missing.length) {
+        await alert(guild, '⚠️ Jenny lost permissions', null, `Anti-Raid may not work. Missing: **${missing.join(', ')}**. Give Jenny's role these permissions again (or Administrator).`);
       }
-      return;
-    }
-
-    const r = c.raids;
-    if (!r.on || isAllowed(member, c, 'raids')) return;
-    const n = recordHit(`raids:${member.guild.id}:0`, r.seconds);
-    if (n <= r.limit) return;
-
-    const ageHours = (Date.now() - member.user.createdTimestamp) / 3600000;
-    if (ageHours < r.age) {
-      await punish(member, r.action, 'Anti-Raid: Raid join', r.mins);
-    }
-    if (r.lock && !prevVerification.has(member.guild.id)) {
-      prevVerification.set(member.guild.id, member.guild.verificationLevel);
-      await member.guild.setVerificationLevel(GuildVerificationLevel.VeryHigh, 'Anti-Raid: Raid detected').catch(() => null);
-      await sendAlert(member.guild, '🚨 Raid! Server locked', member.user, `${n} joins within ${r.seconds}s. Auto-unlocking in 10 minutes.`);
-      setTimeout(async () => {
-        const old = prevVerification.get(member.guild.id);
-        if (old !== undefined) {
-          prevVerification.delete(member.guild.id);
-          await member.guild.setVerificationLevel(old, 'Anti-Raid: Auto-unlocked').catch(() => null);
-        }
-      }, 600000);
-    }
-  });
+    } catch { /* ignore */ }
+  }
+  client.on(Events.GuildMemberUpdate, (_old, now) => { if (now.id === client.user.id) checkJennyPermissions(now.guild); });
+  client.on(Events.GuildRoleUpdate, (_old, role) => { if (role.guild.members.me?.roles.cache.has(role.id)) checkJennyPermissions(role.guild); });
+  client.on(Events.GuildRoleDelete, role => checkJennyPermissions(role.guild));
 }
 
-module.exports = { registerAntiRaidHandlers, getAntiRaidConfig };
+module.exports = { registerAntiRaidHandlers, getAntiRaidConfig, botProblems };

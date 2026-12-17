@@ -52,8 +52,9 @@ const {
   resetGuildMemory,
   registerAiJennyHandlers
 } = require('./ai_jenny');
-const { registerAntiRaidHandlers } = require('./antiraid');
+const { registerAntiRaidHandlers, botProblems } = require('./antiraid');
 const { registerSetupRoutes } = require('./setup_clone');
+const { registerNukeGuard } = require('./nukeguard');
 let buildWelcomeBanner = null;
 try {
   ({ buildWelcomeBanner } = require('./welcomeBanner'));
@@ -314,6 +315,41 @@ function isManageableGuild(guild) {
     (permissions & (administrator | manageGuild)) !== 0n;
 }
 
+// ---- Live permission re-check -------------------------------------------------------------
+// The dashboard used to trust the permissions captured when the user LOGGED IN. If someone lost
+// Administrator/Manage Server afterwards (demoted, or a hacked account that got cleaned up) they could keep
+// editing Anti-Raid from an open tab. Now every dashboard request re-checks them against Discord (cached 15s,
+// and the cache is cleared the moment their roles change).
+const manageCache = new Map();   // "guildId:userId" -> { at, ok }
+const MANAGE_TTL_MS = 15000;
+
+async function userStillManages(guild, userId) {
+  if (!userId) return false;
+  if (guild.ownerId === userId) return true;
+  const key = `${guild.id}:${userId}`;
+  const hit = manageCache.get(key);
+  if (hit && Date.now() - hit.at < MANAGE_TTL_MS) return hit.ok;
+  let ok;
+  try {
+    const member = await guild.members.fetch(userId);
+    ok = member.permissions.has(PermissionsBitField.Flags.Administrator) || member.permissions.has(PermissionsBitField.Flags.ManageGuild);
+  } catch (err) {
+    if (err?.code === 10007 || err?.code === 10013) ok = false;   // no longer in the server
+    else return hit ? hit.ok : true;                              // Discord hiccup: keep the last known answer
+  }
+  if (manageCache.size > 5000) manageCache.clear();
+  manageCache.set(key, { at: Date.now(), ok });
+  return ok;
+}
+const forgetManage = (guildId, userId) => {
+  if (userId) manageCache.delete(`${guildId}:${userId}`);
+  else for (const k of [...manageCache.keys()]) if (k.startsWith(`${guildId}:`)) manageCache.delete(k);
+};
+client.on(Events.GuildMemberUpdate, (_old, now) => forgetManage(now.guild.id, now.id));
+client.on(Events.GuildMemberRemove, member => forgetManage(member.guild.id, member.id));
+client.on(Events.GuildRoleUpdate, role => forgetManage(role.guild.id));
+client.on(Events.GuildRoleDelete, role => forgetManage(role.guild.id));
+
 async function requireGuildAccess(req, res, next) {
   const guildId = req.params.guildId;
 
@@ -337,6 +373,15 @@ async function requireGuildAccess(req, res, next) {
     return res.status(409).json({
       error: 'Jenny is not in this server yet.',
       inviteUrl: getBotInviteUrl(guildId)
+    });
+  }
+
+  if (!(await userStillManages(guild, String(req.session?.user?.id || '')))) {
+    req.session.servers = (req.session.servers || []).filter(srv => srv.id !== guildId);
+    return res.status(403).json({
+      error: 'Your permissions in this server changed. Refreshing your dashboard…',
+      code: 'PERMISSION_LOST',
+      refresh: true
     });
   }
 
@@ -1731,7 +1776,9 @@ app.get('/auth/callback', async (req, res) => {
   const inv = req.session.botInvite;
   if (inv && state && state === inv.state) {
     delete req.session.botInvite;
-    const back = `/html/server.html?guild_id=${encodeURIComponent(inv.source)}&setupTarget=${encodeURIComponent(inv.target)}${error ? '&setupInvite=cancelled' : ''}#setup`;
+    const back = (inv.returnTo === 'nukeguard' || inv.returnTo === 'antiraid')
+      ? `/html/server.html?guild_id=${encodeURIComponent(inv.source)}#${inv.returnTo}`
+      : `/html/server.html?guild_id=${encodeURIComponent(inv.source)}&setupTarget=${encodeURIComponent(inv.target)}${error ? '&setupInvite=cancelled' : ''}#setup`;
     return req.session.save(() => res.redirect(back));
   }
 
@@ -2517,6 +2564,73 @@ registerSetupRoutes({
   requireLogin, requireGuildAccess, ID_PATTERN,
   fetchSettings, validateSettings, fetchEditBotGuildDoc, resolveBlacklistAccess,
   syncSavedSettings
+});
+
+// Lightweight check the dashboard calls every ~20s: confirms the user still has access
+// (requireGuildAccess does that) and tells the page if Jenny lost permissions she needs.
+app.get('/api/guilds/:guildId/access-check', requireLogin, requireGuildAccess, (req, res) => {
+  const missing = botProblems(req.guild);
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, bot: { ok: missing.length === 0, missing } });
+});
+
+// ---- Member lookup for the "Trusted Users" picker (type a name OR paste an ID) ----
+const memberLookupLog = new Map();   // userId -> recent request timestamps (simple throttle)
+function memberLookupAllowed(userId) {
+  const now = Date.now();
+  const recent = (memberLookupLog.get(userId) || []).filter(t => now - t < 60000);
+  if (recent.length >= 40) { memberLookupLog.set(userId, recent); return false; }
+  recent.push(now);
+  memberLookupLog.set(userId, recent);
+  return true;
+}
+const memberCard = (m, user) => ({
+  id: (m?.id || user.id),
+  name: m?.displayName || user.globalName || user.username,
+  username: user.username,
+  avatar: (m || user).displayAvatarURL({ extension: 'png', size: 64 }),
+  bot: Boolean(user.bot),
+  inServer: Boolean(m)
+});
+
+app.get('/api/guilds/:guildId/members/search', requireLogin, requireGuildAccess, async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 32);
+  if (q.length < 2) return res.json({ members: [] });
+  if (!memberLookupAllowed(String(req.session.user.id))) return res.status(429).json({ error: 'Slow down a little.' });
+  try {
+    const found = await req.guild.members.search({ query: q, limit: 8 });
+    res.json({ members: [...found.values()].map(m => memberCard(m, m.user)) });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not search members.' });
+  }
+});
+
+app.post('/api/guilds/:guildId/members/resolve', requireLogin, requireGuildAccess, async (req, res) => {
+  const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String).filter(id => ID_PATTERN.test(id)))].slice(0, 25);
+  if (!ids.length) return res.json({ members: [] });
+  if (!memberLookupAllowed(String(req.session.user.id))) return res.status(429).json({ error: 'Slow down a little.' });
+  const out = await Promise.all(ids.map(async id => {
+    const m = req.guild.members.cache.get(id) || await req.guild.members.fetch(id).catch(() => null);
+    if (m) return memberCard(m, m.user);
+    const u = await client.users.fetch(id).catch(() => null);
+    return u ? memberCard(null, u) : { id, name: null, username: null, avatar: null, bot: false, inServer: false };
+  }));
+  res.json({ members: out });
+});
+
+registerNukeGuard({
+  app, client, mongoose, requireLogin, requireGuildAccess, ID_PATTERN,
+  fetchSettings, fetchEditBotGuildDoc, resolveBlacklistAccess,
+  saveChannelRule: async (guildId, limit, seconds) => {
+    const current = (await fetchSettings(guildId)).antiRaid || {};
+    const rule = { ...(current.channels || {}), ...(current.mods?.channels || {}), limit, seconds };
+    const saved = await GuildSettings.findOneAndUpdate(
+      { guildId },
+      { $set: { antiRaid: { ...current, channels: rule, mods: { ...(current.mods || {}), channels: rule } }, updatedAt: new Date() } },
+      { upsert: true, new: true }
+    ).lean();
+    syncSavedSettings(guildId, saved);
+  }
 });
 
 app.use((error, _req, res, _next) => {
