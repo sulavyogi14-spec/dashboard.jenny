@@ -80,6 +80,16 @@ for (const name of requiredEnv) {
 
 const port = Number(process.env.PORT || 3000);
 const app = express();
+
+// Fast, zero-DB / zero-Discord health check for uptime monitors (placed before auth/session middleware)
+app.get('/health', (_req, res) => {
+  res.status(200).json({
+    ok: true,
+    uptime: process.uptime(),
+    botReady: Boolean(typeof client !== 'undefined' && client?.isReady?.()),
+    ts: Date.now()
+  });
+});
 const publicFolder = path.resolve(__dirname, '..', 'Public');
 const dashboardFolder = path.join(publicFolder, 'dashboard');
 const uploadFolder = path.join(publicFolder, 'uploads');
@@ -3350,6 +3360,19 @@ app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, r
     const bio = String(req.body?.botBio || '').slice(0, 500);
     const nickname = String(req.body?.nickname || '').trim().slice(0, 32);
     const avatarUrl = normalizeUrl(req.body?.avatarUrl || '');
+    const rawBanner = req.body?.banner;
+    let bannerPayload = undefined;
+    if (rawBanner === null) {
+      bannerPayload = null;
+    } else if (typeof rawBanner === 'string' && rawBanner.length > 0) {
+      const m = rawBanner.match(/^data:image\/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/i);
+      if (!m) return res.status(400).json({ error: 'Invalid banner format. Use PNG, JPG, GIF, or WebP.' });
+      const decodedBytes = Buffer.from(m[2], 'base64').length;
+      if (decodedBytes > 8 * 1024 * 1024) {
+        return res.status(400).json({ error: "Banner exceeds Discord's 8 MB limit." });
+      }
+      bannerPayload = rawBanner;
+    }
 
     await GuildSettings.findOneAndUpdate(
       { guildId: req.guild.id },
@@ -3389,10 +3412,24 @@ app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, r
       }
     }
 
+    let bannerUpdated = false;
+    if (bannerPayload !== undefined) {
+      try {
+        await client.rest.patch(`/guilds/${req.guild.id}/members/@me`, {
+          body: { banner: bannerPayload }
+        });
+        bannerUpdated = true;
+      } catch (banErr) {
+        return res.status(400).json({ error: banErr?.rawError?.message || banErr?.message || 'Discord rejected the banner update.' });
+      }
+    }
+
     res.json({
       success: true,
       botBio: bio,
       nicknameUpdated,
+      avatarUpdated,
+      bannerUpdated,
       avatarUpdated,
       warnings,
       note: warnings.length
@@ -3465,6 +3502,12 @@ async function start() {
   // Open Render's required port before waiting for Discord's gateway.
   app.listen(port, '0.0.0.0', () => {
     console.log(`Jenny API listening on port ${port}`);
+    const keepAliveUrl = process.env.KEEP_ALIVE_URL;
+    if (keepAliveUrl) {
+      setInterval(() => {
+        fetch(keepAliveUrl).catch(() => {});
+      }, 10 * 60 * 1000).unref?.();
+    }
   });
 
   // Let the web server stay up and log any Discord login failure.

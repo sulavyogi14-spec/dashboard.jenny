@@ -3361,8 +3361,12 @@
 
                 <div class="sub-box raid-subcard" id="raidCard-controls">
                   <div class="switch-card">
-                    <div class="switch-card-label"><span>🛡️</span><span>Enable Anti-Raid Protection</span></div>
+                    <div class="switch-card-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Enable Anti-Raid Protection</span></div>
                     <label class="switch"><input id="antiRaidEnabled" type="checkbox"><span class="slider"></span></label>
+                  </div>
+                  <div class="switch-card" style="margin-top:8px;">
+                    <div class="switch-card-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><span>Auto-Ban Blacklisted Raider Bots <small style="display:block;color:var(--muted);font-weight:400;">Inherits Owner Panel global blacklist + guild overrides; logs inviter from audit logs</small></span></div>
+                    <label class="switch"><input id="antiRaidAutoBanBlacklistedBots" type="checkbox" checked><span class="slider"></span></label>
                   </div>
 
                   <div class="pill-row" style="margin-top:12px;margin-bottom:14px;">
@@ -3441,21 +3445,29 @@
                 Customize Jenny's per-server nickname, per-server avatar, <code>/about-bot</code> bio, and rotating 60-second status.
               </p>
 
-              <div class="sub-box" id="editBotLivePreview" style="margin-bottom:14px;display:flex;align-items:center;gap:14px;">
-                <img id="ebPreviewAvatar" src="/dashboard/favicon.png" alt="Bot Avatar" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,0.12);">
-                <div style="min-width:0;flex:1;">
+              <div class="sub-box" id="editBotLivePreview" style="margin-bottom:14px;padding:0;overflow:hidden;border-radius:14px;">
+                <div id="ebPreviewBanner" style="height:96px;background:linear-gradient(135deg,#18181f,#27222d);background-size:cover;background-position:center;position:relative;">
+                  <button type="button" class="pill-btn dark" id="resetEditBotDefaultsBtn" style="position:absolute;top:10px;right:10px;white-space:nowrap;font-size:12px;">Reset to Default</button>
+                </div>
+                <div style="padding:0 16px 16px;position:relative;">
+                  <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:-32px;margin-bottom:10px;">
+                    <div style="position:relative;display:inline-block;">
+                      <img id="ebPreviewAvatar" src="/dashboard/favicon.png" alt="Bot Avatar" onerror="this.src='/dashboard/favicon.png'" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:4px solid #111114;background:#111114;display:block;">
+                      <span id="ebPreviewStatusDot" title="Online" style="position:absolute;right:2px;bottom:2px;width:14px;height:14px;border-radius:50%;background:#23a55a;border:3px solid #111114;"></span>
+                    </div>
+                    <span id="editBotUnsavedBanner" style="color:#f5c542;font-size:12px;font-weight:600;" hidden>Previewing unsaved changes</span>
+                  </div>
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <strong id="ebPreviewName" style="font-size:15px;color:#fff;">Jenny</strong>
+                    <strong id="ebPreviewName" style="font-size:16px;color:#fff;">Jenny</strong>
                     <span style="font-size:10px;background:#5865f2;color:#fff;padding:2px 6px;border-radius:4px;font-weight:700;">APP</span>
                   </div>
-                  <div id="ebPreviewBio" style="font-size:12px;color:#aaa4b2;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Jenny — AI Companion, Welcomer, AutoRole &amp; Moderator.</div>
+                  <div id="ebPreviewBio" style="font-size:13px;color:#aaa4b2;margin-top:6px;line-height:1.45;word-break:break-word;">Jenny — AI Companion, Welcomer, AutoRole &amp; Moderator.</div>
+                  <div id="ebPreviewActivity" style="font-size:12px;color:#949ba4;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);">Watching servers</div>
                 </div>
-                <button type="button" class="pill-btn dark" id="resetEditBotDefaultsBtn" style="white-space:nowrap;">Reset to Default</button>
               </div>
 
               <div class="sub-box">
-                <strong style="display:block;margin-bottom:10px;">Profile, Avatar &amp; Bio</strong>
-                <div id="editBotUnsavedBanner" style="color:#f5c542;font-size:13px;margin-bottom:10px;" hidden>You have unsaved changes.</div>
+                <strong style="display:block;margin-bottom:10px;">Profile, Avatar, Banner &amp; Bio</strong>
                 <div class="two-col">
                   <div class="field" style="margin-top:0;">
                     <label for="botProfileNickname">Server Nickname (per-server)</label>
@@ -3474,7 +3486,19 @@
                   </div>
                 </div>
                 <div class="field">
-                  <label for="botProfileBio">Per-Server /about-bot Bio</label>
+                  <label for="botBannerFile">Server Banner (PNG, JPG, GIF, WebP)</label>
+                  <div class="pill-row" style="align-items:center;gap:10px;flex-wrap:wrap;">
+                    <input id="botBannerFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="max-width:260px;">
+                    <span id="botBannerSizeLabel" style="font-size:12px;color:var(--muted);">No banner selected</span>
+                    <button type="button" class="pill-btn dark" id="resetBotBannerBtn">Reset Banner</button>
+                  </div>
+                  <small style="display:block;color:var(--muted);margin-top:6px;">Max file size: 8 MB (Discord does not allow larger banners). Recommended: 600×240 PNG, JPG, or GIF.</small>
+                </div>
+                <div class="field">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <label for="botProfileBio">Per-Server /about-bot Bio</label>
+                    <small id="ebBioCounter" style="color:var(--muted);">0 / 500</small>
+                  </div>
                   <textarea id="botProfileBio" maxlength="500" placeholder="Jenny — AI Companion, Welcomer, AutoRole & Moderator."></textarea>
                 </div>
                 <div class="actions">
@@ -4139,6 +4163,54 @@
         toast.classList.add('is-leaving');
         setTimeout(() => toast.remove(), 220);
       }, 2800);
+    }
+
+    // Shared cold-start-resilient fetch wrapper (18s timeout, 1 auto-retry, max 2 reloads)
+    setTimeout(() => {
+      try { sessionStorage.removeItem('jenny_reload_count'); } catch {}
+    }, 5000);
+
+    async function safeFetch(url, options = {}) {
+      const attempt = async () => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort('timeout'), options.timeoutMs || 18000);
+        try {
+          const res = await fetch(url, { ...options, signal: options.signal || ctrl.signal });
+          if ([502, 503, 504].includes(res.status)) {
+            const err = new Error(`HTTP ${res.status}`);
+            err.retryable = true;
+            throw err;
+          }
+          return res;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      const isTransient = err => {
+        const msg = String(err?.message || err || '');
+        return err?.retryable || err?.name === 'AbortError' || /signal is aborted|Failed to fetch|NetworkError/i.test(msg);
+      };
+
+      try {
+        return await attempt();
+      } catch (err) {
+        if (!isTransient(err)) throw err;
+        await new Promise(r => setTimeout(r, 1500));
+        try {
+          return await attempt();
+        } catch (err2) {
+          if (!isTransient(err2)) throw err2;
+          let count = 0;
+          try { count = Number(sessionStorage.getItem('jenny_reload_count') || '0'); } catch {}
+          if (count < 2) {
+            try { sessionStorage.setItem('jenny_reload_count', String(count + 1)); } catch {}
+            showToast('Waking up server… refreshing', 'info');
+            setTimeout(() => location.reload(), 600);
+          }
+          throw new Error('Server is waking up. Please try again in a moment.');
+        }
+      }
     }
 
     let baselineStr = null;
@@ -7197,6 +7269,7 @@
 
         const arCfg = settings.antiRaid || {};
         setChk('antiRaidEnabled', arCfg.enabled === true);
+        setChk('antiRaidAutoBanBlacklistedBots', arCfg.autoBanBlacklistedBots !== false);
         setChk('navAntiRaidToggle', arCfg.enabled === true);
         setVal('antiRaidJoinLimit', arCfg.joinLimit ?? 5);
         setVal('antiRaidTimeWindowSec', arCfg.timeWindowSec ?? 10);
@@ -7392,6 +7465,7 @@
         antiRaid: {
           enabled: document.getElementById('antiRaidEnabled')?.checked === true,
           on: document.getElementById('antiRaidEnabled')?.checked === true,
+          autoBanBlacklistedBots: document.getElementById('antiRaidAutoBanBlacklistedBots')?.checked !== false,
           logChannelId: document.getElementById('antiRaidLogChannel')?.value || '',
           log: document.getElementById('antiRaidLogChannel')?.value || '',
           bypassRoleIds: Array.from(document.getElementById('antiRaidBypassRoles')?.selectedOptions || []).map(o => o.value),
@@ -7865,17 +7939,115 @@
     });
 
     // Bot Profile UI
+    window.__editBotBannerPayload = undefined; // undefined = unchanged, null = reset, string = data URI
+    const MAX_BANNER_BYTES = 8 * 1024 * 1024;
+    document.getElementById('botBannerFile')?.addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > MAX_BANNER_BYTES) {
+        e.target.value = '';
+        showToast('File too large — Discord only supports banners up to 8 MB.', 'error');
+        return;
+      }
+      const mb = (file.size / (1024 * 1024)).toFixed(2);
+      const sizeEl = document.getElementById('botBannerSizeLabel');
+      if (sizeEl) sizeEl.textContent = `${mb} MB / 8 MB`;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUri = String(reader.result || '');
+        window.__editBotBannerPayload = dataUri;
+        const bannerEl = document.getElementById('ebPreviewBanner');
+        if (bannerEl) bannerEl.style.backgroundImage = `url("${dataUri}")`;
+        const unsaved = document.getElementById('editBotUnsavedBanner');
+        if (unsaved) unsaved.hidden = false;
+      };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById('resetBotBannerBtn')?.addEventListener('click', () => {
+      window.__editBotBannerPayload = null;
+      const fileEl = document.getElementById('botBannerFile');
+      if (fileEl) fileEl.value = '';
+      const sizeEl = document.getElementById('botBannerSizeLabel');
+      if (sizeEl) sizeEl.textContent = 'Banner reset (default)';
+      const bannerEl = document.getElementById('ebPreviewBanner');
+      if (bannerEl) bannerEl.style.backgroundImage = 'linear-gradient(135deg,#18181f,#27222d)';
+      const unsaved = document.getElementById('editBotUnsavedBanner');
+      if (unsaved) unsaved.hidden = false;
+    });
+    document.getElementById('botAvatarFile')?.addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUri = String(reader.result || '');
+        const thumb = document.getElementById('botAvatarPreview');
+        const mainAv = document.getElementById('ebPreviewAvatar');
+        if (thumb) thumb.src = dataUri;
+        if (mainAv) mainAv.src = dataUri;
+        const unsaved = document.getElementById('editBotUnsavedBanner');
+        if (unsaved) unsaved.hidden = false;
+      };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById('botProfileAvatarUrl')?.addEventListener('input', e => {
+      const url = (e.target.value || '').trim();
+      const thumb = document.getElementById('botAvatarPreview');
+      const mainAv = document.getElementById('ebPreviewAvatar');
+      if (thumb) thumb.src = url || '/images/jenny-avatar.png';
+      if (mainAv) mainAv.src = url || '/dashboard/favicon.png';
+    });
+
+    function syncEditBotActivityPreview() {
+      const list = document.getElementById('botStatusList');
+      const out = document.getElementById('ebPreviewActivity');
+      if (!list || !out) return;
+      const rows = [...list.children];
+      let text = '';
+      for (const row of rows) {
+        const inp = row.querySelector('input[type="text"], input:not([type]), textarea');
+        const val = (inp?.value || '').trim();
+        if (val) {
+          const sel = row.querySelector('select');
+          const prefix = sel ? (sel.options[sel.selectedIndex]?.text || sel.value || '').trim() : '';
+          text = prefix && !val.toLowerCase().startsWith(prefix.toLowerCase()) ? `${prefix} ${val}` : val;
+          break;
+        }
+      }
+      out.textContent = text || 'Watching servers';
+    }
+    const botStatusListEl = document.getElementById('botStatusList');
+    botStatusListEl?.addEventListener('input', () => {
+      syncEditBotActivityPreview();
+      const unsaved = document.getElementById('editBotUnsavedBanner');
+      if (unsaved) unsaved.hidden = false;
+    });
+    botStatusListEl?.addEventListener('change', () => {
+      syncEditBotActivityPreview();
+      const unsaved = document.getElementById('editBotUnsavedBanner');
+      if (unsaved) unsaved.hidden = false;
+    });
+    botStatusListEl?.addEventListener('click', () => setTimeout(syncEditBotActivityPreview, 0));
+    document.getElementById('addBotStatusBtn')?.addEventListener('click', () => setTimeout(syncEditBotActivityPreview, 0));
+
+    document.getElementById('botProfileBio')?.addEventListener('input', e => {
+      const cnt = document.getElementById('ebBioCounter');
+      if (cnt) cnt.textContent = `${(e.target.value || '').length} / 500`;
+    });
+
     document.getElementById('saveBotProfileBtn')?.addEventListener('click', async () => {
-      if (!confirm('Apply per-server bot nickname and /about-bot bio?')) return;
       const notice = document.getElementById('botProfileNotice');
-      const res = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/bot-profile`, {
+      const rawAvUrl = (document.getElementById('botProfileAvatarUrl')?.value || '').trim()
+        .replace(/^https?:\/\/localhost:\d+(?=\/)/i, '');
+      const payload = {
+        nickname: document.getElementById('botProfileNickname')?.value || '',
+        avatarUrl: rawAvUrl,
+        botBio: document.getElementById('botProfileBio')?.value || ''
+      };
+      if (window.__editBotBannerPayload !== undefined) payload.banner = window.__editBotBannerPayload;
+      const res = await safeFetch(`/api/guilds/${encodeURIComponent(guildId)}/bot-profile`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nickname: document.getElementById('botProfileNickname')?.value || '',
-          avatarUrl: (document.getElementById('botProfileAvatarUrl')?.value || '').trim(),
-          botBio: document.getElementById('botProfileBio')?.value || ''
-        })
+        body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 403 && data.locked) {
@@ -10258,7 +10430,7 @@
         step: 'modules', overview: null, selected: new Set(), all: true,
         targets: null, target: null, mode: 'skip', preview: null, run: null, poll: null, loaded: false, busy: false
       };
-      const STEPS = [['modules', '1 · What to copy'], ['target', '2 · Pick server'], ['preview', '3 · Review plan'], ['run', '4 · Setup'], ['done', '5 · Result']];
+      const STEPS = [['target', '1 · Pick server'], ['modules', '2 · What to copy & mode'], ['preview', '3 · Review plan'], ['run', '4 · Setup'], ['done', '5 · Result']];
       const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
       const api = async (url, opts) => {
         const res = await fetch(url, { credentials: 'same-origin', ...(opts || {}), headers: { 'Content-Type': 'application/json', ...((opts || {}).headers || {}) } });
@@ -10282,6 +10454,8 @@
           S.overview = await api(`${base}/overview`);
           document.getElementById('setupSourceName').textContent = S.overview.source.name;
           S.selected = new Set(S.overview.modules.filter(m => !m.blocked).map(m => m.id));
+          await loadTargets();
+          S.step = 'target';
           if (qs.get('setupTarget')) {
             // returned from "Add Jenny": jump straight to that server
             await loadTargets();
@@ -10295,7 +10469,9 @@
         } catch (e) { body.innerHTML = `<div class="setup-banner bad">${esc(e.message)}</div>`; return; }
         render();
       }
-      async function loadTargets() { S.targets = await api(`${base}/targets`); }
+      async function loadTargets(force = false) {
+        S.targets = await api(`${base}/targets${force ? '?refresh=1' : ''}`);
+      }
 
       function render() {
         drawStepper();
@@ -10315,11 +10491,129 @@
             <label class="setup-mod ${m.blocked ? 'off' : ''}"><input type="checkbox" data-mod="${esc(m.id)}" ${S.selected.has(m.id) ? 'checked' : ''} ${m.blocked ? 'disabled' : ''}>
               <span><strong>${esc(m.label)}</strong><small>${esc(m.blocked ? 'You are blacklisted from this module.' : m.desc)}</small></span>
               <span class="sum">${esc(m.summary || '')}</span></label>`).join('')}</div>
-          <div class="setup-actions"><button type="button" class="pill-btn green" id="setupNext" ${S.selected.size ? '' : 'disabled'}>Choose server →</button></div>`;
+          <div id="setupActionModeSection" style="margin-top:16px;" ${(S.selected.has('channels') || S.selected.has('permissions')) ? '' : 'hidden'}>
+            <div style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:8px;">ACTION MODE (EXISTING CHANNELS & ROLES)</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;">
+              <label class="setup-mod" style="margin:0;cursor:pointer;">
+                <input type="radio" name="setupActionMode" value="add_only" ${(S.actionMode || 'add_only') === 'add_only' ? 'checked' : ''}>
+                <span><strong>Add Only (Keep Existing)</strong><small>Do not delete anything; only add selected items.</small></span>
+              </label>
+              <label class="setup-mod" style="margin:0;cursor:pointer;">
+                <input type="radio" name="setupActionMode" value="selective" ${S.actionMode === 'selective' ? 'checked' : ''}>
+                <span><strong>Select What to Remove &amp; Add</strong><small>Choose exact items to remove and add.</small></span>
+              </label>
+              <label class="setup-mod" style="margin:0;cursor:pointer;">
+                <input type="radio" name="setupActionMode" value="replace_all" ${S.actionMode === 'replace_all' ? 'checked' : ''}>
+                <span><strong>Replace All</strong><small>Remove existing channels/roles and rebuild.</small></span>
+              </label>
+            </div>
+            <div id="setupSelectivePicker" style="margin-top:12px;display:flex;flex-direction:column;gap:12px;" ${S.actionMode === 'selective' ? '' : 'hidden'}>
+              <details class="sub-box" open style="margin:0;">
+                <summary style="cursor:pointer;font-weight:700;display:flex;justify-content:space-between;align-items:center;">
+                  <span>Remove from Target</span>
+                  <span class="nk-badge" id="selRemoveServerBadge">Target: ${esc(S.target?.name || 'Select server')}</span>
+                </summary>
+                <div style="margin-top:10px;">
+                  <input type="text" id="selRemoveSearch" placeholder="Search target channels & roles..." style="width:100%;margin-bottom:6px;">
+                  <div style="display:flex;gap:6px;margin-bottom:6px;">
+                    <button type="button" class="pill-btn dark" data-sel-act="all" data-sel-list="selRemoveList">Select all</button>
+                    <button type="button" class="pill-btn dark" data-sel-act="clear" data-sel-list="selRemoveList">Clear</button>
+                    <button type="button" class="pill-btn dark" data-sel-act="invert" data-sel-list="selRemoveList">Invert</button>
+                  </div>
+                  <div id="selRemoveList" class="nk-list" style="max-height:220px;"><span style="color:var(--muted);font-size:12px;">Loading target items…</span></div>
+                </div>
+              </details>
+              <details class="sub-box" open style="margin:0;">
+                <summary style="cursor:pointer;font-weight:700;display:flex;justify-content:space-between;align-items:center;">
+                  <span>Add / Update from Source</span>
+                  <span class="nk-badge" id="selAddServerBadge">Source: ${esc(S.overview?.source?.name || 'Current server')}</span>
+                </summary>
+                <div style="margin-top:10px;">
+                  <input type="text" id="selAddSearch" placeholder="Search source channels & roles..." style="width:100%;margin-bottom:6px;">
+                  <div style="display:flex;gap:6px;margin-bottom:6px;">
+                    <button type="button" class="pill-btn dark" data-sel-act="all" data-sel-list="selAddList">Select all</button>
+                    <button type="button" class="pill-btn dark" data-sel-act="clear" data-sel-list="selAddList">Clear</button>
+                    <button type="button" class="pill-btn dark" data-sel-act="invert" data-sel-list="selAddList">Invert</button>
+                  </div>
+                  <div id="selAddList" class="nk-list" style="max-height:220px;"><span style="color:var(--muted);font-size:12px;">Loading source items…</span></div>
+                </div>
+              </details>
+            </div>
+          </div>
+          <div class="setup-actions"><button type="button" class="pill-btn dark" id="setupModBack">← Back</button><button type="button" class="pill-btn green" id="setupNext" ${S.selected.size ? '' : 'disabled'}>Review plan →</button></div>`;
         const avail = mods.filter(m => !m.blocked).map(m => m.id);
         body.querySelector('#setupAll').onchange = e => { S.selected = new Set(e.target.checked ? avail : []); renderModules(); };
         body.querySelectorAll('[data-mod]').forEach(cb => cb.onchange = () => { cb.checked ? S.selected.add(cb.dataset.mod) : S.selected.delete(cb.dataset.mod); renderModules(); });
-        body.querySelector('#setupNext').onclick = async () => { try { await loadTargets(); go('target'); } catch (e) { showToast(e.message, 'error'); } };
+        const syncActionModeUI = async () => {
+          const section = body.querySelector('#setupActionModeSection');
+          const picker = body.querySelector('#setupSelectivePicker');
+          const hasCh = S.selected.has('channels');
+          const hasPerm = S.selected.has('permissions');
+          const hasAny = hasCh || hasPerm;
+          if (section) section.hidden = !hasAny;
+          if (!hasAny) {
+            S.actionMode = 'add_only';
+            S.removeIds = [];
+            S.addIds = [];
+            if (picker) picker.hidden = true;
+            return;
+          }
+          if (!picker) return;
+          const isSel = S.actionMode === 'selective';
+          picker.hidden = !isSel;
+          if (!isSel) return;
+          const tid = S.target?.id || guildId;
+          if (!S.targetStructure || S.targetStructureGuild !== tid) {
+            try {
+              S.targetStructure = await api(`${base}/targets/${encodeURIComponent(tid)}/structure`);
+              S.targetStructureGuild = tid;
+            } catch { S.targetStructure = { channels: [], roles: [] }; }
+          }
+          if (!S.sourceStructure) {
+            try {
+              S.sourceStructure = await api(`${base}/targets/${encodeURIComponent(guildId)}/structure`);
+            } catch { S.sourceStructure = { channels: [], roles: [] }; }
+          }
+          const renderItems = (elId, data) => {
+            const el = body.querySelector(`#${elId}`);
+            if (!el) return;
+            const chs = hasCh ? (data?.channels || []).map(c => `<label class="sel-item" data-name="${esc((c.name || '').toLowerCase())}"><input type="checkbox" value="ch:${esc(c.id)}"> # ${esc(c.name)} <small style="color:var(--muted);">(${c.overwritesCount || 0} perms)</small></label>`) : [];
+            const rls = hasPerm ? (data?.roles || []).map(r => `<label class="sel-item" data-name="${esc((r.name || '').toLowerCase())}"><input type="checkbox" value="role:${esc(r.id)}"> <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${esc(r.color || '#99aab5')};margin-right:4px;"></span>@${esc(r.name)}</label>`) : [];
+            el.innerHTML = [...chs, ...rls].join('') || '<span style="color:var(--muted);font-size:12px;">No items found.</span>';
+          };
+          renderItems('selRemoveList', S.targetStructure);
+          renderItems('selAddList', S.sourceStructure);
+        };
+        body.querySelector('#setupModBack')?.addEventListener('click', () => go('target'));
+        body.querySelector('#setupNext').onclick = () => {
+          if (S.actionMode === 'selective') {
+            S.removeIds = [...body.querySelectorAll('#selRemoveList input:checked')].map(i => i.value);
+            S.addIds = [...body.querySelectorAll('#selAddList input:checked')].map(i => i.value);
+          }
+          startPreview();
+        };
+        body.querySelectorAll('[name=setupActionMode]').forEach(r => r.onchange = () => { if (r.checked) { S.actionMode = r.value; syncActionModeUI(); } });
+        body.querySelectorAll('[data-sel-act]').forEach(b => b.onclick = () => {
+          const list = body.querySelector(`#${b.dataset.selList}`);
+          if (!list) return;
+          list.querySelectorAll('.sel-item input').forEach(cb => {
+            if (b.dataset.selAct === 'all') cb.checked = true;
+            else if (b.dataset.selAct === 'clear') cb.checked = false;
+            else cb.checked = !cb.checked;
+          });
+        });
+        const wireSearch = (inpId, listId) => {
+          body.querySelector(`#${inpId}`)?.addEventListener('input', e => {
+            const q = (e.target.value || '').trim().toLowerCase();
+            body.querySelectorAll(`#${listId} .sel-item`).forEach(el => {
+              el.style.display = (!q || (el.dataset.name || '').includes(q)) ? '' : 'none';
+            });
+          });
+        };
+        wireSearch('selRemoveSearch', 'selRemoveList');
+        wireSearch('selAddSearch', 'selAddList');
+        if (S.actionMode === 'selective') syncActionModeUI();
+        // #setupNext handler is bound above to collect selective IDs and call startPreview()
       }
 
       function serverRow(s, extra, pick) {
@@ -10337,7 +10631,7 @@
           <div class="setup-group-title"><span class="setup-bad">●</span> Missing permissions <span class="setup-count">${t.permissions.length}</span></div>
           <div class="setup-grid">${t.permissions.map(s => `<div class="setup-server" data-row="${esc(s.id)}">${icon(s)}<div class="meta"><b>${esc(s.name)}</b><span class="setup-bad">Missing: ${esc((s.missing || []).join(', '))}</span></div><button type="button" class="pill-btn dark" data-recheck="${esc(s.id)}">Re-check</button><a class="pill-btn green" href="${esc(s.fixUrl)}">Fix</a></div>`).join('') || '<div style="color:var(--muted);font-size:13px;">None.</div>'}</div>
           <div class="setup-actions"><button type="button" class="pill-btn dark" id="setupBack">← Back</button><button type="button" class="pill-btn dark" id="setupRefresh">Refresh list</button></div>`;
-        body.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => { S.target = t.ready.find(x => x.id === el.dataset.pick); startPreview(); });
+        body.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => { S.target = t.ready.find(x => x.id === el.dataset.pick); go('modules'); });
         body.querySelectorAll('[data-recheck]').forEach(b => b.onclick = async () => {
           b.disabled = true; b.textContent = 'Checking…';
           try {
@@ -10346,8 +10640,21 @@
             else { showToast(r.group === 'invite' ? 'Jenny is not in that server.' : 'Still missing: ' + (r.missing || []).join(', '), 'error'); await loadTargets(); renderTarget(); }
           } catch (e) { showToast(e.message, 'error'); b.disabled = false; b.textContent = 'Re-check'; }
         });
-        body.querySelector('#setupBack').onclick = () => go('modules');
-        body.querySelector('#setupRefresh').onclick = async () => { try { await loadTargets(); renderTarget(); } catch (e) { showToast(e.message, 'error'); } };
+        body.querySelector('#setupBack').onclick = () => switchSection('home');
+        body.querySelector('#setupRefresh').onclick = async (e) => {
+          const btn = e.currentTarget;
+          btn.disabled = true;
+          btn.innerHTML = '<span class="btn-spinner"></span>Refreshing…';
+          try {
+            await loadTargets(true);
+            renderTarget();
+            showToast('Server list refreshed', 'success');
+          } catch (err) {
+            showToast(err.message, 'error');
+            btn.disabled = false;
+            btn.textContent = 'Refresh list';
+          }
+        };
       }
 
       async function startPreview() {
@@ -10396,7 +10703,7 @@
             <button type="button" class="pill-btn green" id="setupGo" ${p.canRun ? '' : 'disabled'}>Start setup (+${pl.channels} channels, +${pl.roles} roles)</button>
           </div>`;
         body.querySelectorAll('[name=setupMode]').forEach(r => r.onchange = () => { S.mode = r.value; startPreview(); });
-        body.querySelector('#setupBack').onclick = () => go('target');
+        body.querySelector('#setupBack').onclick = () => go('modules');
         body.querySelector('#setupGo').onclick = startRun;
       }
 

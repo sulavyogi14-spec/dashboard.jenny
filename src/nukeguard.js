@@ -105,6 +105,8 @@ function registerNukeGuard(deps) {
     guildId: { type: String, index: true },
     createdAt: { type: Date, default: Date.now },
     kind: { type: String, default: 'auto' },          // auto | manual
+    status: { type: String, default: 'active' },      // active | kicked_backup_retained
+    pinned: { type: Boolean, default: false },
     hash: String,
     createdBy: String,
     channels: { type: [Schema.Types.Mixed], default: [] },
@@ -313,7 +315,11 @@ function registerNukeGuard(deps) {
   client.on(Events.GuildDelete, async guild => {
     try {
       dropBuffered(guild.id);
-      await Promise.all([Msg.deleteMany({ guildId: guild.id }), Snap.deleteMany({ guildId: guild.id }), Cfg.deleteOne({ guildId: guild.id })]);
+      // Post-kick persistence: retain backups & snapshots so owner can re-invite Jenny and restore
+      await Promise.all([
+        Snap.updateMany({ guildId: guild.id }, { $set: { status: 'kicked_backup_retained' } }),
+        Cfg.updateOne({ guildId: guild.id }, { $set: { status: 'kicked_backup_retained' } })
+      ]);
       invalidate(guild.id);
     } catch { /* ignore */ }
   });

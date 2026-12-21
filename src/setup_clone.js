@@ -490,8 +490,25 @@ function registerSetupRoutes(deps) {
   });
 
   // Safe target picker: Ready / Needs Bot Invite / Missing Permissions
+  const refreshCooldown = new Map();
   app.get('/api/guilds/:guildId/setup/targets', requireLogin, requireGuildAccess, async (req, res) => {
     try {
+      const force = req.query.refresh === '1' || req.query.force === 'true';
+      const uid = req.session?.user?.id || req.ip;
+      if (force && req.session?.accessToken && (Date.now() - (refreshCooldown.get(uid) || 0) > 5000)) {
+        refreshCooldown.set(uid, Date.now());
+        try {
+          const gRes = await fetch('https://discord.com/api/v10/users/@me/guilds', {
+            headers: { Authorization: `Bearer ${req.session.accessToken}` }
+          });
+          if (gRes.ok) {
+            const list = await gRes.json();
+            if (Array.isArray(list)) {
+              req.session.servers = list.filter(g => (BigInt(g.permissions || 0) & 0x20n) === 0x20n || g.owner);
+            }
+          }
+        } catch { /* fallback to cached session.servers */ }
+      }
       const servers = (req.session.servers || []).filter(s => s.id !== req.guild.id);
       const rows = await Promise.all(servers.map(s => classifyServer(s, req.guild.id)));
       const by = g => rows.filter(r => r.group === g).sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -500,6 +517,36 @@ function registerSetupRoutes(deps) {
     } catch (err) {
       console.error('[Setup] targets failed:', err);
       res.status(500).json({ error: 'Could not load your servers.' });
+    }
+  });
+
+  // Target server structure (channels + roles) for selective remove/add picker
+  app.get('/api/guilds/:guildId/setup/targets/:targetId/structure', requireLogin, requireGuildAccess, async (req, res) => {
+    try {
+      const guild = client.guilds.cache.get(req.params.targetId);
+      if (!guild) return res.status(404).json({ error: 'Target server not found or Jenny is not in it.' });
+      const channels = [...(await guild.channels.fetch()).values()]
+        .filter(Boolean)
+        .sort((a, b) => (a.rawPosition ?? 0) - (b.rawPosition ?? 0))
+        .map(c => ({
+          id: c.id,
+          name: c.name,
+          type: c.type,
+          parentId: c.parentId || null,
+          overwritesCount: c.permissionOverwrites?.cache?.size || 0
+        }));
+      const roles = [...(await guild.roles.fetch()).values()]
+        .filter(r => r.id !== guild.id && !r.managed)
+        .sort((a, b) => b.position - a.position)
+        .map(r => ({
+          id: r.id,
+          name: r.name,
+          color: r.hexColor || '#99aab5',
+          position: r.position
+        }));
+      res.json({ channels, roles });
+    } catch (err) {
+      res.status(500).json({ error: err.message || 'Could not load target server structure.' });
     }
   });
 
@@ -517,6 +564,9 @@ function registerSetupRoutes(deps) {
   app.post('/api/guilds/:guildId/setup/preview', requireLogin, requireGuildAccess, async (req, res) => {
     try {
       const { modules, mode } = parseBody(req.body);
+      const actionMode = ['add_only', 'selective', 'replace_all'].includes(req.body?.actionMode) ? req.body.actionMode : 'add_only';
+      const removeIds = actionMode === 'selective' && Array.isArray(req.body?.removeIds) ? req.body.removeIds.map(String) : [];
+      const addIds = actionMode === 'selective' && Array.isArray(req.body?.addIds) ? req.body.addIds.map(String) : [];
       if (!modules.length) return res.status(400).json({ error: 'Pick at least one thing to copy.' });
       const auth = await authorizeTarget(req, req.guild.id, req.body?.targetGuildId);
       if (auth.error) return res.status(auth.error.status).json(auth.error.body);
@@ -551,6 +601,9 @@ function registerSetupRoutes(deps) {
   app.post('/api/guilds/:guildId/setup/run', requireLogin, requireGuildAccess, async (req, res) => {
     try {
       const { modules, mode } = parseBody(req.body);
+      const actionMode = ['add_only', 'selective', 'replace_all'].includes(req.body?.actionMode) ? req.body.actionMode : 'add_only';
+      const removeIds = actionMode === 'selective' && Array.isArray(req.body?.removeIds) ? req.body.removeIds.map(String) : [];
+      const addIds = actionMode === 'selective' && Array.isArray(req.body?.addIds) ? req.body.addIds.map(String) : [];
       if (!modules.length) return res.status(400).json({ error: 'Pick at least one thing to copy.' });
       if (req.body?.confirm !== true) return res.status(400).json({ error: 'Review the setup plan and confirm first.' });
       const auth = await authorizeTarget(req, req.guild.id, req.body?.targetGuildId);
@@ -565,7 +618,7 @@ function registerSetupRoutes(deps) {
       const runId = crypto.randomBytes(12).toString('hex');
       const run = {
         runId, userId: uid, username: req.session.user.username || 'Admin',
-        sourceGuildId: req.guild.id, targetGuildId: tgt.id, modules, mode,
+        sourceGuildId: req.guild.id, targetGuildId: tgt.id, modules, mode, actionMode, removeIds, addIds,
         status: 'running', steps: [], warnings: [...p.warnings], before: null, after: null, changes: [],
         created: { categories: [], channels: [], roles: [] },
         updatedBackup: { channels: [], roles: [] },
