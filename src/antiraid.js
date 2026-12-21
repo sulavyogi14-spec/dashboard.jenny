@@ -123,11 +123,26 @@ function countHit(key, seconds) {
   return recent.length;
 }
 
-/** Punish a user. Works even if they already left (bans by id). */
+/** Punish a user with Safe Punishment Fallback Ladder (Ban -> Strip Dangerous Roles -> Timeout -> DM Owner). */
 async function punish(guild, userId, member, action, why, mins = 10) {
   try {
-    if (action === 'ban') await guild.members.ban(userId, { reason: why, deleteMessageSeconds: 300 });
-    else if (action === 'kick' && member) await member.kick(why);
+    if (action === 'ban') {
+      if (!member || member.bannable) {
+        await guild.members.ban(userId, { reason: why, deleteMessageSeconds: 300 });
+        return;
+      }
+      // Fallback ladder when !member.bannable
+      const DANGEROUS_FLAGS = [F.Administrator, F.ManageGuild, F.ManageChannels, F.ManageRoles, F.BanMembers, F.KickMembers, F.ManageWebhooks];
+      const removable = member.roles.cache.filter(r => r.editable && !r.managed && DANGEROUS_FLAGS.some(flag => r.permissions.has(flag)));
+      if (removable.size) await member.roles.remove(removable, `${why} (fallback: strip dangerous roles)`).catch(() => null);
+      if (member.moderatable) await member.timeout(mins * 60 * 1000, `${why} (fallback: timeout)`).catch(() => null);
+      const owner = await guild.fetchOwner().catch(() => null);
+      if (owner) {
+        await owner.send(`🚨 **High-Priority Anti-Raid Alert (${guild.name})**\nCould not ban **${member.user?.tag || userId}** due to role hierarchy.\nReason: ${why}\nApplied fallback: stripped dangerous roles + timeout.`).catch(() => null);
+      }
+      return;
+    }
+    if (action === 'kick' && member) await member.kick(why);
     else if (action === 'timeout' && member) await member.timeout(mins * 60 * 1000, why);
   } catch (e) {
     console.warn(`[antiraid] could not ${action} ${userId} in ${guild.id}: ${e.message}`);
@@ -276,11 +291,28 @@ function registerAntiRaidHandlers(client, fetchSettings) {
       const cfg = await getAntiRaidConfig(guild.id);
       if (!cfg.on || isTrusted(guild, member.id, member, cfg, !member.user.bot)) return;
 
-      if (member.user.bot) {                                       // a bot nobody approved
+      if (member.user.bot) {
+        const adder = await whoDid(guild, AuditLogEvent.BotAdd, member.id);
+        const inviterText = adder ? `${adder.tag || adder.username} (${adder.id})` : 'Unknown inviter';
+        const whenStr = new Date().toISOString();
+        const globalBl = Array.isArray(cfg.globalBlacklistedBots) ? cfg.globalBlacklistedBots : [];
+        const guildBl = Array.isArray(cfg.blacklistedBots) ? cfg.blacklistedBots : [];
+        const isGlobalBl = globalBl.some(b => String(b?.id || b) === member.id);
+        const isGuildBl = guildBl.some(b => String(b?.id || b) === member.id);
+
+        if ((isGlobalBl || isGuildBl) && cfg.autoBanBlacklistedBots !== false) {
+          const action = cfg.on ? 'ban' : 'kick';
+          const reason = isGlobalBl ? 'Owner-Verified Raider Bot (Auto-Ban)' : 'Guild-Blacklisted Raider Bot';
+          await punish(guild, member.id, member, action, reason, cfg.bots.mins);
+          const badge = isGlobalBl ? '🛡️ Owner-Verified Raider Bot' : '⚠️ Guild-Blacklisted Bot';
+          await alert(guild, `🤖 Raider Bot ${action === 'ban' ? 'Banned' : 'Kicked'}`, adder || member.user,
+            `**${member.user.tag}** (${member.id}) | **Badge:** ${badge} | **Inviter:** ${inviterText} | **When:** ${whenStr} | **Reason:** ${reason}`);
+          return;
+        }
+
         if (cfg.bots.on && !isExempt(member, cfg.bots)) {
-          const adder = await whoDid(guild, AuditLogEvent.BotAdd, member.id);
           await punish(guild, member.id, member, cfg.bots.action, 'Anti-Raid: bot not on the Trusted list', cfg.bots.mins);
-          await alert(guild, '🤖 Unknown bot caught', adder || member.user, `**${member.user.tag}** was added.`);
+          await alert(guild, '🤖 Unknown bot caught', adder || member.user, `**${member.user.tag}** (${member.id}) was added by ${inviterText} at ${whenStr}.`);
         }
         return;
       }

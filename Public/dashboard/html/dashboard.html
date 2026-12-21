@@ -311,14 +311,21 @@
     </section>
 
     <section class="content">
-      <div class="section-heading">
-        <h2>Your Discord servers</h2>
-        <p>Servers you own or can manage as an administrator.</p>
+      <div class="section-heading" style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;">
+        <div>
+          <h2>Your Discord servers</h2>
+          <p>Servers you own or can manage as an administrator.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input id="serverSearchInput" type="text" placeholder="Search servers..." style="padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#14131a;color:#fff;font-size:13px;min-width:210px;">
+          <button type="button" id="favoritesOnlyBtn" style="padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#14131a;color:#aaa4b2;font-size:13px;font-weight:600;cursor:pointer;">★ Favorites</button>
+        </div>
       </div>
 
       <div class="server-list" id="serverList">
         <div class="message">Loading your servers…</div>
       </div>
+      <div id="dashToast" style="position:fixed;right:20px;bottom:20px;z-index:90;padding:10px 14px;border-radius:10px;background:rgba(20,19,26,0.95);border:1px solid rgba(255,255,255,0.12);color:#f4f4f5;font-size:13px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,0.45);" hidden></div>
     </section>
   </main>
 
@@ -456,9 +463,89 @@
       }
       action.addEventListener('click', stopCardAction);
 
+      card.style.position = 'relative';
+      const isFav = favoriteIds.has(String(server.id));
+      if (isFav) card.style.borderColor = 'rgba(208, 147, 166, 0.55)';
+      const starBtn = document.createElement('button');
+      starBtn.type = 'button';
+      starBtn.title = isFav ? 'Remove from Favorites' : 'Pin to Favorites';
+      starBtn.textContent = isFav ? '★' : '☆';
+      starBtn.style.cssText = `position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;width:30px;height:30px;display:grid;place-items:center;cursor:pointer;font-size:15px;color:${isFav ? '#d093a6' : '#aaa4b2'};`;
+      starBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        toggleFavorite(String(server.id));
+      });
+      card.appendChild(starBtn);
+
       card.append(heading, status, action);
       serverList.appendChild(card);
     }
+
+    let allServers = [];
+    let favoritesOnly = false;
+    const FAV_KEY = 'jenny_fav_guilds';
+    const favoriteIds = new Set((() => {
+      try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { return []; }
+    })());
+    function saveFavorites() {
+      try { localStorage.setItem(FAV_KEY, JSON.stringify([...favoriteIds])); } catch {}
+    }
+    let toastTimer = null;
+    function showDashToast(msg) {
+      const t = document.getElementById('dashToast');
+      if (!t) return;
+      t.textContent = msg;
+      t.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+    }
+    function toggleFavorite(id) {
+      if (favoriteIds.has(id)) {
+        favoriteIds.delete(id);
+        showDashToast('Removed from Favorites');
+      } else {
+        favoriteIds.add(id);
+        showDashToast('Pinned to Favorites');
+      }
+      saveFavorites();
+      renderServerGrid();
+    }
+    function renderServerGrid() {
+      serverList.replaceChildren();
+      const q = (document.getElementById('serverSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = allServers
+        .filter(s => !favoritesOnly || favoriteIds.has(String(s.id)))
+        .filter(s => !q || (s.name || '').toLowerCase().includes(q) || String(s.id).includes(q))
+        .sort((a, b) => {
+          const fa = favoriteIds.has(String(a.id)) ? 1 : 0;
+          const fb = favoriteIds.has(String(b.id)) ? 1 : 0;
+          if (fa !== fb) return fb - fa;
+          return (b.memberCount || 0) - (a.memberCount || 0);
+        });
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'message';
+        empty.innerHTML = `No servers match your search. <button type="button" id="clearSearchBtn" style="margin-left:8px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:#1b1922;color:#fff;cursor:pointer;">Clear search</button>`;
+        serverList.appendChild(empty);
+        empty.querySelector('#clearSearchBtn')?.addEventListener('click', () => {
+          const inp = document.getElementById('serverSearchInput');
+          if (inp) inp.value = '';
+          favoritesOnly = false;
+          const fb = document.getElementById('favoritesOnlyBtn');
+          if (fb) { fb.style.borderColor = 'rgba(255,255,255,0.12)'; fb.style.color = '#aaa4b2'; }
+          renderServerGrid();
+        });
+        return;
+      }
+      filtered.forEach(addServerCard);
+    }
+    document.getElementById('serverSearchInput')?.addEventListener('input', renderServerGrid);
+    document.getElementById('favoritesOnlyBtn')?.addEventListener('click', e => {
+      favoritesOnly = !favoritesOnly;
+      e.currentTarget.style.borderColor = favoritesOnly ? 'rgba(208,147,166,0.6)' : 'rgba(255,255,255,0.12)';
+      e.currentTarget.style.color = favoritesOnly ? '#d093a6' : '#aaa4b2';
+      renderServerGrid();
+    });
 
     async function loadDashboard() {
       try {
@@ -494,18 +581,18 @@
 
         serverList.replaceChildren();
 
-        const servers = Array.isArray(data.servers)
+        allServers = Array.isArray(data.servers)
           ? data.servers
           : [];
 
-        if (servers.length === 0) {
+        if (allServers.length === 0) {
           showMessage(
             'No manageable Discord servers were found.'
           );
           return;
         }
 
-        servers.forEach(addServerCard);
+        renderServerGrid();
       } catch (error) {
         console.error('Could not load dashboard:', error);
         showMessage(error.message, true);
