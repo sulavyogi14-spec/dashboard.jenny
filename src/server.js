@@ -1793,11 +1793,11 @@ app.get('/auth/callback', async (req, res) => {
   }
 
   if (error || !code) {
-    return res.status(400).send('Discord login was cancelled or failed.');
+    return res.redirect('/dashboard/index.html?auth_error=cancelled');
   }
 
   if (!state || state !== req.session.oauthState) {
-    return res.status(403).send('Login verification failed. Try again.');
+    return res.redirect('/dashboard/index.html?auth_error=state_mismatch');
   }
 
   const nextUrl = req.session.oauthNext || '/html/dashboard.html';
@@ -1817,10 +1817,14 @@ app.get('/auth/callback', async (req, res) => {
       })
     });
 
-    const tokenData = await tokenResponse.json();
+    const tokenData = await tokenResponse.json().catch(() => ({}));
     if (!tokenResponse.ok) {
-      console.error('Discord token exchange failed:', tokenData);
-      return res.status(401).send('Discord sign-in failed.');
+      const retryAfter = tokenResponse.headers.get('retry-after');
+      console.error('Discord token exchange failed:', tokenResponse.status, retryAfter ? `Retry-After=${retryAfter}` : '', tokenData);
+      if (tokenResponse.status === 429 || tokenData?.code === 0) {
+        return res.redirect('/dashboard/index.html?auth_error=rate_limited');
+      }
+      return res.redirect('/dashboard/index.html?auth_error=token_failed');
     }
 
     const userResponse = await fetch('https://discord.com/api/v10/users/@me', {
