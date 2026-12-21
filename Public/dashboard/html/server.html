@@ -4173,7 +4173,7 @@
     async function safeFetch(url, options = {}) {
       const attempt = async () => {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort('timeout'), options.timeoutMs || 18000);
+        const timer = setTimeout(() => ctrl.abort('timeout'), options.timeoutMs || 25000);
         try {
           const res = await fetch(url, { ...options, signal: options.signal || ctrl.signal });
           if ([502, 503, 504].includes(res.status)) {
