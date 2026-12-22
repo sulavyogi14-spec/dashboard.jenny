@@ -95,8 +95,14 @@ const dashboardFolder = path.join(publicFolder, 'dashboard');
 const uploadFolder = path.join(publicFolder, 'uploads');
 
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '500kb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use((err, req, res, next) => {
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Payload too large. Please keep uploaded images under 10 MB.' });
+  }
+  return next(err);
+});
 
 const sessionOptions = {
   secret: process.env.SESSION_SECRET,
@@ -609,19 +615,71 @@ function validateSettings(input) {
   };
 }
 
+const EMOJI_FALLBACK_MAP = {
+  kenjihypersquad: '<:kenjihypersquad:PUT_REAL_ID_HERE>',
+  kenji_bluedot: '<:kenji_bluedot:PUT_REAL_ID_HERE>',
+  kenji_arrow_rights: '<:kenji_Arrow_Rights:PUT_REAL_ID_HERE>',
+  kenji_arrow_white: '<:kenji_arrow_white:PUT_REAL_ID_HERE>'
+};
+
+const SHORTCODE_REGEX = /(?<!<a?:[\w-]+:):([\w-]+):(?!\d+>)/gi;
+
+function resolveGuildEmojis(text, guild) {
+  const str = String(text || '');
+  if (!str.includes(':')) return str;
+  const guildEmojis = guild?.emojis?.cache;
+  const allEmojis = client?.emojis?.cache;
+  const unresolved = new Set();
+  const externalWarned = new Set();
+  const out = str.replace(SHORTCODE_REGEX, (full, name) => {
+    const lower = name.toLowerCase();
+    const localEmoji = guildEmojis?.find(e => e.name?.toLowerCase() === lower);
+    if (localEmoji) {
+      return `<${localEmoji.animated ? 'a' : ''}:${localEmoji.name}:${localEmoji.id}>`;
+    }
+    const globalEmoji = allEmojis?.find(e => e.name?.toLowerCase() === lower);
+    if (globalEmoji) {
+      externalWarned.add(globalEmoji.name);
+      return `<${globalEmoji.animated ? 'a' : ''}:${globalEmoji.name}:${globalEmoji.id}>`;
+    }
+    const fb = EMOJI_FALLBACK_MAP[lower];
+    if (fb && !fb.includes('PUT_REAL_ID_HERE')) {
+      return fb;
+    }
+    unresolved.add(name);
+    return full;
+  });
+  if (externalWarned.size) {
+    console.warn(`[EmojiEngine] EXTERNAL emojis (${[...externalWarned].join(', ')}) are not local to guild ${guild?.id || 'unknown'} — Discord will strip animated emojis from embeds unless Boost Lv2+ or uploaded locally.`);
+  }
+  if (unresolved.size) {
+    console.warn(`[EmojiEngine] Guild ${guild?.id || 'unknown'} - UNRESOLVED EMOJIS: ${[...unresolved].join(', ')}`);
+  }
+  return out;
+}
+
 function interpolate(text, member, extra = {}) {
   const username = member?.user?.username || member?.username || 'Member';
+  const nickname = member?.displayName || member?.nickname || username;
   const userId = member?.id || member?.user?.id || '0';
   const guildName = member?.guild?.name || extra.guildName || 'Server';
   const memberCount = member?.guild?.memberCount ?? extra.memberCount ?? 1;
 
-  return String(text || '')
+  const replaced = String(text || '')
     .replaceAll('{mention}', `<@${userId}>`)
+    .replaceAll('${usermention}', `<@${userId}>`)
     .replaceAll('{user}', username)
+    .replaceAll('${username}', username)
+    .replaceAll('${usernickname}', nickname)
     .replaceAll('{server}', guildName)
+    .replaceAll('${servername}', guildName)
     .replaceAll('{count}', String(memberCount))
+    .replaceAll('${guildmembercount}', String(memberCount))
+    .replaceAll('${membercount}', String(memberCount))
     .replaceAll('{role}', extra.roleName || '@Role')
     .replaceAll('{action}', extra.action || 'updated');
+
+  return resolveGuildEmojis(replaced, member?.guild);
 }
 
 function buildEmbedFromItem(item, member, extra = {}) {
@@ -637,7 +695,12 @@ function buildEmbedFromItem(item, member, extra = {}) {
     .setDescription(description.slice(0, 4000));
 
   const title = interpolate(config.title || item.bannerText || '', member, extra);
-  if (title) embed.setTitle(title.slice(0, 256));
+  const titleHasEmoji = /<a?:[a-zA-Z0-9_]+:\d+>|:[\w-]+:/.test(title);
+  if (title && titleHasEmoji) {
+    embed.setDescription(`**${title.slice(0, 256)}**\n${description}`.slice(0, 4000));
+  } else if (title) {
+    embed.setTitle(title.slice(0, 256));
+  }
 
   if (config.authorName) {
     embed.setAuthor({
@@ -675,6 +738,33 @@ function buildEmbedFromItem(item, member, extra = {}) {
     embed.setTimestamp();
   }
 
+  // Split external animated emojis out of embed.description into message content if guild is below Boost Level 2
+  const localEmojis = member?.guild?.emojis?.cache;
+  const premiumTier = member?.guild?.premiumTier ?? 0;
+  const currentDesc = embed.data?.description || '';
+  const hasExternalAnimEmoji = (line) => {
+    const matches = line.matchAll(/<a:[\w-]+:(\d+)>/g);
+    for (const m of matches) {
+      if (!localEmojis?.has(m[1])) return true;
+    }
+    return false;
+  };
+  if (premiumTier < 2 && hasExternalAnimEmoji(currentDesc)) {
+    const lines = currentDesc.split('\n');
+    const contentLines = [];
+    const embedLines = [];
+    for (const line of lines) {
+      if (hasExternalAnimEmoji(line)) contentLines.push(line);
+      else embedLines.push(line);
+    }
+    if (contentLines.length) {
+      embed._extraContent = contentLines.join('\n').trim();
+      const rem = embedLines.join('\n').trim();
+      embed.setDescription(rem ? rem.slice(0, 4000) : '\u200b');
+    }
+  }
+
+  console.log('[DEBUG-TEST-EMBED] description =', embed.data.description?.slice(0, 300));
   return embed;
 }
 
@@ -1193,7 +1283,8 @@ async function sendItemPayload(target, item, member, extra = {}) {
       const bannerFile = await makeBannerFile(item, member);
       if (bannerFile) files.push(bannerFile);
     }
-    return target.send({
+    console.log('[DEBUG-SEND] sending to channel =', target?.id, target?.name, '| title =', embed.data?.title, '| description =', embed.data?.description?.slice(0, 300));
+  return target.send({
       content: plainText || `Welcome ${member.user?.username || 'member'}!`,
       ...(files.length ? { files } : {}),
       allowedMentions: { users: member?.id ? [member.id] : [] }
@@ -1205,7 +1296,8 @@ async function sendItemPayload(target, item, member, extra = {}) {
     target.permissionsFor(client.user)?.has(PermissionsBitField.Flags.EmbedLinks);
 
   if (!canEmbed) {
-    return target.send({
+    console.log('[DEBUG-SEND] sending to channel =', target?.id, target?.name, '| title =', embed.data?.title, '| description =', embed.data?.description?.slice(0, 300));
+  return target.send({
       content: plainText,
       allowedMentions: { users: member?.id ? [member.id] : [] }
     });
@@ -1233,8 +1325,10 @@ async function sendItemPayload(target, item, member, extra = {}) {
   }
 
   const aboveText = interpolate(item.embedContent || '', member, extra).trim().slice(0, 2000);
-  const content = aboveText || (member?.id ? `<@${member.id}>` : '');
+  const baseContent = aboveText || (member?.id ? `<@${member.id}>` : '');
+  const content = [baseContent, embed._extraContent].filter(Boolean).join('\n').slice(0, 2000);
 
+  console.log('[DEBUG-SEND] sending to channel =', target?.id, target?.name, '| premiumTier =', member?.guild?.premiumTier ?? 0, '| content =', content?.slice(0, 200), '| description =', embed.data?.description?.slice(0, 300));
   return target.send({
     ...(content ? { content } : {}),
     embeds: [embed],
@@ -1346,7 +1440,13 @@ async function sendLog(guild, settings, title, description, color = '#c6b0fa') {
   }
 }
 
-client.once(Events.ClientReady, readyClient => {
+client.once(Events.ClientReady, async readyClient => {
+  (async () => {
+    for (const guild of client.guilds.cache.values()) {
+      try { await guild.emojis.fetch(); } catch {}
+    }
+    console.log(`[EmojiEngine] Cached ${client.emojis.cache.size} emojis across ${client.guilds.cache.size} guilds.`);
+  })();
   console.log(`Jenny logged in as ${readyClient.user.tag}`);
 });
 
