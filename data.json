@@ -1987,8 +1987,8 @@
       "trust_users": [],
       "bypass": {
         "admin": true,
-        "manage_guild": false,
-        "mods": false
+        "manage_guild": true,
+        "mods": true
       },
       "mods": {
         "spam": {
@@ -2149,7 +2149,7 @@
       "templates": []
     },
     "moderationEnabled": false,
-    "updatedAt": "2026-12-22T15:22:58.777Z",
+    "updatedAt": "2026-12-22T18:16:39.901Z",
     "logChannelId": "",
     "logging": {
       "enabled": true,
@@ -2277,6 +2277,11 @@
     },
     "loggingHistory": [
       {
+        "at": "2026-12-22T18:16:39.901Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (ON)"
+      },
+      {
         "at": "2026-12-22T15:22:58.777Z",
         "user": "alwaysnastyy",
         "summary": "Updated logging (ON)"
@@ -2317,7 +2322,7 @@
     "welcomeColor": "#0c0b10",
     "welcomeEmbed": {
       "title": "Welcome To Our Server",
-      "description": "<a:kenjihypersquad:1422737057784271003>  Welcome To Our Server  <a:kenjihypersquad:1422737057784271003> \n\n<a:kenji_bluedot:1422737505207324852> Check Here Updates\n<:kenji_Arrow_Rights:1422737763630845972>  [Check Here](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:kenji_bluedot:1422737505207324852> Don't Forget to Read Rules \n<:kenji_Arrow_Rights:1422737763630845972>  [Read Rules](https://discord.com/channels/1524782071401419003/1524782071980232771)\n<a:kenji_bluedot:1422737505207324852> Chat and make New Friend here  \n<:kenji_Arrow_Rights:1422737763630845972>  [ChatHere](https://discord.com/channels/1524782071401419003/1532774980494950502)\n<a:kenji_bluedot:1422737505207324852> {server} App download link\n<:kenji_Arrow_Rights:1422737763630845972>  [Download Link](https://discord.com/channels/1524782071401419003/1542041775932448808)\n\n*▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬*\n*User Info -*\n<a:kenji_arrow_white:1422738138333184061>  User - ${usernickname}\n<a:kenji_arrow_white:1422738138333184061>  Member Joined - ${guildmembercount}",
+      "description": "<a:vipcrown:1584975808978624603> Welcome To Our Server <a:vipcrown:1584975808978624603>\n\n<a:greendot:1584975733674086502> Check Here Updates\n<:greenarrow:1584977670674976931> [Check Here](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Don't Forget to Read Rules\n<:greenarrow:1584977670674976931> [Read Rules](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Chat and make New Friend here\n<:greenarrow:1584977670674976931> [ChatHere](https://discord.com/channels/1524782071401419003/1532774980494950502)\n<a:greendot:1584975733674086502> {server} App download link\n<:greenarrow:1584977670674976931> [Download Link](https://discord.com/channels/1524782071401419003/1542041775932448808)\n\n*▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬*\n*User Info -*\n<a:kenziarrow:1584975780306358404> User - ${usernickname}\n<a:kenziarrow:1584975780306358404> Member Joined - ${guildmembercount}",
       "thumbnailUrl": "",
       "imageUrl": "",
       "authorName": "",
@@ -2360,7 +2365,7 @@
             "roleFilterId": "",
             "embed": {
               "title": "Welcome To Our Server",
-              "description": "<a:kenjihypersquad:1422737057784271003>  Welcome To Our Server  <a:kenjihypersquad:1422737057784271003> \n\n<a:kenji_bluedot:1422737505207324852> Check Here Updates\n<:kenji_Arrow_Rights:1422737763630845972>  [Check Here](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:kenji_bluedot:1422737505207324852> Don't Forget to Read Rules \n<:kenji_Arrow_Rights:1422737763630845972>  [Read Rules](https://discord.com/channels/1524782071401419003/1524782071980232771)\n<a:kenji_bluedot:1422737505207324852> Chat and make New Friend here  \n<:kenji_Arrow_Rights:1422737763630845972>  [ChatHere](https://discord.com/channels/1524782071401419003/1532774980494950502)\n<a:kenji_bluedot:1422737505207324852> {server} App download link\n<:kenji_Arrow_Rights:1422737763630845972>  [Download Link](https://discord.com/channels/1524782071401419003/1542041775932448808)\n\n*▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬*\n*User Info -*\n<a:kenji_arrow_white:1422738138333184061>  User - ${usernickname}\n<a:kenji_arrow_white:1422738138333184061>  Member Joined - ${guildmembercount}",
+              "description": "<a:vipcrown:1584975808978624603> Welcome To Our Server <a:vipcrown:1584975808978624603>\n\n<a:greendot:1584975733674086502> Check Here Updates\n<:greenarrow:1584977670674976931> [Check Here](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Don't Forget to Read Rules\n<:greenarrow:1584977670674976931> [Read Rules](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Chat and make New Friend here\n<:greenarrow:1584977670674976931> [ChatHere](https://discord.com/channels/1524782071401419003/1532774980494950502)\n<a:greendot:1584975733674086502> {server} App download link\n<:greenarrow:1584977670674976931> [Download Link](https://discord.com/channels/1524782071401419003/1542041775932448808)\n\n*▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬*\n*User Info -*\n<a:kenziarrow:1584975780306358404> User - ${usernickname}\n<a:kenziarrow:1584975780306358404> Member Joined - ${guildmembercount}",
               "thumbnailUrl": "",
               "imageUrl": "",
               "authorName": "",
@@ -2390,7 +2395,7 @@
       }
     },
     "welcomeMediaUrl": "",
-    "welcomeMessage": "<a:kenjihypersquad:1422737057784271003>  Welcome To Our Server  <a:kenjihypersquad:1422737057784271003> \n\n<a:kenji_bluedot:1422737505207324852> Check Here Updates\n<:kenji_Arrow_Rights:1422737763630845972>  [Check Here](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:kenji_bluedot:1422737505207324852> Don't Forget to Read Rules \n<:kenji_Arrow_Rights:1422737763630845972>  [Read Rules](https://discord.com/channels/1524782071401419003/1524782071980232771)\n<a:kenji_bluedot:1422737505207324852> Chat and make New Friend here  \n<:kenji_Arrow_Rights:1422737763630845972>  [ChatHere](https://discord.com/channels/1524782071401419003/1532774980494950502)\n<a:kenji_bluedot:1422737505207324852> {server} App download link\n<:kenji_Arrow_Rights:1422737763630845972>  [Download Link](https://discord.com/channels/1524782071401419003/1542041775932448808)\n\n*▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬*\n*User Info -*\n<a:kenji_arrow_white:1422738138333184061>  User - ${usernickname}\n<a:kenji_arrow_white:14227381383",
+    "welcomeMessage": "<a:vipcrown:1584975808978624603> Welcome To Our Server <a:vipcrown:1584975808978624603>\n\n<a:greendot:1584975733674086502> Check Here Updates\n<:greenarrow:1584977670674976931> [Check Here](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Don't Forget to Read Rules\n<:greenarrow:1584977670674976931> [Read Rules](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Chat and make New Friend here\n<:greenarrow:1584977670674976931> [ChatHere](https://discord.com/channels/1524782071401419003/1532774980494950502)\n<a:greendot:1584975733674086502> {server} App download link\n<:greenarrow:1584977670674976931> [Download Link](https://discord.com/channels/1524782071401419003/1542041775932448808)\n\n*▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬*\n*User Info -*\n<a:kenziarrow:1584975780306358404> User - ${usernickname}\n<a:kenziarrow:1584975780306358404> Member Joined - ${guildmembercount}",
     "welcomeMessageMode": "embed",
     "welcomeTheme": "default",
     "welcomeVisualMode": "media",
@@ -2401,8 +2406,8 @@
       "visual_mode": "media",
       "theme_color": "default",
       "embed_title": "Welcome To Our Server",
-      "embed_description": "<a:kenjihypersquad:1422737057784271003>  Welcome To Our Server  <a:kenjihypersquad:1422737057784271003> \n\n<a:kenji_bluedot:1422737505207324852> Check Here Updates\n<:kenji_Arrow_Rights:1422737763630845972>  [Check Here](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:kenji_bluedot:1422737505207324852> Don't Forget to Read Rules \n<:kenji_Arrow_Rights:1422737763630845972>  [Read Rules](https://discord.com/channels/1524782071401419003/1524782071980232771)\n<a:kenji_bluedot:1422737505207324852> Chat and make New Friend here  \n<:kenji_Arrow_Rights:1422737763630845972>  [ChatHere](https://discord.com/channels/1524782071401419003/1532774980494950502)\n<a:kenji_bluedot:1422737505207324852> {server} App download link\n<:kenji_Arrow_Rights:1422737763630845972>  [Download Link](https://discord.com/channels/1524782071401419003/1542041775932448808)\n\n*▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬*\n*User Info -*\n<a:kenji_arrow_white:1422738138333184061>  User - ${usernickname}\n<a:kenji_arrow_white:1422738138333184061>  Member Joined - ${guildmembercount}",
-      "text_message": "<a:kenjihypersquad:1422737057784271003>  Welcome To Our Server  <a:kenjihypersquad:1422737057784271003> \n\n<a:kenji_bluedot:1422737505207324852> Check Here Updates\n<:kenji_Arrow_Rights:1422737763630845972>  [Check Here](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:kenji_bluedot:1422737505207324852> Don't Forget to Read Rules \n<:kenji_Arrow_Rights:1422737763630845972>  [Read Rules](https://discord.com/channels/1524782071401419003/1524782071980232771)\n<a:kenji_bluedot:1422737505207324852> Chat and make New Friend here  \n<:kenji_Arrow_Rights:1422737763630845972>  [ChatHere](https://discord.com/channels/1524782071401419003/1532774980494950502)\n<a:kenji_bluedot:1422737505207324852> {server} App download link\n<:kenji_Arrow_Rights:1422737763630845972>  [Download Link](https://discord.com/channels/1524782071401419003/1542041775932448808)\n\n*▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬*\n*User Info -*\n<a:kenji_arrow_white:1422738138333184061>  User - ${usernickname}\n<a:kenji_arrow_white:14227381383",
+      "embed_description": "<a:vipcrown:1584975808978624603> Welcome To Our Server <a:vipcrown:1584975808978624603>\n\n<a:greendot:1584975733674086502> Check Here Updates\n<:greenarrow:1584977670674976931> [Check Here](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Don't Forget to Read Rules\n<:greenarrow:1584977670674976931> [Read Rules](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Chat and make New Friend here\n<:greenarrow:1584977670674976931> [ChatHere](https://discord.com/channels/1524782071401419003/1532774980494950502)\n<a:greendot:1584975733674086502> {server} App download link\n<:greenarrow:1584977670674976931> [Download Link](https://discord.com/channels/1524782071401419003/1542041775932448808)\n\n*▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬*\n*User Info -*\n<a:kenziarrow:1584975780306358404> User - ${usernickname}\n<a:kenziarrow:1584975780306358404> Member Joined - ${guildmembercount}",
+      "text_message": "<a:vipcrown:1584975808978624603> Welcome To Our Server <a:vipcrown:1584975808978624603>\n\n<a:greendot:1584975733674086502> Check Here Updates\n<:greenarrow:1584977670674976931> [Check Here](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Don't Forget to Read Rules\n<:greenarrow:1584977670674976931> [Read Rules](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Chat and make New Friend here\n<:greenarrow:1584977670674976931> [ChatHere](https://discord.com/channels/1524782071401419003/1532774980494950502)\n<a:greendot:1584975733674086502> {server} App download link\n<:greenarrow:1584977670674976931> [Download Link](https://discord.com/channels/1524782071401419003/1542041775932448808)\n\n*▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬*\n*User Info -*\n<a:kenziarrow:1584975780306358404> User - ${usernickname}\n<a:kenziarrow:1584975780306358404> Member Joined - ${guildmembercount}",
       "banner_url": ""
     }
   }
