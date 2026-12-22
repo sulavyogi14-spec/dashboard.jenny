@@ -204,26 +204,36 @@ function registerAiJennyHandlers(client, fetchSettings) {
 
   console.log(`[ai_jenny] ready | pid=${process.pid} | model=${process.env.GEMINI_MODEL || FALLBACK_MODELS[0]} | key=${process.env.GEMINI_API_KEY ? 'set' : 'MISSING'} | host=${require('os').hostname()}`);
 
+  const offLogCooldowns = new Map();
+
   client.on(Events.MessageCreate, async message => {
-    if (!message.guild || message.author.bot) return;
+    if (!message.guild || message.author?.bot || message.webhookId || message.system) return;
+    if (message.mentions?.everyone || /(?:^|\s)@(?:everyone|here)\b/i.test(message.content || '')) return;
 
     if (handledMessageIds.has(message.id)) return;
     handledMessageIds.add(message.id);
     handledOrder.push(message.id);
     while (handledOrder.length > 2000) handledMessageIds.delete(handledOrder.shift());
 
-    const mentionedEarly = message.mentions.has(client.user);
+    const mentionedEarly = message.mentions.users?.has(client.user.id) ?? false;
     const settings = await fetchSettings(message.guild.id).catch(() => null);
     const ai = settings?.aiJenny;
     if (!ai?.enabled || ai.modPaused) {
-      if (mentionedEarly) console.log(`[ai_jenny] mentioned in ${message.guild.id} but AI Jenny is ${ai?.modPaused ? 'paused by a moderator' : 'turned OFF'} in the dashboard.`);
+      if (mentionedEarly) {
+        const now = Date.now();
+        const lastLog = offLogCooldowns.get(message.channel.id) || 0;
+        if (now - lastLog > 60_000) {
+          offLogCooldowns.set(message.channel.id, now);
+          console.log(`[ai_jenny] mentioned in ${message.guild.id} but AI Jenny is ${ai?.modPaused ? 'paused by a moderator' : 'turned OFF'} in the dashboard.`);
+        }
+      }
       return;
     }
 
     if (ai.excludedChannelIds.includes(message.channel.id)) return;
     if (message.channel.parentId && ai.excludedCategoryIds.includes(message.channel.parentId)) return;
 
-    const isMentioned = message.mentions.has(client.user);
+    const isMentioned = message.mentions.users?.has(client.user.id) ?? false;
     const isReplyToBot = message.reference?.messageId
       ? (await message.channel.messages.fetch(message.reference.messageId).catch(() => null))?.author?.id === client.user.id
       : false;

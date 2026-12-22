@@ -1,0 +1,9 @@
+{
+  "ai_enabled": true,
+  "auto_reply_enabled": false,
+  "reply_mode": "mention_only",
+  "auto_reply_channels": [],
+  "excluded_channels": [],
+  "memory_enabled": false,
+  "personality": "Friendly, helpful, and concise Discord assistant named Jenny."
+}

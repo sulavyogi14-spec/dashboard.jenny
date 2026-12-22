@@ -124,7 +124,7 @@ const welcomeMessageItemSchema = new mongoose.Schema({
   channelName: { type: String, default: '' },
   messageMode: { type: String, enum: ['embed', 'text'], default: 'embed' },
   visualMode: { type: String, enum: ['banner', 'media', 'none'], default: 'banner' },
-  color: { type: String, default: '#00e5ff' },
+  color: { type: String, default: '#0c0b10' },
   theme: { type: String, default: 'default' },
   textContent: { type: String, default: 'Welcome {mention} to {server}!' },
   embedContent: { type: String, default: '' },
@@ -180,7 +180,7 @@ const settingsSchema = new mongoose.Schema({
   },
   welcomeMessageMode: { type: String, default: 'embed' },
   welcomeVisualMode: { type: String, default: 'banner' },
-  welcomeColor: { type: String, default: '#c6b0fa' },
+  welcomeColor: { type: String, default: '#0c0b10' },
   welcomeTheme: { type: String, default: 'default' },
   welcomeBannerText: { type: String, default: '' },
   welcomeMediaUrl: { type: String, default: '' },
@@ -258,7 +258,7 @@ function defaultSettings() {
     welcomeMessage: 'Welcome {mention} to {server}!',
     welcomeMessageMode: 'embed',
     welcomeVisualMode: 'banner',
-    welcomeColor: '#00e5ff',
+    welcomeColor: '#0c0b10',
     welcomeTheme: 'default',
     welcomeBannerText: '',
     welcomeMediaUrl: '',
@@ -454,7 +454,7 @@ function sanitizeMessageItem(raw) {
     channelName: String(item.channelName || '').slice(0, 100),
     messageMode: item.messageMode === 'text' ? 'text' : 'embed',
     visualMode: ['banner', 'media', 'none'].includes(item.visualMode) ? item.visualMode : 'banner',
-    color: HEX_COLOR_PATTERN.test(String(item.color || '')) ? String(item.color) : '#00e5ff',
+    color: HEX_COLOR_PATTERN.test(String(item.color || '')) ? String(item.color) : '#0c0b10',
     theme: String(item.theme || 'default').slice(0, 32),
     showAvatar: item.showAvatar !== false,
     showRing: item.showRing !== false,
@@ -633,7 +633,7 @@ function buildEmbedFromItem(item, member, extra = {}) {
   );
 
   const embed = new EmbedBuilder()
-    .setColor(HEX_COLOR_PATTERN.test(item.color || '') ? item.color : '#00e5ff')
+    .setColor(HEX_COLOR_PATTERN.test(item.color || '') ? item.color : '#0c0b10')
     .setDescription(description.slice(0, 4000));
 
   const title = interpolate(config.title || item.bannerText || '', member, extra);
@@ -646,7 +646,12 @@ function buildEmbedFromItem(item, member, extra = {}) {
     });
   }
 
-  if (config.thumbnailUrl) embed.setThumbnail(config.thumbnailUrl);
+  if (item.showAvatar !== false) {
+    if (config.thumbnailUrl) embed.setThumbnail(config.thumbnailUrl);
+    else if (member?.user?.displayAvatarURL) {
+      embed.setThumbnail(member.user.displayAvatarURL({ extension: 'png', size: 256 }));
+    }
+  }
   if (config.imageUrl) embed.setImage(config.imageUrl);
 
   if (config.footerText) {
