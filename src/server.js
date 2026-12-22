@@ -738,33 +738,6 @@ function buildEmbedFromItem(item, member, extra = {}) {
     embed.setTimestamp();
   }
 
-  // Split external animated emojis out of embed.description into message content if guild is below Boost Level 2
-  const localEmojis = member?.guild?.emojis?.cache;
-  const premiumTier = member?.guild?.premiumTier ?? 0;
-  const currentDesc = embed.data?.description || '';
-  const hasExternalAnimEmoji = (line) => {
-    const matches = line.matchAll(/<a:[\w-]+:(\d+)>/g);
-    for (const m of matches) {
-      if (!localEmojis?.has(m[1])) return true;
-    }
-    return false;
-  };
-  if (premiumTier < 2 && hasExternalAnimEmoji(currentDesc)) {
-    const lines = currentDesc.split('\n');
-    const contentLines = [];
-    const embedLines = [];
-    for (const line of lines) {
-      if (hasExternalAnimEmoji(line)) contentLines.push(line);
-      else embedLines.push(line);
-    }
-    if (contentLines.length) {
-      embed._extraContent = contentLines.join('\n').trim();
-      const rem = embedLines.join('\n').trim();
-      embed.setDescription(rem ? rem.slice(0, 4000) : '\u200b');
-    }
-  }
-
-  console.log('[DEBUG-TEST-EMBED] description =', embed.data.description?.slice(0, 300));
   return embed;
 }
 
@@ -1325,10 +1298,8 @@ async function sendItemPayload(target, item, member, extra = {}) {
   }
 
   const aboveText = interpolate(item.embedContent || '', member, extra).trim().slice(0, 2000);
-  const baseContent = aboveText || (member?.id ? `<@${member.id}>` : '');
-  const content = [baseContent, embed._extraContent].filter(Boolean).join('\n').slice(0, 2000);
+  const content = aboveText || (member?.id ? `<@${member.id}>` : '');
 
-  console.log('[DEBUG-SEND] sending to channel =', target?.id, target?.name, '| premiumTier =', member?.guild?.premiumTier ?? 0, '| content =', content?.slice(0, 200), '| description =', embed.data?.description?.slice(0, 300));
   return target.send({
     ...(content ? { content } : {}),
     embeds: [embed],
