@@ -2417,6 +2417,39 @@
               </div>
             </div>
 
+            <div class="sub-box" id="homeDiagnosticsCard" style="margin-bottom:16px;padding:12px 16px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:13px;">🩺 Diagnostics (Recent Discord Errors)</strong>
+                <div class="pill-row" style="gap:6px;">
+                  <button type="button" class="pill-btn dark" id="refreshDiagnosticsBtn" style="font-size:12px;padding:4px 10px;">↻ Refresh</button>
+                  <button type="button" class="pill-btn dark" id="clearDiagnosticsBtn" style="font-size:12px;padding:4px 10px;">Clear</button>
+                </div>
+              </div>
+              <div id="homeDiagnosticsList" style="font-size:13px;color:var(--muted);">No recent Discord API errors recorded.</div>
+            </div>
+
+            <div class="sub-box" id="homeSnapshotCard" style="margin-bottom:16px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+              <div>
+                <strong style="font-size:13px;display:block;">📸 Server Snapshot (Anti-Raid Recovery)</strong>
+                <small id="snapshotStatusText" style="color:var(--muted);">No snapshot saved yet.</small>
+              </div>
+              <button type="button" class="pill-btn dark" id="saveSnapshotBtn" style="font-size:12px;padding:6px 12px;">Save Snapshot</button>
+            </div>
+
+            <div class="sub-box" id="homeConfigBackupCard" style="margin-bottom:16px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+              <div>
+                <strong style="font-size:13px;display:block;">📦 Config Export / Import</strong>
+                <small id="configBackupStatus" style="color:var(--muted);">Export or import Welcomer, Auto-React, and Logging settings as JSON.</small>
+              </div>
+              <div class="pill-row" style="gap:8px;">
+                <button type="button" class="pill-btn dark" id="exportGuildConfigBtn" style="font-size:12px;padding:6px 12px;">⬇ Export JSON</button>
+                <label class="pill-btn dark" style="font-size:12px;padding:6px 12px;cursor:pointer;margin:0;">
+                  ⬆ Import JSON
+                  <input id="importGuildConfigInput" type="file" accept=".json,application/json" hidden>
+                </label>
+              </div>
+            </div>
+
             <div class="two-col" style="margin-bottom:20px;">
               <div class="sub-box" style="margin-top:0;">
                 <strong style="display:block;margin-bottom:10px;">Live Server Card</strong>
@@ -2920,17 +2953,28 @@
                         <div class="field" id="msgTitleField">
                           <label for="msgEmbedTitle">Title</label>
                           <input id="msgEmbedTitle" type="text" maxlength="256" placeholder="Welcome To Our Server">
+                          <div style="margin-top:8px;">
+                            <button type="button" id="openWelcomeTitleEmojiPickerBtn" style="background:#0c0b10;color:#fff;font-weight:700;border:1px solid #2a2835;border-radius:10px;padding:8px 14px;cursor:pointer;font-size:13px;">😀 Insert Emoji</button>
+                          </div>
                         </div>
 
                         <div class="field" id="msgDescField">
                           <label for="msgEmbedDesc">Description (Embed Mode)</label>
                           <textarea id="msgEmbedDesc" maxlength="4000" placeholder="Welcome to {server}, {user}!"></textarea>
+                          <div style="margin-top:8px;margin-bottom:6px;">
+                            <button type="button" id="openWelcomeEmojiPickerBtn" style="background:#0c0b10;color:#fff;font-weight:700;border:1px solid #2a2835;border-radius:10px;padding:8px 14px;cursor:pointer;font-size:13px;">😀 Insert Emoji</button>
+                          </div>
                           <div class="placeholder-chips">
+                            <span style="font-size:11px;color:var(--muted);align-self:center;margin-right:4px;">Placeholders:</span>
                             <button type="button" class="chip" data-insert="{mention}">{mention}</button>
                             <button type="button" class="chip" data-insert="{user}">{user}</button>
                             <button type="button" class="chip" data-insert="{server}">{server}</button>
                             <button type="button" class="chip" data-insert="{count}">{count}</button>
                             <button type="button" class="chip" data-insert="{role}">{role}</button>
+                          </div>
+                          <div id="welcomeEmojiPickerPopover" hidden style="margin-top:8px;background:#15141c;border:1px solid #2a2835;border-radius:10px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.45);">
+                            <input id="welcomeEmojiSearchInput" type="text" placeholder="Search emojis..." style="width:100%;margin-bottom:8px;padding:8px 10px;border-radius:8px;border:1px solid #2a2835;background:#0c0b10;color:#fff;font-size:13px;">
+                            <div id="welcomeEmojiGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;max-height:220px;overflow-y:auto;"></div>
                           </div>
                         </div>
 
@@ -3126,17 +3170,20 @@
                   <div class="field" id="ebContentWrap">
                     <label for="ebContent">Message Content (normal text, outside the embed)</label>
                     <textarea id="ebContent" maxlength="2000" placeholder="e.g. @everyone @here"></textarea>
+                    <div style="margin-top:6px;"><button type="button" class="emoji-picker-trigger" data-emoji-target="ebContent" style="background:#0c0b10;color:#fff;font-weight:700;border:1px solid #2a2835;border-radius:10px;padding:7px 12px;cursor:pointer;font-size:12px;">😀 Insert Emoji</button></div>
                     <small>This is sent as a normal message above the embed. Pings like @everyone, @here or &lt;@&amp;roleId&gt; work here.</small>
                   </div>
 
                   <div class="field">
                     <label for="ebTitle">Title</label>
                     <input id="ebTitle" type="text" maxlength="256" placeholder="Embed Title">
+                    <div style="margin-top:6px;"><button type="button" class="emoji-picker-trigger" data-emoji-target="ebTitle" style="background:#0c0b10;color:#fff;font-weight:700;border:1px solid #2a2835;border-radius:10px;padding:7px 12px;cursor:pointer;font-size:12px;">😀 Insert Emoji</button></div>
                   </div>
 
                   <div class="field">
                     <label for="ebDesc">Description</label>
                     <textarea id="ebDesc" maxlength="4000" placeholder="Embed Description"></textarea>
+                    <div style="margin-top:6px;"><button type="button" class="emoji-picker-trigger" data-emoji-target="ebDesc" style="background:#0c0b10;color:#fff;font-weight:700;border:1px solid #2a2835;border-radius:10px;padding:7px 12px;cursor:pointer;font-size:12px;">😀 Insert Emoji</button></div>
                   </div>
 
                   <div class="field">
@@ -3301,6 +3348,7 @@
                     <div class="field" style="margin-top:0;">
                       <label for="stickyContentInput">Sticky Message</label>
                       <input id="stickyContentInput" type="text" maxlength="1900" placeholder="Read the rules above!">
+                      <div style="margin-top:6px;"><button type="button" class="emoji-picker-trigger" data-emoji-target="stickyContentInput" style="background:#0c0b10;color:#fff;font-weight:700;border:1px solid #2a2835;border-radius:10px;padding:7px 12px;cursor:pointer;font-size:12px;">😀 Insert Emoji</button></div>
                     </div>
                   </div>
 
@@ -3375,6 +3423,7 @@
                       <div class="field">
                         <label for="triggerReplyInput">Jenny replies</label>
                         <textarea id="triggerReplyInput" maxlength="1900" placeholder="Open a ticket in #support!"></textarea>
+                        <div style="margin-top:6px;"><button type="button" class="emoji-picker-trigger" data-emoji-target="triggerReplyInput" style="background:#0c0b10;color:#fff;font-weight:700;border:1px solid #2a2835;border-radius:10px;padding:7px 12px;cursor:pointer;font-size:12px;">😀 Insert Emoji</button></div>
                       </div>
                       <div class="two-col" style="margin-top:8px;">
                         <div class="field" style="margin-top:0;">
@@ -3678,10 +3727,16 @@
                 Customize Jenny's per-server nickname, per-server avatar, <code>/about-bot</code> bio, and rotating 60-second status.
               </p>
 
-              <div class="sub-box" id="editBotLivePreview" style="margin-bottom:14px;padding:0;overflow:hidden;border-radius:14px;">
-                <div id="ebPreviewBanner" style="height:96px;background:linear-gradient(135deg,#18181f,#27222d);background-size:cover;background-position:center;position:relative;">
-                  <button type="button" class="pill-btn dark" id="resetEditBotDefaultsBtn" style="position:absolute;top:10px;right:10px;white-space:nowrap;font-size:12px;">Reset to Default</button>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;">Live Profile Preview</span>
+                <div class="pill-row" style="gap:6px;align-items:center;">
+                  <button type="button" class="pill-btn blue" id="ebPreviewModePc" style="font-size:12px;padding:4px 10px;">PC</button>
+                  <button type="button" class="pill-btn dark" id="ebPreviewModeMobile" style="font-size:12px;padding:4px 10px;">Mobile</button>
+                  <button type="button" class="pill-btn dark" id="resetEditBotDefaultsBtn" style="font-size:12px;padding:4px 10px;white-space:nowrap;">Reset to Default</button>
                 </div>
+              </div>
+              <div class="sub-box" id="editBotLivePreview" style="max-width:560px;margin:0 auto 14px;padding:0;overflow:hidden;border-radius:12px;background:#111214;border:1px solid rgba(255,255,255,0.1);transition:max-width .2s ease;">
+                <div id="ebPreviewBanner" style="height:140px;background:linear-gradient(135deg,#18181f,#27222d);background-size:cover;background-position:center;position:relative;"></div>
                 <div style="padding:0 16px 16px;position:relative;">
                   <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:-32px;margin-bottom:10px;">
                     <div style="position:relative;display:inline-block;">
@@ -3741,27 +3796,10 @@
                   </div>
                   <small style="display:block;color:var(--muted);margin-top:6px;">Max file size: 8 MB (Discord does not allow larger banners). Recommended: 600×240 PNG, JPG, or GIF.</small>
                 </div>
-                <div class="field">
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <label for="botProfileBio">Per-Server /about-bot Bio</label>
-                    <small id="ebBioCounter" style="color:var(--muted);">0 / 500</small>
-                  </div>
-                  <textarea id="botProfileBio" maxlength="500" placeholder="Jenny — AI Companion, Welcomer, AutoRole & Moderator."></textarea>
-                </div>
                 <div class="actions">
-                  <button type="button" class="pill-btn sky" id="saveBotProfileBtn">Update Profile &amp; Bio</button>
+                  <button type="button" class="pill-btn sky" id="saveBotProfileBtn">Update Profile</button>
                   <button type="button" class="pill-btn dark" id="resetBotProfileBtn">Reset</button>
                   <div id="botProfileNotice" class="notice"></div>
-                </div>
-              </div>
-
-              <div class="sub-box">
-                <strong style="display:block;margin-bottom:6px;">Rotating Bot Status (every 60s)</strong>
-                <div id="botStatusList"></div>
-                <button type="button" class="pill-btn dark" id="addBotStatusBtn" style="margin-top:10px;">+ Add Thought</button>
-                <div class="actions">
-                  <button type="button" class="pill-btn sky" id="saveBotStatusBtn">Save Bot Status</button>
-                  <div id="botStatusNotice" class="notice"></div>
                 </div>
               </div>
             </section>
@@ -5293,7 +5331,7 @@
         textContent: 'Welcome {mention} to {server}!',
         embedContent: '',
         bannerText: '',
-        bannerTitle: 'WELCOME',
+        bannerTitle: activeEvent === 'leave' ? 'GOODBYE' : (activeEvent === 'boost' ? 'THANK YOU' : (activeEvent === 'role' ? 'ROLE UPDATED' : 'WELCOME')),
         bannerName: '{user}',
         bannerBgUrl: '',
         bannerHeight: 420,
@@ -5307,8 +5345,8 @@
         roleAction: 'both',
         roleFilterId: '',
         embed: {
-          title: 'Welcome To Our Server',
-          description: 'Welcome to {server}, {user}!',
+          title: activeEvent === 'leave' ? 'Goodbye!' : (activeEvent === 'boost' ? 'Thanks for Boosting!' : (activeEvent === 'role' ? 'Role Updated' : 'Welcome To Our Server')),
+          description: activeEvent === 'leave' ? '{user} has left {server}.' : (activeEvent === 'boost' ? 'Thank you {mention} for boosting {server}!' : (activeEvent === 'role' ? '{mention} had role {role} {action}.' : 'Welcome to {server}, {user}!')),
           thumbnailUrl: '',
           imageUrl: '',
           authorName: '',
@@ -6783,21 +6821,143 @@
       setDirty(true);
     });
 
-    document.getElementById('btnTestMessage')?.addEventListener('click', async () => {
+    document.getElementById('btnTestMessage')?.addEventListener('click', async e => {
       const msg = getSelectedMessage();
       if (!msg) return;
-      if (!confirm('Send a test welcome message to the selected channel?')) return;
-      const res = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/welcome/test`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ item: msg })
-      });
-      if (!res.ok) {
-        alert(await readError(res));
-        return;
+      const btn = e.currentTarget;
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+      try {
+        const res = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/welcome/test`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item: msg })
+        });
+        if (!res.ok) {
+          const errMsg = await readError(res);
+          showAllSaveNotices('Failed to send: ' + errMsg, 'error');
+          if (typeof showToast === 'function') showToast('Failed to send: ' + errMsg, 'error');
+          return;
+        }
+        showAllSaveNotices('Sent to Discord!', 'success');
+        if (typeof showToast === 'function') showToast('Sent to Discord!', 'success');
+      } catch (err) {
+        const errMsg = err?.message || 'Network error';
+        showAllSaveNotices('Failed to send: ' + errMsg, 'error');
+        if (typeof showToast === 'function') showToast('Failed to send: ' + errMsg, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
       }
-      showAllSaveNotices('Test message sent to Discord!', 'success');
     });
+
+    // Welcome Emoji Picker (bot-cached emojis from /api/emojis)
+    (() => {
+      const descBtn = document.getElementById('openWelcomeEmojiPickerBtn');
+      const titleBtn = document.getElementById('openWelcomeTitleEmojiPickerBtn');
+      const popover = document.getElementById('welcomeEmojiPickerPopover');
+      const searchEl = document.getElementById('welcomeEmojiSearchInput');
+      const grid = document.getElementById('welcomeEmojiGrid');
+      const descEl = document.getElementById('msgEmbedDesc');
+      const titleEl = document.getElementById('msgEmbedTitle');
+      if (!popover || !grid || !descEl) return;
+      let activeTarget = descEl;
+
+      function renderEmojiGrid(q = '') {
+        grid.replaceChildren();
+        const source = window._emojiCache;
+        const list = (source || []).filter(em => !q || em.name.toLowerCase().includes(q));
+        if (!list.length) {
+          const empty = document.createElement('div');
+          empty.style.cssText = 'grid-column:1/-1;color:var(--muted);font-size:12px;text-align:center;padding:14px 0;';
+          empty.textContent = !source
+            ? 'Loading emojis...'
+            : (source.length ? 'No matching emojis.' : 'No emojis cached by the bot yet. Invite the bot to a server with emojis.');
+          grid.appendChild(empty);
+          return;
+        }
+        for (const em of list) {
+          const tile = document.createElement('button');
+          tile.type = 'button';
+          tile.title = `:${em.name}:${em.animated ? ' (GIF)' : ''}`;
+          tile.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:8px;border:1px solid #2a2835;background:#0c0b10;color:#fff;cursor:pointer;font-size:11px;position:relative;';
+          const img = document.createElement('img');
+          img.src = em.url;
+          img.width = 32;
+          img.height = 32;
+          img.alt = em.name;
+          img.style.cssText = 'width:32px;height:32px;object-fit:contain;';
+          const lbl = document.createElement('span');
+          lbl.style.cssText = 'max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aaa4b2;';
+          lbl.textContent = `:${em.name}:`;
+          tile.append(img, lbl);
+          if (em.animated) {
+            const badge = document.createElement('span');
+            badge.textContent = 'GIF';
+            badge.style.cssText = 'position:absolute;top:2px;right:4px;font-size:9px;font-weight:700;color:#ec5b5b;';
+            tile.appendChild(badge);
+          }
+          tile.addEventListener('click', () => {
+            const target = activeTarget || descEl;
+            const tag = em.animated ? `<a:${em.name}:${em.id}>` : `<:${em.name}:${em.id}>`;
+            const start = target.selectionStart ?? target.value.length;
+            const end = target.selectionEnd ?? target.value.length;
+            target.value = target.value.slice(0, start) + tag + target.value.slice(end);
+            target.focus();
+            target.selectionStart = target.selectionEnd = start + tag.length;
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+          });
+          grid.appendChild(tile);
+        }
+      }
+
+      async function openFor(targetEl, anchorBtn) {
+        if (!popover.hidden && activeTarget === targetEl) {
+          popover.hidden = true;
+          return;
+        }
+        activeTarget = targetEl;
+        popover.hidden = false;
+        anchorBtn?.parentElement?.insertAdjacentElement('afterend', popover);
+        renderEmojiGrid('');
+        try {
+          const gid = typeof guildId !== 'undefined' ? guildId : '';
+          const res = await fetch(`/api/emojis?guildId=${encodeURIComponent(gid)}&t=${Date.now()}`, { cache: 'no-store' });
+          const data = await res.json().catch(() => ({}));
+          const raw = Array.isArray(data?.emojis) ? data.emojis : [];
+          const seen = new Map();
+          for (const em of raw) {
+            const k = String(em.name || '').toLowerCase();
+            if (k && !seen.has(k)) seen.set(k, em);
+          }
+          window._emojiCache = [...seen.values()];
+        } catch {
+          window._emojiCache = [];
+        }
+        renderEmojiGrid((searchEl?.value || '').trim().toLowerCase());
+        searchEl?.focus();
+      }
+
+      descBtn?.addEventListener('click', e => { e.stopPropagation(); openFor(descEl, descBtn); });
+      titleBtn?.addEventListener('click', e => { e.stopPropagation(); openFor(titleEl || descEl, titleBtn); });
+      document.querySelectorAll('.emoji-picker-trigger[data-emoji-target]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const target = document.getElementById(btn.dataset.emojiTarget);
+          if (target) openFor(target, btn);
+        });
+      });
+      searchEl?.addEventListener('input', () => renderEmojiGrid((searchEl.value || '').trim().toLowerCase()));
+      document.addEventListener('click', e => {
+        if (!popover.hidden && !popover.contains(e.target) && e.target !== descBtn && e.target !== titleBtn) {
+          popover.hidden = true;
+        }
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !popover.hidden) popover.hidden = true;
+      });
+    })();
 
     // Embed Builder bindings
     async function sendEmbed(mode) {
@@ -7716,7 +7876,46 @@
         }
 
         if (settings.autoReactPanels) autoReactPanelsState = settings.autoReactPanels;
+        setVal('botProfileNickname', settings.botNickname || '');
+        setVal('botProfileAvatarUrl', settings.botAvatarUrl || '');
         setVal('botProfileBio', settings.botBio || '');
+        const bioCnt = document.getElementById('ebBioCounter');
+        if (bioCnt) bioCnt.textContent = `${(settings.botBio || '').length} / 500`;
+        const ebName = document.getElementById('ebPreviewName');
+        if (ebName) ebName.textContent = settings.botNickname || 'Jenny';
+        const ebBio = document.getElementById('ebPreviewBio');
+        if (ebBio) ebBio.textContent = settings.botBio || 'Jenny — AI Companion, Welcomer, AutoRole & Moderator.';
+        const normMedia = u => {
+          const s = String(u || '').trim();
+          if (!s) return '';
+          return s.startsWith('/uploads/') ? `${location.origin}${s}` : s;
+        };
+        const avSrc = normMedia(settings.botAvatarUrl);
+        const banSrc = normMedia(settings.botBanner);
+        const ebAv = document.getElementById('ebPreviewAvatar');
+        if (ebAv) {
+          if (avSrc) {
+            ebAv.src = avSrc;
+          } else if (data.guild?.iconUrl) {
+            ebAv.src = data.guild.iconUrl;
+          } else if (data.guild?.icon && data.guild?.id) {
+            ebAv.src = `https://cdn.discordapp.com/icons/${data.guild.id}/${data.guild.icon}.png?size=256`;
+          } else if (data.guild?.name) {
+            const letter = String(data.guild.name).trim().charAt(0).toUpperCase() || 'S';
+            ebAv.src = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="#5865f2"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Inter,system-ui,sans-serif" font-size="64" font-weight="700">${letter}</text></svg>`)}`;
+          }
+        }
+        const ebBan = document.getElementById('ebPreviewBanner');
+        if (ebBan && banSrc) {
+          ebBan.style.backgroundImage = `url("${banSrc.replace(/"/g, '\\"')}")`;
+          ebBan.style.backgroundSize = 'cover';
+          ebBan.style.backgroundPosition = 'center';
+        }
+        window.__editBotInitial = {
+          nickname: settings.botNickname || '',
+          avatarUrl: (settings.botAvatarUrl || '').trim(),
+          botBio: settings.botBio || ''
+        };
         renderAutoReactUI();
 
         setTxt('homeBotOnlineStat', typeof data.guild?.memberCount === 'number' ? data.guild.memberCount.toLocaleString() : '—');
@@ -8300,12 +8499,7 @@
       }
     }
 
-    window.addEventListener('beforeunload', e => {
-      if (editBotDirty || isDirty) {
-        e.preventDefault();
-        e.returnValue = '';
-      }
-    });
+    // beforeunload dialog removed so navigation is never blocked by a native prompt
 
     for (const id of ['botProfileNickname', 'botProfileAvatarUrl', 'botProfileBio']) {
       document.getElementById(id)?.addEventListener('input', () => {
@@ -8933,6 +9127,133 @@
       }
       document.getElementById('refreshAntiRaidEventsBtn')?.addEventListener('click', loadAntiRaidEvents);
 
+      async function loadDiagnostics() {
+        const list = document.getElementById('homeDiagnosticsList');
+        if (!list) return;
+        const gid = new URLSearchParams(location.search).get('guild_id');
+        if (!gid) return;
+        try {
+          const res = await fetch(`/api/guilds/${encodeURIComponent(gid)}/diagnostics`, { credentials: 'include' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const items = Array.isArray(data?.diagnostics) ? data.diagnostics : [];
+          if (!items.length) {
+            list.textContent = 'No recent Discord API errors recorded.';
+            return;
+          }
+          list.replaceChildren();
+          items.forEach(item => {
+            const row = document.createElement('div');
+            row.style.cssText = 'padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;';
+            const left = document.createElement('span');
+            left.textContent = `[${item.source || 'System'}] ${item.message || ''}`;
+            const right = document.createElement('span');
+            right.style.color = 'var(--muted)';
+            right.textContent = item.timestamp ? new Date(item.timestamp).toLocaleString() : '';
+            row.append(left, right);
+            list.appendChild(row);
+          });
+        } catch {}
+      }
+      document.getElementById('refreshDiagnosticsBtn')?.addEventListener('click', loadDiagnostics);
+      document.getElementById('clearDiagnosticsBtn')?.addEventListener('click', async () => {
+        const gid = new URLSearchParams(location.search).get('guild_id');
+        if (!gid) return;
+        await fetch(`/api/guilds/${encodeURIComponent(gid)}/diagnostics`, { method: 'DELETE', credentials: 'include' });
+        loadDiagnostics();
+      });
+      setTimeout(loadDiagnostics, 900);
+
+      async function loadSnapshotStatus() {
+        const el = document.getElementById('snapshotStatusText');
+        const gid = new URLSearchParams(location.search).get('guild_id');
+        if (!el || !gid) return;
+        try {
+          const res = await fetch(`/api/guilds/${encodeURIComponent(gid)}/snapshot`, { credentials: 'include' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data?.snapshot) {
+            el.textContent = `Last saved ${new Date(data.snapshot.savedAt).toLocaleString()} (${data.snapshot.roleCount} roles, ${data.snapshot.channelCount} channels)`;
+          }
+        } catch {}
+      }
+      document.getElementById('saveSnapshotBtn')?.addEventListener('click', async () => {
+        const el = document.getElementById('snapshotStatusText');
+        const gid = new URLSearchParams(location.search).get('guild_id');
+        if (!gid) return;
+        if (el) el.textContent = 'Saving snapshot…';
+        try {
+          const res = await fetch(`/api/guilds/${encodeURIComponent(gid)}/snapshot`, { method: 'POST', credentials: 'include' });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            if (el) el.textContent = data.error || 'Failed to save snapshot.';
+            return;
+          }
+          if (el) el.textContent = `Saved ${new Date(data.savedAt).toLocaleString()} (${data.roleCount} roles, ${data.channelCount} channels)`;
+        } catch {
+          if (el) el.textContent = 'Failed to save snapshot.';
+        }
+      });
+      setTimeout(loadSnapshotStatus, 950);
+
+      document.getElementById('exportGuildConfigBtn')?.addEventListener('click', async () => {
+        const gid = new URLSearchParams(location.search).get('guild_id');
+        const statusEl = document.getElementById('configBackupStatus');
+        if (!gid) return;
+        try {
+          const res = await fetch(`/api/guilds/${encodeURIComponent(gid)}/settings`, { credentials: 'include' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const s = data?.settings || data || {};
+          const bundle = {
+            version: 1,
+            welcomeEvents: s.welcomeEvents,
+            logging: s.logging,
+            autoReactPanels: s.autoReactPanels,
+            antiRaid: s.antiRaid,
+            autoRole: s.autoRole
+          };
+          const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.download = `jenny-config-${gid}.json`;
+          a.href = URL.createObjectURL(blob);
+          a.click();
+          URL.revokeObjectURL(a.href);
+          if (statusEl) statusEl.textContent = 'Exported server config JSON.';
+        } catch {
+          if (statusEl) statusEl.textContent = 'Export failed.';
+        }
+      });
+
+      document.getElementById('importGuildConfigInput')?.addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        const gid = new URLSearchParams(location.search).get('guild_id');
+        const statusEl = document.getElementById('configBackupStatus');
+        if (!file || !gid) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const bundle = JSON.parse(String(reader.result || '{}'));
+            const res = await fetch(`/api/guilds/${encodeURIComponent(gid)}/settings`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(bundle)
+            });
+            if (!res.ok) {
+              if (statusEl) statusEl.textContent = 'Import failed.';
+              return;
+            }
+            if (statusEl) statusEl.textContent = 'Imported config! Reloading…';
+            setTimeout(() => location.reload(), 600);
+          } catch {
+            if (statusEl) statusEl.textContent = 'Invalid JSON file.';
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
       document.addEventListener('keydown', e => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
           const saveBtn = document.querySelector('.save-bar:not([hidden]) button, #saveAllBtn, #saveSettingsBtn');
@@ -9003,16 +9324,37 @@
       if (cnt) cnt.textContent = `${(e.target.value || '').length} / 500`;
     });
 
+    document.getElementById('ebPreviewModePc')?.addEventListener('click', () => {
+      const card = document.getElementById('editBotLivePreview');
+      const banner = document.getElementById('ebPreviewBanner');
+      if (card) card.style.maxWidth = '560px';
+      if (banner) banner.style.height = '140px';
+      document.getElementById('ebPreviewModePc')?.classList.replace('dark', 'blue');
+      document.getElementById('ebPreviewModeMobile')?.classList.replace('blue', 'dark');
+    });
+    document.getElementById('ebPreviewModeMobile')?.addEventListener('click', () => {
+      const card = document.getElementById('editBotLivePreview');
+      const banner = document.getElementById('ebPreviewBanner');
+      if (card) card.style.maxWidth = '340px';
+      if (banner) banner.style.height = '115px';
+      document.getElementById('ebPreviewModeMobile')?.classList.replace('dark', 'blue');
+      document.getElementById('ebPreviewModePc')?.classList.replace('blue', 'dark');
+    });
+
     document.getElementById('saveBotProfileBtn')?.addEventListener('click', async () => {
       const notice = document.getElementById('botProfileNotice');
-      const rawAvUrl = (document.getElementById('botProfileAvatarUrl')?.value || '').trim()
+      let rawAvUrl = (document.getElementById('botProfileAvatarUrl')?.value || '').trim()
         .replace(/^https?:\/\/localhost:\d+(?=\/)/i, '');
-      const payload = {
-        nickname: document.getElementById('botProfileNickname')?.value || '',
-        avatarUrl: rawAvUrl,
-        botBio: document.getElementById('botProfileBio')?.value || ''
-      };
+      if (rawAvUrl.startsWith('/uploads/')) rawAvUrl = `${location.origin}${rawAvUrl}`;
+      const curNick = document.getElementById('botProfileNickname')?.value || '';
+      const init = window.__editBotInitial || {};
+      const payload = {};
+      if (curNick !== (init.nickname ?? '')) payload.nickname = curNick;
+      if (rawAvUrl !== (init.avatarUrl ?? '') && rawAvUrl) payload.avatarUrl = rawAvUrl;
       if (window.__editBotBannerPayload !== undefined) payload.banner = window.__editBotBannerPayload;
+      if (!Object.keys(payload).length) {
+        return showNotice(notice, 'No changes to save.', 'success');
+      }
       const res = await safeFetch(`/api/guilds/${encodeURIComponent(guildId)}/bot-profile`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -9067,6 +9409,8 @@
         return;
       }
       if (!res.ok) return showNotice(notice, data.error || 'Update failed.', 'error');
+      window.__editBotInitial = { nickname: curNick, avatarUrl: rawAvUrl };
+      window.__editBotBannerPayload = undefined;
       markEditBotDirty(false);
       showNotice(notice, data.note || 'Bot profile updated!', 'success');
     });
@@ -9293,9 +9637,6 @@
 
     let navTimer = null;
     function navigateToView(targetView) {
-      if (isDirty && !confirm('You have unsaved changes. Discard them and switch views?')) {
-        return;
-      }
       if (isDirty) setDirty(false);
       if (navTimer) clearTimeout(navTimer);
       const loader = document.getElementById('viewTransitionLoader');
@@ -12126,7 +12467,7 @@
         document.body.appendChild(bar);
         function markDirty() {
           bar.hidden = nkRoot.hidden || !S.draft || !isChanged();
-          bar.querySelector('#nkNotice').textContent = 'Careful — you have unsaved changes!';
+          bar.querySelector('#nkNotice').textContent = 'Unsaved changes';
         }
         const ANN_RE = /rules|announce|info|welcome|news/i;     // same rule the server uses for "announcements only"
 
@@ -12562,5 +12903,11 @@
     })();
 
 </script>
+  <footer style="text-align:center;padding:16px;color:var(--muted);font-size:12px;">
+    <a href="/terms" style="color:var(--muted);">Terms</a> ·
+    <a href="/privacy" style="color:var(--muted);">Privacy</a> ·
+    <a href="https://discord.com/terms" target="_blank" rel="noopener" style="color:var(--muted);">Discord Terms</a> ·
+    <a href="https://discord.com/guidelines" target="_blank" rel="noopener" style="color:var(--muted);">Guidelines</a>
+  </footer>
 </body>
 </html>

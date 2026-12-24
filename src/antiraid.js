@@ -136,10 +136,8 @@ async function punish(guild, userId, member, action, why, mins = 10) {
       const removable = member.roles.cache.filter(r => r.editable && !r.managed && DANGEROUS_FLAGS.some(flag => r.permissions.has(flag)));
       if (removable.size) await member.roles.remove(removable, `${why} (fallback: strip dangerous roles)`).catch(() => null);
       if (member.moderatable) await member.timeout(mins * 60 * 1000, `${why} (fallback: timeout)`).catch(() => null);
-      const owner = await guild.fetchOwner().catch(() => null);
-      if (owner) {
-        await owner.send(`🚨 **High-Priority Anti-Raid Alert (${guild.name})**\nCould not ban **${member.user?.tag || userId}** due to role hierarchy.\nReason: ${why}\nApplied fallback: stripped dangerous roles + timeout.`).catch(() => null);
-      }
+      await alert(guild, '🚨 High-Priority Anti-Raid Alert', member.user || { tag: userId, id: userId }, `Could not ban **${member.user?.tag || userId}** due to role hierarchy.\nReason: ${why}\nApplied fallback: stripped dangerous roles + timeout.`).catch(() => null);
+      console.warn(`[antiraid] High-priority alert logged to guild ${guild.id} (owner DM disabled).`);
       return;
     }
     if (action === 'kick' && member) await member.kick(why);

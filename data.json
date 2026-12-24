@@ -1587,7 +1587,8 @@
         "mins": 10,
         "delete": true,
         "level": "normal"
-      }
+      },
+      "autoBanBlacklistedBots": true
     },
     "autoReactPanels": [],
     "autoRole": {
@@ -1617,7 +1618,7 @@
       "seenBoostMessageIds": []
     },
     "automodLinksEnabled": false,
-    "botBio": "",
+    "botBio": "Shulav ",
     "commandPrefix": "!",
     "communityBoost": {
       "lastBoostAt": 0,
@@ -1760,6 +1761,11 @@
     },
     "loggingHistory": [
       {
+        "at": "2026-12-24T17:50:21.571Z",
+        "user": "alwaysnastyy",
+        "summary": "Updated logging (OFF)"
+      },
+      {
         "at": "2026-12-17T12:18:27.620Z",
         "user": "alwaysnastyy",
         "summary": "Updated logging (OFF)"
@@ -1771,7 +1777,7 @@
       "templates": []
     },
     "moderationEnabled": false,
-    "updatedAt": "2026-12-17T12:18:27.620Z",
+    "updatedAt": "2026-12-24T17:50:21.571Z",
     "welcomeBannerText": "TO OUR {server}",
     "welcomeChannelId": "1582612256191946902",
     "welcomeColor": "#00e5ff",
@@ -1849,7 +1855,47 @@
       },
       "leave": {
         "enabled": false,
-        "messages": [],
+        "messages": [
+          {
+            "id": "ca0fc0b8-b4c0-41d7-a2d2-bb94b6d3c5b5",
+            "enabled": true,
+            "destination": "server",
+            "channelId": "1582612256191946902",
+            "channelName": "🐼┃staff-chat",
+            "messageMode": "embed",
+            "visualMode": "banner",
+            "color": "#0c0b10",
+            "theme": "default",
+            "textContent": "Welcome {mention} to {server}!",
+            "embedContent": "",
+            "bannerText": "TO OUR {server}",
+            "showAvatar": true,
+            "showRing": true,
+            "mediaUrl": "",
+            "bannerTitle": "WELCOME",
+            "bannerName": "{user}",
+            "bannerBgUrl": "",
+            "bannerBgColor": "#111216",
+            "bgDim": 25,
+            "bannerHeight": 420,
+            "bgZoom": 100,
+            "bgPosX": 50,
+            "bgPosY": 50,
+            "roleAction": "both",
+            "roleFilterId": "",
+            "embed": {
+              "title": "Welcome To Our Server",
+              "description": "Welcome to {server}, {user}!",
+              "thumbnailUrl": "",
+              "imageUrl": "",
+              "authorName": "",
+              "authorIconUrl": "",
+              "footerText": "",
+              "footerIconUrl": "",
+              "fields": []
+            }
+          }
+        ],
         "groups": []
       },
       "boost": {
@@ -2410,5 +2456,13 @@
       "text_message": "<a:vipcrown:1584975808978624603> Welcome To Our Server <a:vipcrown:1584975808978624603>\n\n<a:greendot:1584975733674086502> Check Here Updates\n<:greenarrow:1584977670674976931> [Check Here](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Don't Forget to Read Rules\n<:greenarrow:1584977670674976931> [Read Rules](https://discord.com/channels/1524782071401419003/1524809865317318777)\n<a:greendot:1584975733674086502> Chat and make New Friend here\n<:greenarrow:1584977670674976931> [ChatHere](https://discord.com/channels/1524782071401419003/1532774980494950502)\n<a:greendot:1584975733674086502> {server} App download link\n<:greenarrow:1584977670674976931> [Download Link](https://discord.com/channels/1524782071401419003/1542041775932448808)\n\n*▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬*\n*User Info -*\n<a:kenziarrow:1584975780306358404> User - ${usernickname}\n<a:kenziarrow:1584975780306358404> Member Joined - ${guildmembercount}",
       "banner_url": ""
     }
+  },
+  "1524782071401419003": {
+    "memberEvents": [
+      {
+        "ts": 1798127772804,
+        "type": "leave"
+      }
+    ]
   }
 }
