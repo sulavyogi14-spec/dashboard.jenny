@@ -285,7 +285,7 @@
             <a href="/auth/logout" style="padding:9px 12px;border-radius:8px;font-size:13px;font-weight:700;color:#ffaaaa;">Log out</a>
           </div>
         </div>
-        <a class="dashboard" href="/auth/discord?next=dashboard">
+        <a class="dashboard" href="/auth/discord?next=dashboard" id="heroLoginBtn">
           Dashboard
         </a>
       </div>
@@ -330,9 +330,24 @@
     <section id="discover" style="width:min(1120px,calc(100% - 32px));margin:0 auto;padding:42px 0;border-top:1px solid #ffffff12;">
       <h2 style="margin:0 0 8px;font-size:26px;">Find a Discord server worth staying in</h2>
       <p style="margin:0 0 18px;color:#aaa4b2;">Top active communities where Jenny is currently active.</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
         <input id="discoverSearch" type="text" placeholder="Search servers…" style="flex:1;min-width:220px;padding:11px 14px;border-radius:10px;border:1px solid var(--border);background:#121116;color:var(--text);font:inherit;">
+        <select id="discoverSort" style="padding:11px 14px;border-radius:10px;border:1px solid var(--border);background:#121116;color:var(--text);font:inherit;">
+          <option value="members">Top Members</option>
+          <option value="votes">Top Votes (This Month)</option>
+          <option value="weekly">Top Votes (This Week)</option>
+          <option value="featured">Featured</option>
+          <option value="random">Random</option>
+        </select>
         <button id="discoverShowAllBtn" type="button" style="padding:0 18px;min-height:42px;border-radius:10px;border:1px solid var(--border);background:#1b1920;color:var(--text);font-weight:700;cursor:pointer;">See all servers</button>
+      </div>
+      <div id="discoverCategoryPills" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
+        <button type="button" class="cat-pill active" data-cat="all" style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#5865f2;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">All</button>
+        <button type="button" class="cat-pill" data-cat="Community" style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#1b1920;color:var(--text);font-size:12px;font-weight:700;cursor:pointer;">Community</button>
+        <button type="button" class="cat-pill" data-cat="Gaming" style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#1b1920;color:var(--text);font-size:12px;font-weight:700;cursor:pointer;">Gaming</button>
+        <button type="button" class="cat-pill" data-cat="Chill" style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#1b1920;color:var(--text);font-size:12px;font-weight:700;cursor:pointer;">Chill</button>
+        <button type="button" class="cat-pill" data-cat="Anime" style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#1b1920;color:var(--text);font-size:12px;font-weight:700;cursor:pointer;">Anime</button>
+        <button type="button" class="cat-pill" data-cat="18+" style="padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#1b1920;color:var(--text);font-size:12px;font-weight:700;cursor:pointer;">18+</button>
       </div>
       <div id="discoverGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;"></div>
     </section>
@@ -363,7 +378,7 @@
       });
 
     let allPublicServers = [];
-    let showAllPublic = false;
+    let showAllPublic = true;
     function renderPublicServers() {
       const q = (document.getElementById('discoverSearch').value || '').trim().toLowerCase();
       const grid = document.getElementById('discoverGrid');
@@ -371,49 +386,204 @@
       const filtered = allPublicServers.filter(s => !q || s.name.toLowerCase().includes(q));
       const list = showAllPublic ? filtered : filtered.slice(0, 6);
       if (!list.length) {
-        grid.innerHTML = '<div style="grid-column:1/-1;padding:28px;border:1px solid var(--border);border-radius:14px;background:var(--panel);text-align:center;color:#aaa4b2;font-weight:700;">Bot is Currently Updating List,<br>Please have patience.</div>';
+        grid.innerHTML = '<div style="grid-column:1/-1;padding:28px;border:1px solid var(--border);border-radius:14px;background:var(--panel);text-align:center;color:#aaa4b2;font-weight:700;">No servers match your search.</div>';
         return;
       }
       for (const s of list) {
+        const nsfwConfirmed = window.__nsfwConfirmed === true;
+        const isLockedNsfw = s.isNsfw && !nsfwConfirmed;
         const card = document.createElement('div');
-        card.style.cssText = 'border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column;';
+        card.className = 'server-card';
+        card.dataset.guildId = s.guildId;
+        card.style.cssText = 'border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column;cursor:pointer;';
         const banner = document.createElement('div');
-        banner.style.cssText = `height:74px;background:${s.banner ? `url("${s.banner}") center/cover` : 'linear-gradient(135deg,#27272a,#141418)'};`;
+        banner.className = 'guild-banner';
+        banner.style.cssText = `height:112px;width:100%;position:relative;overflow:hidden;background:#141418;${isLockedNsfw ? 'filter:blur(8px);' : ''}`;
+        const bgImg = document.createElement('div');
+        if (s.banner) {
+          bgImg.style.cssText = `position:absolute;inset:0;background:url("${s.banner}") center/cover no-repeat;`;
+        } else if (s.icon) {
+          bgImg.style.cssText = `position:absolute;inset:-14px;background:url("${s.icon}") center/cover no-repeat;filter:blur(18px) brightness(0.6);`;
+        } else {
+          bgImg.style.cssText = 'position:absolute;inset:0;background:linear-gradient(135deg,#27272a,#141418);';
+        }
+        const scrim = document.createElement('div');
+        scrim.style.cssText = 'position:absolute;inset:0;background:linear-gradient(to bottom,rgba(12,11,16,0.05),rgba(12,11,16,0.85));pointer-events:none;';
+        banner.append(bgImg, scrim);
         const body = document.createElement('div');
-        body.style.cssText = 'padding:0 16px 16px;margin-top:-26px;flex:1;display:flex;flex-direction:column;';
+        body.style.cssText = 'padding:0 16px 16px;margin-top:-28px;flex:1;display:flex;flex-direction:column;position:relative;z-index:1;';
         const topRow = document.createElement('div');
-        topRow.style.cssText = 'display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:8px;';
+        topRow.style.cssText = 'display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:10px;position:relative;z-index:2;';
+        const monogramFor = n => {
+          const letter = String(n || 'S').trim().charAt(0).toUpperCase() || 'S';
+          return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="#5865f2"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Inter,system-ui,sans-serif" font-size="64" font-weight="700">${letter}</text></svg>`)}`;
+        };
         const icon = document.createElement('img');
-        icon.src = s.icon || '/images/jenny-avatar.png';
+        icon.className = 'guild-icon';
+        icon.src = s.icon || monogramFor(s.name);
+        icon.onerror = () => { icon.onerror = null; icon.src = monogramFor(s.name); };
         icon.alt = '';
-        icon.style.cssText = 'width:50px;height:50px;border-radius:14px;border:3px solid var(--panel);object-fit:cover;background:#1b1920;';
+        icon.style.cssText = `width:56px;height:56px;flex-shrink:0;border-radius:14px;border:3px solid #0c0b10;object-fit:cover;background:#1b1920;display:block;position:relative;z-index:2;${isLockedNsfw ? 'filter:blur(6px);' : ''}`;
         const joinBtn = document.createElement('a');
-        joinBtn.href = s.inviteUrl;
-        joinBtn.target = '_blank';
-        joinBtn.rel = 'noopener noreferrer';
-        joinBtn.textContent = 'Join';
+        joinBtn.className = 'card-join-btn';
+        if (s.inviteUrl && !isLockedNsfw) {
+          joinBtn.href = s.inviteUrl;
+          joinBtn.target = '_blank';
+          joinBtn.rel = 'noopener noreferrer';
+          joinBtn.textContent = 'Join';
+        } else if (isLockedNsfw) {
+          joinBtn.href = '#';
+          joinBtn.textContent = '18+';
+          joinBtn.addEventListener('click', e => { e.preventDefault(); openNsfwGate(() => renderPublicServers()); });
+        } else {
+          joinBtn.href = '#';
+          joinBtn.textContent = 'Details';
+          joinBtn.addEventListener('click', e => { e.preventDefault(); openServerDetail(s); });
+        }
         joinBtn.style.cssText = 'padding:6px 16px;border-radius:8px;background:#27272a;border:1px solid #3f3f46;color:#fff;font-weight:700;font-size:13px;';
         topRow.append(icon, joinBtn);
         const name = document.createElement('div');
         name.style.cssText = 'font-weight:700;font-size:16px;margin-bottom:4px;';
         name.textContent = s.name;
         const desc = document.createElement('div');
-        desc.style.cssText = 'font-size:13px;color:#aaa4b2;margin-bottom:8px;line-height:1.4;';
-        desc.textContent = s.description || 'Active Discord community powered by Jenny.';
+        desc.style.cssText = `font-size:13px;color:#aaa4b2;margin-bottom:8px;line-height:1.4;${isLockedNsfw ? 'filter:blur(4px);' : ''}`;
+        desc.textContent = s.description || '';
+        if (!s.description) desc.hidden = true;
         const meta = document.createElement('div');
-        meta.style.cssText = 'font-size:12px;color:#7f7a88;margin-top:auto;';
-        meta.textContent = `${Number(s.memberCount).toLocaleString()} members`;
-        body.append(topRow, name, desc, meta);
+        meta.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px;';
+        const memPill = document.createElement('span');
+        memPill.style.cssText = 'padding:3px 9px;border-radius:999px;background:#1b1920;border:1px solid rgba(255,255,255,0.08);font-size:12px;color:#d6dae2;font-weight:600;';
+        memPill.textContent = `● ${Number(s.memberCount).toLocaleString()} members`;
+        const votePill = document.createElement('span');
+        votePill.style.cssText = 'padding:3px 9px;border-radius:999px;background:#1b1920;border:1px solid rgba(255,255,255,0.08);font-size:12px;color:#d6dae2;font-weight:600;';
+        votePill.textContent = `▲ ${s.monthlyVotes || 0} votes`;
+        meta.append(memPill, votePill);
+        const tagRow = document.createElement('div');
+        tagRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px;';
+        (Array.isArray(s.tags) ? s.tags.slice(0, 3) : []).forEach(t => {
+          const tp = document.createElement('span');
+          tp.style.cssText = 'padding:3px 9px;border-radius:999px;background:rgba(236,91,91,0.14);border:1px solid rgba(236,91,91,0.3);color:#f3a8a8;font-size:11px;font-weight:700;';
+          tp.textContent = t;
+          tagRow.appendChild(tp);
+        });
+        body.append(topRow, name, meta, desc, tagRow);
         card.append(banner, body);
         grid.appendChild(card);
       }
     }
-    document.getElementById('discoverSearch').addEventListener('input', renderPublicServers);
-    document.getElementById('discoverShowAllBtn').addEventListener('click', () => {
-      showAllPublic = !showAllPublic;
-      document.getElementById('discoverShowAllBtn').textContent = showAllPublic ? 'Show top servers' : 'See all servers';
-      renderPublicServers();
+    let activeCategory = 'all';
+    document.getElementById('discoverGrid')?.addEventListener('click', e => {
+      if (e.target.closest('.card-join-btn')) { e.stopPropagation(); return; }
+      const card = e.target.closest('[data-guild-id]');
+      if (!card) return;
+      const s = allPublicServers.find(x => String(x.guildId) === String(card.dataset.guildId));
+      if (!s) return;
+      if (s.isNsfw && window.__nsfwConfirmed !== true) {
+        openNsfwGate(() => openServerDetail(s));
+        return;
+      }
+      openServerDetail(s);
     });
+    document.getElementById('discoverSearch')?.addEventListener('input', renderPublicServers);
+    document.getElementById('discoverSort')?.addEventListener('change', () => fetchPublicServers());
+    document.getElementById('discoverShowAllBtn')?.addEventListener('click', () => {
+      showAllPublic = !showAllPublic;
+      const btn = document.getElementById('discoverShowAllBtn');
+      if (btn) btn.textContent = showAllPublic ? 'Show top servers' : 'See all servers';
+      const s = document.getElementById('discoverSearch');
+      if (s) s.value = '';
+      activeCategory = 'all';
+      document.querySelectorAll('#discoverCategoryPills .cat-pill').forEach(p => {
+        const isAll = p.dataset.cat === 'all';
+        p.classList.toggle('active', isAll);
+        p.style.background = isAll ? '#5865f2' : '#1b1920';
+        p.style.color = isAll ? '#fff' : 'var(--text)';
+      });
+      if (location.pathname === '/vote') {
+      const sortEl = document.getElementById('discoverSort');
+      if (sortEl) sortEl.value = 'votes';
+      document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' });
+    } else if (location.pathname === '/discover') {
+      document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' });
+    }
+    fetchPublicServers();
+    });
+    document.querySelectorAll('#discoverCategoryPills .cat-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        const nextCat = pill.dataset.cat || 'all';
+        if (nextCat === '18+' && window.__nsfwConfirmed !== true) {
+          openNsfwGate(() => {
+            activeCategory = '18+';
+            document.querySelectorAll('#discoverCategoryPills .cat-pill').forEach(p => {
+              const on = p === pill;
+              p.classList.toggle('active', on);
+              p.style.background = on ? '#5865f2' : '#1b1920';
+              p.style.color = on ? '#fff' : 'var(--text)';
+            });
+            if (location.pathname === '/vote') {
+      const sortEl = document.getElementById('discoverSort');
+      if (sortEl) sortEl.value = 'votes';
+      document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' });
+    } else if (location.pathname === '/discover') {
+      document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' });
+    }
+    fetchPublicServers();
+          });
+          return;
+        }
+        activeCategory = nextCat;
+        document.querySelectorAll('#discoverCategoryPills .cat-pill').forEach(p => {
+          const on = p === pill;
+          p.classList.toggle('active', on);
+          p.style.background = on ? '#5865f2' : '#1b1920';
+          p.style.color = on ? '#fff' : 'var(--text)';
+        });
+        if (location.pathname === '/vote') {
+      const sortEl = document.getElementById('discoverSort');
+      if (sortEl) sortEl.value = 'votes';
+      document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' });
+    } else if (location.pathname === '/discover') {
+      document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' });
+    }
+    fetchPublicServers();
+      });
+    });
+    let publicServersCtrl = null;
+    let lastPublicFetchKey = '';
+    let lastPublicFetchAt = 0;
+    function fetchPublicServers(force = false) {
+      const sort = document.getElementById('discoverSort')?.value || 'members';
+      const tag = activeCategory === 'all' ? '' : activeCategory;
+      const params = new URLSearchParams({ sort });
+      if (tag) params.set('tag', tag);
+      const reqKey = params.toString();
+      if (!force && reqKey === lastPublicFetchKey && Date.now() - lastPublicFetchAt < 15000) return;
+      if (publicServersCtrl) publicServersCtrl.abort();
+      publicServersCtrl = new AbortController();
+      lastPublicFetchKey = reqKey;
+      lastPublicFetchAt = Date.now();
+      fetch(`/api/public/servers?${reqKey}`, { signal: publicServersCtrl.signal })
+        .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
+        .then(data => {
+          allPublicServers = Array.isArray(data) ? data : (data.servers || []);
+          renderPublicServers();
+        })
+        .catch(err => {
+          if (err?.name === 'AbortError') return;
+          console.error('[PublicServers] fetch failed:', err);
+          const grid = document.getElementById('discoverGrid');
+          if (grid && !allPublicServers.length) grid.innerHTML = '<div style="grid-column:1/-1;padding:28px;border:1px solid var(--border);border-radius:14px;background:var(--panel);text-align:center;color:#ec5b5b;font-weight:700;">Could not load server directory. Please refresh.</div>';
+        });
+    }
+    if (location.pathname === '/vote') {
+      const sortEl = document.getElementById('discoverSort');
+      if (sortEl) sortEl.value = 'votes';
+      document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' });
+    } else if (location.pathname === '/discover') {
+      document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' });
+    }
+    fetchPublicServers();
+    setInterval(() => { if (!document.hidden) fetchPublicServers(); }, 60000);
     fetch('/api/me').then(r => r.ok ? r.json() : null).then(d => {
       if (!d?.user) return;
       document.getElementById('indexLoginBtn').hidden = true;
@@ -428,11 +598,210 @@
       m.hidden = !m.hidden;
     });
     document.addEventListener('click', () => { document.getElementById('indexUserMenu').hidden = true; });
+  </script>
+  <footer id="indexAgreementFooter" style="text-align:center;padding:18px 16px 28px;color:#9a98a6;font-size:12px;">
+    <div>By continuing, you agree to Jenny's <a href="/terms" style="color:#5865f2;">Terms of Service</a>, <a href="/privacy" style="color:#5865f2;">Privacy Policy</a>, and Discord's <a href="https://discord.com/terms" target="_blank" rel="noopener" style="color:#5865f2;">Terms of Service</a> &amp; <a href="https://discord.com/guidelines" target="_blank" rel="noopener" style="color:#5865f2;">Community Guidelines</a>.</div>
+  </footer>
+  <div id="loginTermsModal" hidden style="position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.72);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px;">
+    <div style="width:min(420px,100%);background:#0c0b10;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.75);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <strong style="font-size:17px;color:#fff;">Sign in with Discord</strong>
+        <button type="button" id="closeLoginModalBtn" style="background:transparent;border:1px solid rgba(255,255,255,.12);color:#d6dae2;border-radius:8px;width:30px;height:30px;cursor:pointer;">✕</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#e4e4ea;cursor:pointer;margin-bottom:12px;">
+        <input type="checkbox" id="modalAutoLoginCheck" checked> Automatically log in next time
+      </label>
+      <p style="margin:0 0 16px;font-size:12px;color:#9a98a6;line-height:1.5;">
+        By continuing, you agree to Jenny's <a href="/terms" style="color:#5865f2;">Terms of Service</a>, <a href="/privacy" style="color:#5865f2;">Privacy Policy</a>, and Discord's <a href="https://discord.com/terms" target="_blank" rel="noopener" style="color:#5865f2;">Terms of Service</a> &amp; <a href="https://discord.com/guidelines" target="_blank" rel="noopener" style="color:#5865f2;">Community Guidelines</a>.
+      </p>
+      <button type="button" id="modalContinueDiscordBtn" style="width:100%;padding:10px 16px;border-radius:10px;border:none;background:#5865f2;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">Continue to Discord</button>
+    </div>
+  </div>
+  <script>
+    (function(){
+      const modal = document.getElementById('loginTermsModal');
+      const chk = document.getElementById('modalAutoLoginCheck');
+      const saved = localStorage.getItem('jenny_auto_login');
+      if (saved !== null) chk.checked = saved === '1';
+      chk.addEventListener('change', () => localStorage.setItem('jenny_auto_login', chk.checked ? '1' : '0'));
+      document.getElementById('closeLoginModalBtn')?.addEventListener('click', () => { modal.hidden = true; });
+      modal?.addEventListener('click', e => { if (e.target === modal) modal.hidden = true; });
+      document.getElementById('modalContinueDiscordBtn')?.addEventListener('click', () => {
+        location.href = chk.checked ? '/auth/discord?next=dashboard&auto=1' : '/auth/discord?next=dashboard';
+      });
+      fetch('/api/me', { credentials: 'include' }).then(r => {
+        if (r.ok) {
+          const f = document.getElementById('indexAgreementFooter');
+          if (f) f.hidden = true;
+        }
+      }).catch(() => {});
+      document.querySelectorAll('a[href^="/auth/discord"]').forEach(a => {
+        a.addEventListener('click', async e => {
+          e.preventDefault();
+          try {
+            const res = await fetch('/api/me', { credentials: 'include' });
+            if (res.ok) { location.href = '/html/dashboard.html'; return; }
+          } catch {}
+          modal.hidden = false;
+        });
+      });
+    })();
+  </script>
+  <div id="nsfwGateModal" hidden style="position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.78);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px;">
+    <div style="width:min(400px,100%);background:#0c0b10;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.75);">
+      <strong style="display:block;font-size:17px;color:#fff;margin-bottom:8px;">18+ Age Confirmation</strong>
+      <p style="margin:0 0 16px;font-size:13px;color:#aaa4b2;line-height:1.5;">This server is marked 18+. Confirm you are 18 or older to view and join.</p>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" id="nsfwCancelBtn" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:#1b1920;color:#e4e4ea;font-weight:700;cursor:pointer;">Cancel</button>
+        <button type="button" id="nsfwConfirmBtn" style="padding:8px 14px;border-radius:8px;border:none;background:#ec5b5b;color:#fff;font-weight:700;cursor:pointer;">I'm 18 or older</button>
+      </div>
+    </div>
+  </div>
+  <div id="serverDetailModal" hidden style="position:fixed;inset:0;z-index:105;background:rgba(0,0,0,.78);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px;">
+    <div style="width:min(480px,100%);background:#0c0b10;border:1px solid rgba(255,255,255,.12);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.75);">
+      <div id="sdBanner" style="height:132px;background:#141418;position:relative;overflow:hidden;">
+        <div id="sdBannerBg" style="position:absolute;inset:-14px;background:linear-gradient(135deg,#27272a,#141418);background-size:cover;background-position:center;"></div>
+        <div style="position:absolute;inset:0;background:linear-gradient(to bottom,rgba(12,11,16,0.08),rgba(12,11,16,0.88));"></div>
+        <button type="button" id="sdCloseBtn" style="position:absolute;top:10px;right:10px;z-index:3;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:8px;width:30px;height:30px;cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:0 18px 18px;margin-top:-32px;position:relative;z-index:2;">
+        <img id="sdIcon" src="" alt="" style="width:64px;height:64px;border-radius:16px;border:3px solid #0c0b10;object-fit:cover;background:#1b1920;display:block;position:relative;z-index:2;">
+        <div id="sdName" style="font-size:19px;font-weight:800;color:#fff;margin-top:10px;"></div>
+        <div id="sdMeta" style="font-size:12px;color:#9a98a6;margin-top:3px;"></div>
+        <p id="sdDesc" style="font-size:13px;color:#d6dae2;line-height:1.5;margin:12px 0 14px;"></p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <a id="sdJoinBtn" href="#" target="_blank" rel="noopener noreferrer" style="padding:9px 18px;border-radius:10px;background:#5865f2;color:#fff;font-weight:600;font-size:13px;text-decoration:none;">Join</a>
+          <button type="button" id="sdVoteBtn" style="padding:9px 18px;border-radius:10px;background:rgba(236,91,91,0.14);border:1px solid rgba(236,91,91,0.45);color:#ff8a8a;font-weight:700;font-size:13px;cursor:pointer;">▲ Vote</button>
+          <span id="sdVoteMsg" style="font-size:12px;color:#aaa4b2;align-self:center;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function(){
+      let nsfwCb = null;
+      const gate = document.getElementById('nsfwGateModal');
+      window.openNsfwGate = cb => { nsfwCb = cb; if (gate) gate.hidden = false; };
+      document.getElementById('nsfwCancelBtn')?.addEventListener('click', () => { if (gate) gate.hidden = true; nsfwCb = null; });
+      document.getElementById('nsfwConfirmBtn')?.addEventListener('click', () => {
+        window.__nsfwConfirmed = true;
+        if (gate) gate.hidden = true;
+        if (nsfwCb) { const fn = nsfwCb; nsfwCb = null; fn(); }
+      });
 
-    fetch('/api/public-servers').then(r => r.ok ? r.json() : null).then(d => {
-      allPublicServers = d?.servers || [];
-      renderPublicServers();
-    }).catch(() => {});
+      const dm = document.getElementById('serverDetailModal');
+      let curServer = null;
+      window.openServerDetail = s => {
+        curServer = s;
+        const bg = document.getElementById('sdBannerBg');
+        if (bg) {
+          if (s.banner) {
+            bg.style.background = `url("${s.banner}") center/cover no-repeat`;
+            bg.style.filter = 'none';
+            bg.style.inset = '0';
+          } else if (s.icon) {
+            bg.style.background = `url("${s.icon}") center/cover no-repeat`;
+            bg.style.filter = 'blur(18px) brightness(0.6)';
+            bg.style.inset = '-14px';
+          } else {
+            bg.style.background = 'linear-gradient(135deg,#27272a,#141418)';
+            bg.style.filter = 'none';
+            bg.style.inset = '0';
+          }
+        }
+        const sdIcon = document.getElementById('sdIcon');
+        const sdFallback = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="#5865f2"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Inter,system-ui,sans-serif" font-size="64" font-weight="700">${String(s.name || 'S').trim().charAt(0).toUpperCase() || 'S'}</text></svg>`)}`;
+        sdIcon.src = s.icon || sdFallback;
+        sdIcon.onerror = () => { sdIcon.onerror = null; sdIcon.src = sdFallback; };
+        document.getElementById('sdName').textContent = s.name;
+        document.getElementById('sdMeta').textContent = `${Number(s.memberCount).toLocaleString()} members · ▲ ${s.monthlyVotes || 0} votes this month`;
+        const sdDesc = document.getElementById('sdDesc');
+        const cleanDesc = String(s.description || '').trim();
+        if (cleanDesc && cleanDesc.toLowerCase() !== String(s.name || '').trim().toLowerCase()) {
+          sdDesc.textContent = cleanDesc;
+          sdDesc.style.color = '#d6dae2';
+          sdDesc.hidden = false;
+        } else {
+          sdDesc.textContent = 'No description set by server staff.';
+          sdDesc.style.color = '#7f7a88';
+          sdDesc.hidden = false;
+        }
+        const jb = document.getElementById('sdJoinBtn');
+        if (s.inviteUrl) { jb.href = s.inviteUrl; jb.hidden = false; } else { jb.hidden = true; }
+        document.getElementById('sdVoteMsg').textContent = '';
+        if (dm) dm.hidden = false;
+      };
+      document.getElementById('sdCloseBtn')?.addEventListener('click', () => { if (dm) dm.hidden = true; });
+      dm?.addEventListener('click', e => { if (e.target === dm) dm.hidden = true; });
+      let voteTimer = null;
+      const startVoteCountdown = (btn, untilMs) => {
+        if (voteTimer) clearInterval(voteTimer);
+        const tick = () => {
+          const left = Math.max(0, untilMs - Date.now());
+          if (!left) {
+            clearInterval(voteTimer);
+            btn.disabled = false;
+            btn.textContent = '▲ Vote';
+            return;
+          }
+          const h = Math.floor(left / 3600000);
+          const m = Math.floor((left % 3600000) / 60000);
+          const s = Math.floor((left % 60000) / 1000);
+          btn.disabled = true;
+          btn.textContent = `${h}h ${m}m ${s}s left`;
+        };
+        tick();
+        voteTimer = setInterval(tick, 1000);
+      };
+      let toastStack = null;
+      window.showToast = (message, type = 'success') => {
+        if (!toastStack) {
+          toastStack = document.createElement('div');
+          toastStack.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none;';
+          document.body.appendChild(toastStack);
+        }
+        const accent = type === 'error' ? '#ec5b5b' : (type === 'info' ? '#5865f2' : '#4ade80');
+        const el = document.createElement('div');
+        el.style.cssText = `background:#15141c;border:1px solid #2a2835;border-left:3px solid ${accent};color:#fff;border-radius:10px;padding:12px 16px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:13px;font-weight:600;pointer-events:auto;cursor:pointer;opacity:0;transform:translateY(8px);transition:opacity .18s ease,transform .18s ease;`;
+        el.textContent = String(message || '');
+        const dismiss = () => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(8px)';
+          setTimeout(() => el.remove(), 200);
+        };
+        el.addEventListener('click', dismiss);
+        toastStack.appendChild(el);
+        requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateY(0)'; });
+        setTimeout(dismiss, 3500);
+      };
+
+      document.getElementById('sdVoteBtn')?.addEventListener('click', async () => {
+        if (!curServer) return;
+        const btn = document.getElementById('sdVoteBtn');
+        const msg = document.getElementById('sdVoteMsg');
+        try {
+          const res = await fetch(`/api/public/servers/${encodeURIComponent(curServer.guildId)}/vote`, { method: 'POST', credentials: 'include' });
+          if (res.status === 401) { if (dm) dm.hidden = true; const lm = document.getElementById('loginTermsModal'); if (lm) lm.hidden = false; return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const errText = data.error || 'Could not vote.';
+            msg.textContent = errText;
+            window.showToast(errText, 'error');
+            if (data.cooldownRemainingMs > 0) startVoteCountdown(btn, Date.now() + data.cooldownRemainingMs);
+            return;
+          }
+          curServer.monthlyVotes = data.monthlyVotes;
+          document.getElementById('sdMeta').textContent = `${Number(curServer.memberCount).toLocaleString()} members · ▲ ${curServer.monthlyVotes} votes this month`;
+          msg.textContent = 'Vote recorded!';
+          window.showToast('Vote recorded!', 'success');
+          if (data.cooldownRemainingMs > 0) startVoteCountdown(btn, Date.now() + data.cooldownRemainingMs);
+          if (typeof fetchPublicServers === 'function') fetchPublicServers();
+        } catch {
+          msg.textContent = 'Vote failed.';
+          window.showToast('Vote failed.', 'error');
+        }
+      });
+    })();
   </script>
 </body>
 </html>

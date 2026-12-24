@@ -218,6 +218,11 @@ const settingsSchema = new mongoose.Schema({
   autoRole: { type: mongoose.Schema.Types.Mixed, default: () => defaultAutoRoleConfig() },
   autoReactPanels: { type: [mongoose.Schema.Types.Mixed], default: [] },
   botBio: { type: String, default: '' },
+  botNickname: { type: String, default: '' },
+  botAvatarUrl: { type: String, default: '' },
+  botBanner: { type: String, default: '' },
+  diagnostics: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  serverSnapshot: { type: mongoose.Schema.Types.Mixed, default: null },
   aiJenny: { type: mongoose.Schema.Types.Mixed, default: () => defaultAiJennyConfig() },
   customCommands: { type: [mongoose.Schema.Types.Mixed], default: [] },
   commandPrefix: { type: String, default: '!' },
@@ -822,6 +827,9 @@ async function fetchSettings(guildId) {
     ? stored.autoReactPanels.map(sanitizeAutoReactPanel)
     : [];
   merged.botBio = String(stored?.botBio || '');
+  merged.botNickname = String(stored?.botNickname || '');
+  merged.botAvatarUrl = String(stored?.botAvatarUrl || '');
+  merged.botBanner = String(stored?.botBanner || '');
   merged.aiJenny = sanitizeAiJennyConfig(stored?.aiJenny);
   merged.messagesConfig = stored?.messagesConfig && typeof stored.messagesConfig === 'object'
     ? {
@@ -1348,7 +1356,9 @@ async function dispatchEventMessages(guild, member, eventKey, settings, extra = 
     }));
   }
 
-  console.log(`[Welcome] ${eventKey} in ${guild.id}: ${itemsToSend.length} message(s) queued (process ${process.pid})`);
+  if (itemsToSend.length > 0) {
+    console.log(`[Welcome] ${eventKey} in ${guild.id}: ${itemsToSend.length} message(s) queued (process ${process.pid})`);
+  }
   const sentSignatures = new Set();
   for (const item of itemsToSend) {
     const signature = [
@@ -1840,6 +1850,9 @@ app.get('/api/public-servers/:guildId/join', async (req, res) => {
 
 // Begin OAuth login.
 app.get('/auth/discord', (req, res) => {
+  if (req.session?.user && req.query.switch !== '1') {
+    return res.redirect('/html/dashboard.html');
+  }
   const state = crypto.randomBytes(24).toString('hex');
   req.session.oauthState = state;
   req.session.oauthNext = req.query.next === 'dashboard' ? '/html/dashboard.html' : '/html/dashboard.html';
@@ -1850,6 +1863,9 @@ app.get('/auth/discord', (req, res) => {
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('scope', 'identify guilds');
   url.searchParams.set('state', state);
+  if (req.query.auto === '1') {
+    url.searchParams.set('prompt', 'none');
+  }
 
   req.session.save(() => res.redirect(url.toString()));
 });
@@ -1866,6 +1882,10 @@ app.get('/auth/callback', async (req, res) => {
       ? `/html/server.html?guild_id=${encodeURIComponent(inv.source)}#${inv.returnTo}`
       : `/html/server.html?guild_id=${encodeURIComponent(inv.source)}&setupTarget=${encodeURIComponent(inv.target)}${error ? '&setupInvite=cancelled' : ''}#setup`;
     return req.session.save(() => res.redirect(back));
+  }
+
+  if (error === 'interaction_required' || error === 'login_required' || error === 'consent_required') {
+    return res.redirect('/auth/discord');
   }
 
   if (error || !code) {
@@ -3085,15 +3105,38 @@ app.put('/api/guilds/:guildId/custom-commands', requireLogin, requireGuildAccess
 client.on('messageCreate', async message => {
   try {
     if (!message.guild || message.author.bot) return;
+    const { prefix: curPrefix } = await getCustomCommands(message.guild.id);
+    if (message.content.trim().toLowerCase() !== `${curPrefix}customcommands`.toLowerCase()) return;
+    if (!message.member?.permissions?.has(PermissionsBitField.Flags.Administrator)) {
+      return message.reply({ content: 'Administrator permission is required to view custom commands.', allowedMentions: { repliedUser: false } });
+    }
+    ccCache.delete(message.guild.id);
     const { prefix, commands } = await getCustomCommands(message.guild.id);
-    if (message.content.trim().toLowerCase() !== `${prefix}customcommands`.toLowerCase()) return;
-    const lines = commands.map(c => `${c.enabled ? '' : '(off) '}**${prefix}${c.name}**${c.slash?.enabled ? ` | /${c.slash.name}` : ''}`);
+    const slashCmds = commands.filter(c => c.slash?.enabled && c.slash?.name);
+    const prefixCmds = commands;
+    const fmt = (arr, mapFn) => {
+      if (!arr.length) return '_None_';
+      const out = [];
+      let len = 0;
+      for (let i = 0; i < arr.length; i++) {
+        const line = mapFn(arr[i]);
+        if (len + line.length + 1 > 1600) {
+          out.push(`... +${arr.length - i} more`);
+          break;
+        }
+        out.push(line);
+        len += line.length + 1;
+      }
+      return out.join('\n');
+    };
+    const slashText = fmt(slashCmds, c => `${c.enabled ? '🟢' : '⚪'} \`/${c.slash.name}\``);
+    const prefixText = fmt(prefixCmds, c => `${c.enabled ? '🟢' : '⚪'} \`${prefix}${c.name}\``);
     await message.reply({
       embeds: [{
-        title: 'Custom commands',
-        description: lines.length ? lines.join('\n').slice(0, 3900) : 'No custom commands have been created yet.',
-        color: 0x2b2d31,
-        footer: { text: `${commands.length}/${CC_LIMIT} used` }
+        title: `Custom Commands (${commands.length}/${CC_LIMIT})`,
+        description: `**Slash Commands (${slashCmds.length})**\n${slashText}\n\n**Prefix Commands (${prefixCmds.length})**\n${prefixText}`.slice(0, 4000),
+        color: 0x0c0b10,
+        footer: { text: `Prefix: ${prefix} • Total: ${commands.length}/${CC_LIMIT}` }
       }],
       allowedMentions: { repliedUser: false }
     });
@@ -3436,59 +3479,95 @@ app.delete('/api/guilds/:guildId/autoreact/:panelId', requireLogin, requireGuild
 
 app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, requireEditBotAccess, async (req, res) => {
   try {
+    const hasNick = Object.prototype.hasOwnProperty.call(req.body || {}, 'nickname');
+    const hasAvatar = Object.prototype.hasOwnProperty.call(req.body || {}, 'avatarUrl');
+    const hasBanner = Object.prototype.hasOwnProperty.call(req.body || {}, 'banner');
 
-    const bio = String(req.body?.botBio || '').slice(0, 500);
-    const nickname = String(req.body?.nickname || '').trim().slice(0, 32);
-    const avatarUrl = normalizeUrl(req.body?.avatarUrl || '');
+    const nickname = hasNick ? String(req.body?.nickname || '').trim().slice(0, 32) : undefined;
+    const rawAvatarInput = hasAvatar ? String(req.body?.avatarUrl || '').trim() : '';
+    const avatarUrl = hasAvatar ? normalizeUrl(rawAvatarInput) : undefined;
     const rawBanner = req.body?.banner;
     let bannerPayload = undefined;
-    if (rawBanner === null) {
-      bannerPayload = null;
-    } else if (typeof rawBanner === 'string' && rawBanner.length > 0) {
-      const m = rawBanner.match(/^data:image\/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/i);
-      if (!m) return res.status(400).json({ error: 'Invalid banner format. Use PNG, JPG, GIF, or WebP.' });
-      const decodedBytes = Buffer.from(m[2], 'base64').length;
-      if (decodedBytes > 8 * 1024 * 1024) {
-        return res.status(400).json({ error: "Banner exceeds Discord's 8 MB limit." });
+    if (hasBanner) {
+      if (rawBanner === null) {
+        bannerPayload = null;
+      } else if (typeof rawBanner === 'string' && rawBanner.length > 0) {
+        const m = rawBanner.match(/^data:image\/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)$/i);
+        if (!m) return res.status(400).json({ error: 'Invalid banner format. Use PNG, JPG, GIF, or WebP.' });
+        const decodedBytes = Buffer.from(m[2], 'base64').length;
+        if (decodedBytes > 8 * 1024 * 1024) {
+          return res.status(400).json({ error: "Banner exceeds Discord's 8 MB limit." });
+        }
+        bannerPayload = rawBanner;
       }
-      bannerPayload = rawBanner;
     }
 
-    await GuildSettings.findOneAndUpdate(
-      { guildId: req.guild.id },
-      { $set: { botBio: bio, updatedAt: new Date() } },
-      { upsert: true }
-    );
+    const updated = [];
+    const warnings = [];
+
+    const dbPatch = { updatedAt: new Date() };
+    if (hasNick && nicknameUpdated) dbPatch.botNickname = nickname;
+    if (hasAvatar && avatarUpdated) dbPatch.botAvatarUrl = rawAvatarInput || avatarUrl;
+    if (bannerUpdated) dbPatch.botBanner = bannerPayload || '';
+    if (Object.keys(dbPatch).length > 1) {
+      await GuildSettings.findOneAndUpdate(
+        { guildId: req.guild.id },
+        { $set: dbPatch },
+        { upsert: true }
+      );
+    }
 
     let nicknameUpdated = false;
-    const warnings = [];
-    if (nickname !== undefined) {
+    if (hasNick) {
       const me = req.guild.members.me || await req.guild.members.fetchMe().catch(() => null);
-      if (me?.permissions.has(PermissionsBitField.Flags.ChangeNickname)) {
-        await me.setNickname(nickname || null).catch(e => warnings.push(`Nickname update failed: ${e.message}`));
-        nicknameUpdated = true;
-      } else if (nickname) {
+      if (me?.permissions.has(PermissionsBitField.Flags.ChangeNickname) || me?.permissions.has(PermissionsBitField.Flags.ManageNicknames)) {
+        try {
+          await me.setNickname(nickname || null);
+          nicknameUpdated = true;
+          updated.push('nickname');
+        } catch (e) {
+          warnings.push(`Nickname update failed: ${e?.rawError?.message || e?.message || 'Missing permissions'}`);
+        }
+      } else {
         warnings.push('Bot is missing "Change Nickname" permission in this server.');
       }
     }
 
     let avatarUpdated = false;
-    if (avatarUrl) {
+    if (hasAvatar && (avatarUrl || rawAvatarInput.startsWith('/uploads/'))) {
       try {
-        const imgRes = await fetch(avatarUrl);
-        if (imgRes.ok) {
-          const contentType = imgRes.headers.get('content-type') || 'image/png';
-          const buf = Buffer.from(await imgRes.arrayBuffer());
-          const dataUri = `data:${contentType};base64,${buf.toString('base64')}`;
+        let dataUri = '';
+        const localPath = toLocalUploadPath(rawAvatarInput || avatarUrl);
+        if (localPath) {
+          try {
+            const buf = await fs.readFile(localPath);
+            const ext = path.extname(localPath).toLowerCase().replace('.', '') || 'png';
+            const mime = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
+            dataUri = `data:${mime};base64,${buf.toString('base64')}`;
+          } catch {}
+        }
+        if (!dataUri) {
+          const targetUrl = rawAvatarInput.startsWith('/uploads/')
+            ? `${req.protocol || 'https'}://${req.get('host')}${rawAvatarInput}`
+            : avatarUrl;
+          const imgRes = await fetch(targetUrl);
+          if (!imgRes.ok) {
+            warnings.push(`Could not fetch avatar image (HTTP ${imgRes.status}).`);
+          } else {
+            const contentType = imgRes.headers.get('content-type') || 'image/png';
+            const buf = Buffer.from(await imgRes.arrayBuffer());
+            dataUri = `data:${contentType};base64,${buf.toString('base64')}`;
+          }
+        }
+        if (dataUri) {
           await client.rest.patch(`/guilds/${req.guild.id}/members/@me`, {
             body: { avatar: dataUri }
           });
           avatarUpdated = true;
-        } else {
-          warnings.push(`Could not fetch avatar image (HTTP ${imgRes.status}).`);
+          updated.push('avatar');
         }
       } catch (avErr) {
-        warnings.push(`Per-guild avatar update failed (rate limit or permissions): ${avErr.message}`);
+        warnings.push(`Per-guild avatar update failed: ${avErr?.rawError?.message || avErr?.message || 'Unknown Discord error'}`);
       }
     }
 
@@ -3499,26 +3578,485 @@ app.post('/api/guilds/:guildId/bot-profile', requireLogin, requireGuildAccess, r
           body: { banner: bannerPayload }
         });
         bannerUpdated = true;
+        updated.push('banner');
       } catch (banErr) {
-        return res.status(400).json({ error: banErr?.rawError?.message || banErr?.message || 'Discord rejected the banner update.' });
+        const msg = banErr?.rawError?.message || banErr?.message || 'Discord rejected the banner update.';
+        console.error('[EditBot] Discord rejected banner update:', banErr?.status, msg);
+        recordGuildDiagnostic(req.guild.id, 'Edit Bot (Banner)', msg);
+        return res.status(400).json({ error: msg });
       }
     }
 
+    const summary = updated.length ? `Per-server ${updated.join(', ')} updated!` : 'No changes detected.';
     res.json({
       success: true,
-      botBio: bio,
+      updated,
+      ...(nicknameUpdated ? { botNickname: nickname } : {}),
+      ...(avatarUpdated ? { botAvatarUrl: rawAvatarInput || avatarUrl } : {}),
+      ...(bannerUpdated ? { botBanner: bannerPayload || '' } : {}),
       nicknameUpdated,
       avatarUpdated,
       bannerUpdated,
-      avatarUpdated,
       warnings,
-      note: warnings.length
-        ? `Saved with warnings: ${warnings.join(' ')}`
-        : 'Per-server bio, nickname, and guild-specific avatar updated!'
+      note: warnings.length ? `Saved with warnings: ${warnings.join(' ')}` : summary
     });
   } catch (error) {
     console.error('Bot profile update failed:', error);
     res.status(500).json({ error: 'Could not update bot profile.' });
+  }
+});
+
+async function recordGuildDiagnostic(guildId, source, message) {
+  if (!guildId) return;
+  try {
+    await GuildSettings.findOneAndUpdate(
+      { guildId },
+      {
+        $push: {
+          diagnostics: {
+            $each: [{ timestamp: new Date().toISOString(), source: String(source || 'system'), message: String(message || 'Unknown error').slice(0, 300) }],
+            $slice: -15
+          }
+        }
+      },
+      { upsert: true }
+    );
+  } catch {}
+}
+
+// Batch-create / reuse all standard log channels in one action
+app.post('/api/guilds/:guildId/logging/setup-all', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const channels = await req.guild.channels.fetch();
+    const specs = [
+      { key: 'messages', name: 'message-logs' },
+      { key: 'members', name: 'member-logs' },
+      { key: 'moderation', name: 'mod-logs' },
+      { key: 'channels', name: 'channel-logs' },
+      { key: 'roles', name: 'role-logs' },
+      { key: 'invites', name: 'invite-logs' }
+    ];
+    const mapped = {};
+    const created = [];
+    const reused = [];
+    for (const spec of specs) {
+      let ch = channels.find(c => c && c.isTextBased?.() && c.name === spec.name);
+      if (ch) {
+        reused.push(spec.name);
+      } else {
+        ch = await req.guild.channels.create({
+          name: spec.name,
+          type: ChannelType.GuildText,
+          permissionOverwrites: [
+            { id: req.guild.id, deny: [PermissionsBitField.Flags.ViewChannel] }
+          ]
+        });
+        created.push(spec.name);
+      }
+      mapped[spec.key] = ch.id;
+    }
+    const existing = await GuildSettings.findOne({ guildId: req.guild.id }).lean();
+    const logging = sanitizeLoggingConfig(existing?.logging);
+    logging.enabled = true;
+    logging.categories = logging.categories || {};
+    for (const [k, cid] of Object.entries(mapped)) {
+      logging.categories[k] = { ...(logging.categories[k] || {}), enabled: true, channelId: cid };
+    }
+    await GuildSettings.findOneAndUpdate(
+      { guildId: req.guild.id },
+      { $set: { logging, updatedAt: new Date() } },
+      { upsert: true }
+    );
+    res.json({ success: true, mapped, created, reused });
+  } catch (err) {
+    console.error('Batch log channel setup failed:', err);
+    res.status(500).json({ error: err?.message || 'Could not setup log channels.' });
+  }
+});
+
+const FeaturedServer = mongoose.models.FeaturedServer || mongoose.model('FeaturedServer', new mongoose.Schema({
+  guildId: { type: String, unique: true, required: true },
+  description: { type: String, default: '' },
+  inviteUrl: { type: String, default: '' },
+  tags: { type: [String], default: [] },
+  featured: { type: Boolean, default: true }
+}));
+
+const ServerVote = mongoose.models.ServerVote || mongoose.model('ServerVote', new mongoose.Schema({
+  guildId: { type: String, required: true, index: true },
+  userId: { type: String, required: true, index: true },
+  month: { type: String, required: true, index: true },
+  createdAt: { type: Date, default: Date.now }
+}));
+
+function autoCategorizeGuild(name, description, savedTags) {
+  if (Array.isArray(savedTags) && savedTags.length) return savedTags;
+  const text = `${name || ''} ${description || ''}`.toLowerCase();
+  const tags = [];
+  if (/(chill|hangout|chat|lounge|vibe|adda|talk)/.test(text)) tags.push('Chill');
+  if (/(game|gaming|roblox|valorant|minecraft|scrim|esports|guild)/.test(text)) tags.push('Gaming');
+  if (/(anime|manga|weeb)/.test(text)) tags.push('Anime');
+  if (!tags.length) tags.push('Community');
+  return tags;
+}
+
+const inviteCache = new Map();
+const INVITE_TTL_MS = 30 * 60 * 1000;
+
+async function resolveGuildInviteUrl(guild, entry = {}) {
+  if (!guild) return null;
+  if (guild.vanityURLCode) return `https://discord.gg/${guild.vanityURLCode}`;
+  const cached = inviteCache.get(guild.id);
+  if (cached && cached.expiresAt > Date.now()) return cached.url;
+
+  const saved = String(entry.inviteUrl || '').trim();
+  if (/^https:\/\/(?:discord\.gg|discord\.com\/invite)\//i.test(saved)) {
+    try {
+      await client.fetchInvite(saved);
+      inviteCache.set(guild.id, { url: saved, expiresAt: Date.now() + INVITE_TTL_MS });
+      return saved;
+    } catch {}
+  }
+
+  try {
+    const me = guild.members.me || await guild.members.fetchMe().catch(() => null);
+    if (me) {
+      const ch = guild.channels.cache.find(c =>
+        c &&
+        (c.type === ChannelType.GuildText || c.type === ChannelType.GuildAnnouncement || c.type === ChannelType.GuildForum) &&
+        c.permissionsFor?.(me)?.has(PermissionsBitField.Flags.CreateInstantInvite)
+      );
+      if (ch) {
+        const inv = await ch.createInvite({ maxAge: 0, maxUses: 0, reason: 'Jenny public server directory' });
+        const url = `https://discord.gg/${inv.code}`;
+        inviteCache.set(guild.id, { url, expiresAt: Date.now() + INVITE_TTL_MS });
+        await FeaturedServer.findOneAndUpdate(
+          { guildId: guild.id },
+          { $set: { inviteUrl: url } },
+          { upsert: true }
+        ).catch(() => {});
+        return url;
+      }
+    }
+  } catch (err) {
+    console.warn(`[PublicServers] invite create failed for ${guild.id}:`, err?.message || err);
+  }
+  inviteCache.set(guild.id, { url: null, expiresAt: Date.now() + 5 * 60 * 1000 });
+  return null;
+}
+
+const previewCache = new Map();
+const PREVIEW_TTL_MS = 15 * 60 * 1000;
+
+async function resolveGuildMetaBio(guild, entry = {}) {
+  const clean = v => {
+    const s = String(v || '').trim();
+    if (!s || s.toLowerCase() === String(guild?.name || '').trim().toLowerCase()) return '';
+    return s;
+  };
+  const direct = clean(guild?.description) || clean(entry?.description);
+  if (direct) return direct;
+
+  const cached = previewCache.get(guild.id);
+  if (cached && cached.expiresAt > Date.now()) return cached.bio;
+
+  let bio = '';
+  try {
+    const pv = await guild.fetchPreview?.().catch(() => null);
+    bio = clean(pv?.description);
+  } catch {}
+  if (!bio && guild?.name) {
+    const parts = String(guild.name).split(/\s*(?:\|\||\|+|•|✦|★|—|-)\s*/).map(p => p.replace(/™|®|©/g, '').trim()).filter(Boolean);
+    if (parts.length > 1) bio = clean(parts.slice(1).join(' • '));
+  }
+  previewCache.set(guild.id, { bio, expiresAt: Date.now() + PREVIEW_TTL_MS });
+  return bio;
+}
+
+app.get('/api/public/servers', async (req, res) => {
+  try {
+    const docs = await FeaturedServer.find({}).lean().catch(() => []);
+    const overrides = new Map();
+    for (const d of docs) {
+      const gid = String(d.guildId || d.guild_id || '');
+      if (gid) overrides.set(gid, d);
+    }
+
+    const curMonth = new Date().toISOString().slice(0, 7);
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const [voteAgg, weekAgg] = await Promise.all([
+      ServerVote.aggregate([
+        { $match: { month: curMonth } },
+        { $group: { _id: '$guildId', count: { $sum: 1 } } }
+      ]).catch(() => []),
+      ServerVote.aggregate([
+        { $match: { createdAt: { $gte: weekAgo } } },
+        { $group: { _id: '$guildId', count: { $sum: 1 } } }
+      ]).catch(() => [])
+    ]);
+    const voteMap = new Map(voteAgg.map(v => [String(v._id), v.count]));
+    const weekMap = new Map(weekAgg.map(v => [String(v._id), v.count]));
+
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const tag = String(req.query.tag || '').trim().toLowerCase();
+    const sort = String(req.query.sort || 'members').toLowerCase();
+
+    let servers = [];
+    for (const g of client.guilds.cache.values()) {
+      const entry = overrides.get(g.id) || {};
+      if (entry.featured === false || entry.isFeatured === false) {
+        console.warn(`[PublicServers] skipped ${g.id} (${g.name}): featured=false in DB`);
+        continue;
+      }
+      const description = await resolveGuildMetaBio(g, entry);
+      const tags = autoCategorizeGuild(g.name, description, entry.tags);
+      const isNsfw = entry.isNsfw === true || (g.nsfwLevel && g.nsfwLevel > 0) || /(?:18\+|\bnsfw\b|\badult\b|\bclub\b)/i.test(`${g.name} ${description} ${tags.join(' ')}`);
+      let inviteUrl = null;
+      if (g.vanityURLCode) {
+        inviteUrl = `https://discord.gg/${g.vanityURLCode}`;
+      } else {
+        inviteUrl = await resolveGuildInviteUrl(g, entry);
+      }
+      const featured = entry.featured === true || entry.isFeatured === true;
+      const monthlyVotes = voteMap.get(g.id) || 0;
+      const weeklyVotes = weekMap.get(g.id) || 0;
+
+      if (q) {
+        const hay = `${g.name} ${description} ${tags.join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+      if (tag && tag !== 'all') {
+        if (tag === '18+') {
+          if (!isNsfw) continue;
+        } else if (!tags.some(t => String(t).toLowerCase() === tag)) {
+          continue;
+        }
+      }
+
+      servers.push({
+        guildId: g.id,
+        name: g.name,
+        icon: g.iconURL({ extension: g.icon?.startsWith('a_') ? 'gif' : 'png', size: 256 }) || '',
+        banner: g.bannerURL({ extension: g.banner?.startsWith('a_') ? 'gif' : 'png', size: 1024 }) || g.discoverySplashURL?.({ extension: 'png', size: 1024 }) || '',
+        memberCount: g.memberCount || 0,
+        description,
+        inviteUrl,
+        tags,
+        featured,
+        isNsfw,
+        monthlyVotes,
+        weeklyVotes
+      });
+    }
+
+    if (sort === 'random') {
+      for (let i = servers.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [servers[i], servers[j]] = [servers[j], servers[i]];
+      }
+    } else if (sort === 'featured') {
+      servers.sort((a, b) => (b.featured - a.featured) || (b.memberCount - a.memberCount) || a.name.localeCompare(b.name));
+    } else if (sort === 'weekly') {
+      servers.sort((a, b) => (b.weeklyVotes - a.weeklyVotes) || (b.memberCount - a.memberCount));
+    } else if (sort === 'votes') {
+      servers.sort((a, b) => (b.monthlyVotes - a.monthlyVotes) || (b.memberCount - a.memberCount));
+    } else {
+      servers.sort((a, b) => (b.memberCount - a.memberCount) || a.name.localeCompare(b.name));
+    }
+
+    const top3 = servers.slice(0, 3).map(s => `${s.name}(${s.memberCount})`).join(', ');
+    const now = Date.now();
+    if (!globalThis.__lastPublicLogAt || now - globalThis.__lastPublicLogAt > 60_000) {
+      globalThis.__lastPublicLogAt = now;
+      console.log(`[PublicServers] sort=${sort} cacheSize=${client.guilds.cache.size}, returned=${servers.length}, query=${q || '-'}, top3=[${top3}]`);
+    }
+    res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=30');
+    res.json({ servers, count: servers.length });
+  } catch (err) {
+    console.error('[PublicServers] query failed:', err?.message || err);
+    res.status(500).json({ servers: [], count: 0, error: err?.message || 'Failed to load servers.' });
+  }
+});
+
+app.get('/discover', (req, res) => {
+  res.sendFile(path.join(dashboardFolder, 'html', 'index.html'));
+});
+
+app.get('/api/emojis', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const targetGuildId = String(req.query.guildId || '').trim();
+  const byName = new Map();
+
+  for (const e of client.emojis.cache.values()) {
+    if (!e?.id || !e?.name) continue;
+    const key = e.name.toLowerCase();
+    const isLocal = !!targetGuildId && e.guild?.id === targetGuildId;
+    const tier = e.guild?.premiumTier ?? 0;
+    const candidate = {
+      id: e.id,
+      name: e.name,
+      animated: !!e.animated,
+      local: isLocal,
+      guildId: e.guild?.id || '',
+      premiumTier: tier,
+      url: `https://cdn.discordapp.com/emojis/${e.id}.${e.animated ? 'gif' : 'png'}`
+    };
+
+    const existing = byName.get(key);
+    if (!existing) {
+      byName.set(key, candidate);
+      continue;
+    }
+    if (candidate.local !== existing.local) {
+      if (candidate.local) byName.set(key, candidate);
+    } else if (candidate.animated !== existing.animated) {
+      if (candidate.animated) byName.set(key, candidate);
+    } else if (candidate.premiumTier !== existing.premiumTier) {
+      if (candidate.premiumTier > existing.premiumTier) byName.set(key, candidate);
+    } else if (BigInt(candidate.id) > BigInt(existing.id)) {
+      byName.set(key, candidate);
+    }
+  }
+
+  const emojis = [...byName.values()].sort((a, b) => {
+    if (a.local !== b.local) return a.local ? -1 : 1;
+    if (a.animated !== b.animated) return a.animated ? -1 : 1;
+    return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  });
+  res.json({ emojis });
+});
+
+app.get('/vote', (req, res) => {
+  res.sendFile(path.join(dashboardFolder, 'html', 'index.html'));
+});
+
+app.get('/api/public/servers/:guildId', async (req, res) => {
+  try {
+    const gid = String(req.params.guildId || '');
+    const g = client.guilds.cache.get(gid);
+    if (!g) return res.status(404).json({ error: 'Server not found.' });
+    const entry = await FeaturedServer.findOne({ $or: [{ guildId: gid }, { guild_id: gid }] }).lean().catch(() => null) || {};
+    const month = new Date().toISOString().slice(0, 7);
+    const monthlyVotes = await ServerVote.countDocuments({ guildId: gid, month }).catch(() => 0);
+    const description = entry.description || g.description || '';
+    const tags = autoCategorizeGuild(g.name, description, entry.tags);
+    const inviteUrl = entry.inviteUrl || (g.vanityURLCode ? `https://discord.gg/${g.vanityURLCode}` : '');
+    res.json({
+      guildId: g.id,
+      name: g.name,
+      icon: g.iconURL({ extension: 'png', size: 256 }) || '',
+      banner: g.bannerURL({ extension: 'png', size: 1024 }) || '',
+      memberCount: g.memberCount || 0,
+      language: g.preferredLocale || 'en-US',
+      description,
+      inviteUrl,
+      tags,
+      monthlyVotes
+    });
+  } catch (err) {
+    res.status(500).json({ error: err?.message || 'Failed to load server details.' });
+  }
+});
+
+app.post('/api/public/servers/:guildId/vote', requireLogin, async (req, res) => {
+  try {
+    const guildId = String(req.params.guildId || '');
+    const userId = String(req.session?.user?.id || '');
+    if (!guildId || !userId) return res.status(401).json({ error: 'Login required.' });
+    const since = new Date(Date.now() - 12 * 60 * 60 * 1000);
+    const recent = await ServerVote.findOne({ guildId, userId, createdAt: { $gte: since } }).lean();
+    if (recent) {
+      const nextMs = new Date(recent.createdAt).getTime() + 12 * 60 * 60 * 1000;
+      const nextVoteAt = new Date(nextMs).toISOString();
+      const cooldownRemainingMs = Math.max(0, nextMs - Date.now());
+      return res.status(429).json({ error: 'You can vote for this server once every 12 hours.', nextVoteAt, cooldownRemainingMs });
+    }
+    const month = new Date().toISOString().slice(0, 7);
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    await ServerVote.create({ guildId, userId, month });
+    const [monthlyVotes, weeklyVotes] = await Promise.all([
+      ServerVote.countDocuments({ guildId, month }),
+      ServerVote.countDocuments({ guildId, createdAt: { $gte: weekAgo } })
+    ]);
+    const cooldownRemainingMs = 12 * 60 * 60 * 1000;
+    res.json({ ok: true, monthlyVotes, weeklyVotes, nextVoteAt: new Date(Date.now() + cooldownRemainingMs).toISOString(), cooldownRemainingMs });
+  } catch (err) {
+    res.status(500).json({ error: err?.message || 'Could not record vote.' });
+  }
+});
+
+app.get('/privacy', (req, res) => {
+  res.type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jenny — Privacy Policy</title><style>body{margin:0;background:#0c0b10;color:#e4e4ea;font-family:Inter,system-ui,sans-serif;line-height:1.6;padding:32px 16px}.wrap{max-width:760px;margin:0 auto;background:#13121a;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:28px}h1,h2{color:#fff}a{color:#5865f2;text-decoration:none}a:hover{text-decoration:underline}.muted{color:#9a98a6;font-size:13px}</style></head><body><div class="wrap"><h1>Privacy Policy</h1><p class="muted">Last Updated: December 2026</p><h2>1. What We Store in MongoDB</h2><p>Jenny stores per-server configuration: welcome embeds/banners, auto-roles, logging channel IDs, custom commands, anti-raid snapshots, and the latest error diagnostics.</p><h2>2. Data Storage &amp; Anti-Raid Backups</h2><p><strong>Anti-Raid Automatic Message Backups (Private &amp; Server-Only):</strong> When a server enables Anti-Raid message backup, Jenny automatically caches recent messages temporarily so the server can recover them if a raid or nuke occurs. These backups are strictly scoped to that server, are not browsable by the bot owner/developers in the dashboard, and are only used for automated in-server restoration requested by that server's own administrators. Backups are automatically overwritten/expired and deleted upon server removal or admin reset.</p><h2>3. AI Chat (ai_jenny)</h2><p>Prompts are sent to the Gemini API solely to generate replies and are never used to train AI models. Server admins can toggle AI Chat off anytime.</p><h2>4. Data Removal</h2><p>Server owners/admins can reset settings in the dashboard or remove the bot and request data deletion via support.</p><p style="margin-top:24px"><a href="/">← Back to Dashboard</a> · <a href="/terms">Terms of Service</a></p></div></body></html>`);
+});
+
+app.get('/terms', (req, res) => {
+  res.type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jenny — Terms of Service</title><style>body{margin:0;background:#0c0b10;color:#e4e4ea;font-family:Inter,system-ui,sans-serif;line-height:1.6;padding:32px 16px}.wrap{max-width:760px;margin:0 auto;background:#13121a;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:28px}h1,h2{color:#fff}a{color:#5865f2;text-decoration:none}a:hover{text-decoration:underline}.muted{color:#9a98a6;font-size:13px}</style></head><body><div class="wrap"><h1>Terms of Service</h1><p class="muted">Last Updated: December 2026</p><h2>1. Discord Terms &amp; Guidelines</h2><p>By using Jenny, you agree to follow the <a href="https://discord.com/terms" target="_blank" rel="noopener">Discord Terms of Service</a> and <a href="https://discord.com/guidelines" target="_blank" rel="noopener">Discord Community Guidelines</a>.</p><h2>2. Acceptable Use</h2><p>You may not use Jenny for abuse, spam, raiding, or illegal content.</p><h2>3. Service Availability</h2><p>We reserve the right to update features, perform maintenance, or restrict abusive servers at any time.</p><p style="margin-top:24px"><a href="/">← Back to Dashboard</a> · <a href="/privacy">Privacy Policy</a></p></div></body></html>`);
+});
+
+app.get('/api/guilds/:guildId/diagnostics', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const doc = await GuildSettings.findOne({ guildId: req.guild.id }).select('diagnostics').lean();
+    const items = Array.isArray(doc?.diagnostics) ? doc.diagnostics.slice(-10).reverse() : [];
+    res.json({ diagnostics: items });
+  } catch {
+    res.status(500).json({ error: 'Could not load diagnostics.' });
+  }
+});
+
+app.delete('/api/guilds/:guildId/diagnostics', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    await GuildSettings.findOneAndUpdate({ guildId: req.guild.id }, { $set: { diagnostics: [] } });
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: 'Could not clear diagnostics.' });
+  }
+});
+
+app.get('/api/guilds/:guildId/snapshot', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const doc = await GuildSettings.findOne({ guildId: req.guild.id }).select('serverSnapshot').lean();
+    const snap = doc?.serverSnapshot;
+    if (!snap) return res.json({ snapshot: null });
+    res.json({
+      snapshot: {
+        savedAt: snap.savedAt,
+        roleCount: Array.isArray(snap.roles) ? snap.roles.length : 0,
+        channelCount: Array.isArray(snap.channels) ? snap.channels.length : 0
+      }
+    });
+  } catch {
+    res.status(500).json({ error: 'Could not load snapshot.' });
+  }
+});
+
+app.post('/api/guilds/:guildId/snapshot', requireLogin, requireGuildAccess, async (req, res) => {
+  try {
+    const [roles, channels] = await Promise.all([
+      req.guild.roles.fetch(),
+      req.guild.channels.fetch()
+    ]);
+    const snapshot = {
+      savedAt: new Date().toISOString(),
+      roles: [...roles.values()]
+        .filter(r => r && !r.managed && r.id !== req.guild.id)
+        .map(r => ({ id: r.id, name: r.name, color: r.hexColor, permissions: r.permissions.bitfield.toString(), position: r.position })),
+      channels: [...channels.values()]
+        .filter(Boolean)
+        .map(c => ({ id: c.id, name: c.name, type: c.type, parentId: c.parentId || null, position: c.position }))
+    };
+    await GuildSettings.findOneAndUpdate(
+      { guildId: req.guild.id },
+      { $set: { serverSnapshot: snapshot, updatedAt: new Date() } },
+      { upsert: true }
+    );
+    res.json({
+      success: true,
+      savedAt: snapshot.savedAt,
+      roleCount: snapshot.roles.length,
+      channelCount: snapshot.channels.length
+    });
+  } catch (err) {
+    res.status(500).json({ error: err?.message || 'Could not save server snapshot.' });
   }
 });
 
